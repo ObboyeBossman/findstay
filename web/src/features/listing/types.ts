@@ -168,3 +168,24 @@ export interface PhotoOrderItemPayload {
   position: number;
   isCover: boolean;
 }
+
+export interface PublicListingProjection {
+  listingId: string;
+  propertyId: string;
+  name: string;
+  description: string | null;
+  town: string;
+  areaName: string | null;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  accommodationTypeCode: string | null;
+  amenities: string[];
+  houseRules: string | null;
+  coverPhotoUrl: string | null;
+  fromPricePesewas: number;
+  currency: string;
+  ownerVerified: boolean;
+  status: string;
+  publishedAt: string | null;
+}

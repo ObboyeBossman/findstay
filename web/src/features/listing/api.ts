@@ -7,6 +7,7 @@ import type {
   PropertyDetailResponse,
   PropertyListItemResponse,
   PropertyPhotoResponse,
+  PublicListingProjection,
   PublicPropertyDetailResponse,
   UnitResponse,
   UpdatePropertyPayload,
@@ -15,6 +16,33 @@ import type {
 
 export function fetchCatalogReference(): Promise<CatalogReferenceResponse> {
   return apiFetch<CatalogReferenceResponse>('/catalog/reference');
+}
+
+export interface PublicPropertyQuery {
+  town?: string;
+  area?: string;
+  minPesewas?: number;
+  maxPesewas?: number;
+}
+
+export function fetchPublicProperties(
+  query: PublicPropertyQuery = {},
+): Promise<PublicListingProjection[]> {
+  const params = new URLSearchParams();
+  if (query.town) params.set('town', query.town);
+  if (query.area) params.set('area', query.area);
+  if (typeof query.minPesewas === 'number') params.set('minPesewas', String(query.minPesewas));
+  if (typeof query.maxPesewas === 'number') params.set('maxPesewas', String(query.maxPesewas));
+  const suffix = params.toString() ? `?${params.toString()}` : '';
+  return apiFetch<PublicListingProjection[]>(`/properties${suffix}`);
+}
+
+export function fetchPublicPropertyDetail(
+  propertyId: string,
+): Promise<PublicPropertyDetailResponse> {
+  return apiFetch<PublicPropertyDetailResponse>(
+    `/properties/${encodeURIComponent(propertyId)}`,
+  );
 }
 
 export function fetchOwnerProperties(accessToken: string): Promise<PropertyListItemResponse[]> {

@@ -1,6 +1,6 @@
 import React from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { LogOut, Search, type LucideIcon } from 'lucide-react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { ExternalLink, LogOut, type LucideIcon } from 'lucide-react';
 import { filterNavItems, useAuth, type AccessRequirement } from '../features/identity';
 import { NotificationBell } from '../features/notification';
 import { BrandMark } from './BrandMark';
@@ -141,23 +141,28 @@ export const PortalShell: React.FC<PortalShellProps> = ({
       {/* Main column */}
       <div className="ml-16 flex min-w-0 flex-1 flex-col lg:ml-24">
         {/* Top bar */}
-        <header className="sticky top-0 z-sticky bg-surface-card/95 backdrop-blur">
-          <div className="mx-auto flex min-h-20 w-full max-w-7xl items-center justify-center px-3 sm:px-6">
-            <button
-              type="button"
-              onClick={() =>
-                showToast({
-                  variant: 'info',
-                  title: 'Search is on its way',
-                  message: 'Accommodation search is delivered in Sprint 2.',
-                })
-              }
-              aria-label="Search stays, places, or features"
-              className="flex h-12 w-full max-w-2xl items-center justify-between gap-2 rounded-full border-2 border-earth bg-surface-card px-4 text-left text-caption text-earth/70 transition-colors hover:bg-surface-hover focus-visible:outline-offset-4 sm:w-4/5 sm:px-5 sm:text-body-2"
-            >
-              <span className="truncate">Search stays, places, or features</span>
-              <Search className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" aria-hidden="true" />
-            </button>
+        <header className="sticky top-0 z-sticky border-b border-border-subtle bg-surface-card/95 backdrop-blur">
+          <div className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="truncate font-display text-body-2 font-bold text-earth">
+                {portalName}
+              </span>
+              {contextLabel ? (
+                <span className="hidden truncate text-caption text-earth/65 sm:inline">
+                  · {contextLabel}
+                </span>
+              ) : null}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-3">
+              <Link
+                to="/"
+                className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+              >
+                <span>View marketplace</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
         </header>
 
@@ -169,7 +174,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
         <footer className="border-t border-border-subtle bg-surface-muted/50">
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <p className="text-caption text-earth/80">
-              FindStay — {portalName} Shell (S1-03)
+              FindStay Ghana · {portalName}
             </p>
             <SystemStatus />
           </div>

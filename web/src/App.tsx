@@ -21,7 +21,7 @@ import {
 import { AdminAuditLogPage } from './features/audit';
 import { OwnerCalendarPage } from './features/availability';
 import { NotificationsPage } from './features/notification';
-import { OwnerListingsPage, PropertyEditorPage } from './features/listing';
+import { OwnerListingsPage, PropertyDetailPage, PropertyEditorPage } from './features/listing';
 import { InviteAcceptancePage, OwnerOrganizationPage } from './features/organization';
 import { OwnerVerificationPage, PrivacyNoticePage } from './features/verification';
 import { AdminLayout } from './layouts/AdminLayout';
@@ -52,6 +52,7 @@ export const App: React.FC = () => (
 
           <Route element={<AppLayout />}>
             <Route path="/" element={<GuestHomePage />} />
+            <Route path="/properties/:propertyId" element={<PropertyDetailPage />} />
             <Route path="/privacy" element={<PrivacyNoticePage />} />
             <Route
               path="/profile"
