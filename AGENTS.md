@@ -49,5 +49,5 @@ Do not edit generated `dist/` output or commit secrets. When configuration chang
 
 ## Git workflow & identity
 
-- Work on `dev`; never push directly to protected branches (`main`, `staging`).
+- Work on `dev`; never push directly to the protected branch (`main`). The `staging` branch was removed on 2026-11-30; `dev` is the integration branch and hosted environments deploy from their connected sources.
 - Ensure the local Git commit identity is set to `ObboyeBossman` (`obboyebossman@gmail.com`) before committing.
