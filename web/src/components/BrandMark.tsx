@@ -12,14 +12,18 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ className = '', compact = 
   <Link
     to="/"
     aria-label="FindStay home"
-    className={`group inline-flex shrink-0 items-center gap-2 rounded-2xl p-2 text-earth transition-colors hover:bg-surface-hover/50 focus-visible:outline-none ${className}`}
+    className={`group inline-flex shrink-0 items-center gap-1.5 rounded-xl p-1 text-earth transition-colors hover:bg-surface-hover/50 focus-visible:outline-none ${className}`}
   >
     <img
       src={logoUrl}
       alt=""
       aria-hidden="true"
-      className="h-12 w-12 rounded-xl object-cover transition-transform duration-normal group-hover:scale-105"
+      className="h-8 w-8 rounded-lg object-cover transition-transform duration-base group-hover:scale-105"
     />
-    {!compact ? <span className="font-display text-label font-bold tracking-tight">FindStay</span> : null}
+    {!compact ? (
+      <span className="font-display text-subtitle font-bold leading-none tracking-tight">
+        FindStay
+      </span>
+    ) : null}
   </Link>
 );

@@ -20,17 +20,15 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   actionLabel,
   onAction,
 }) => (
-  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border-subtle bg-surface-card px-4 py-10 text-center">
-    <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-muted text-olive">
-      <Icon className="h-6 w-6" aria-hidden="true" />
-    </div>
-    <h2 className="font-display text-subtitle font-bold text-earth">{title}</h2>
-    <p className="mt-1 max-w-md text-body-2 text-earth/75">{description}</p>
+  <div className="mx-auto flex max-w-xs flex-col items-center justify-center py-8 text-center">
+    <Icon className="mb-2 h-5 w-5 text-olive" aria-hidden="true" />
+    <h2 className="font-display text-body-2 font-bold text-earth">{title}</h2>
+    <p className="mt-1 text-caption text-earth/70">{description}</p>
     {actionLabel && onAction ? (
       <button
         type="button"
         onClick={onAction}
-        className="mt-4 inline-flex min-h-touch items-center justify-center rounded-lg bg-olive px-4 py-2 text-caption font-semibold text-ivory hover:bg-olive-hover"
+        className="mt-3 inline-flex items-center justify-center rounded-full bg-olive px-4 py-1.5 text-micro font-semibold text-on-brand transition-colors hover:bg-olive-hover"
       >
         {actionLabel}
       </button>

@@ -27,6 +27,7 @@ import { OwnerVerificationPage, PrivacyNoticePage } from './features/verificatio
 import { AdminLayout } from './layouts/AdminLayout';
 import { OwnerLayout } from './layouts/OwnerLayout';
 import { GuestHomePage } from './pages/GuestHomePage';
+import { WishlistsPage } from './pages/WishlistsPage';
 import { OwnerAreaPage } from './pages/OwnerAreaPage';
 import { AdminAreaPage } from './pages/AdminAreaPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -52,6 +53,7 @@ export const App: React.FC = () => (
 
           <Route element={<AppLayout />}>
             <Route path="/" element={<GuestHomePage />} />
+            <Route path="/wishlists" element={<WishlistsPage />} />
             <Route path="/properties/:propertyId" element={<PropertyDetailPage />} />
             <Route path="/privacy" element={<PrivacyNoticePage />} />
             <Route
