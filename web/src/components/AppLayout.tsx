@@ -99,7 +99,7 @@ export const AppLayout: React.FC = () => {
             </NavLink>
 
             <NavLink
-              to={canAccessOwnerPortal ? '/owner' : '/auth/sign-up'}
+              to={canAccessOwnerPortal ? '/owner' : '/auth/sign-up?role=owner'}
               className="inline-flex min-h-touch items-center gap-1.5 rounded-full px-3 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
             >
               <span>
@@ -172,15 +172,15 @@ export const AppLayout: React.FC = () => {
         <Outlet />
       </main>
 
-      {/* Mobile Bottom Navigation Bar (< sm): compact Explore, Wishlists, Host (if owner), Log in / Profile */}
+      {/* Mobile Bottom Navigation Bar (< sm): compact Explore, Wishlists, Host, Log in / Profile */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-sticky flex h-14 items-center justify-center gap-6 border-t border-border-subtle bg-surface-card px-4 sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-sticky flex h-bottomnav items-center justify-around border-t border-border-subtle bg-surface-card px-2 sm:hidden"
       >
         <button
           type="button"
           onClick={() => navigate('/')}
-          className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 text-nano font-medium transition-colors ${
+          className={`flex min-h-touch min-w-touch flex-col items-center justify-center gap-0.5 px-2 py-1 text-nano font-medium transition-colors ${
             isExploreView ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
           }`}
         >
@@ -190,7 +190,7 @@ export const AppLayout: React.FC = () => {
 
         <NavLink
           to="/wishlists"
-          className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 text-nano font-medium transition-colors ${
+          className={`flex min-h-touch min-w-touch flex-col items-center justify-center gap-0.5 px-2 py-1 text-nano font-medium transition-colors ${
             isSavedView ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
           }`}
         >
@@ -198,24 +198,24 @@ export const AppLayout: React.FC = () => {
           <span>Wishlists</span>
         </NavLink>
 
-        {canAccessOwnerPortal ? (
+        {canAccessOwnerPortal || !session ? (
           <NavLink
-            to="/owner"
+            to={canAccessOwnerPortal ? '/owner' : '/auth/sign-up?role=owner'}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 px-2 py-1 text-nano font-medium transition-colors ${
+              `flex min-h-touch min-w-touch flex-col items-center justify-center gap-0.5 px-2 py-1 text-nano font-medium transition-colors ${
                 isActive ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
               }`
             }
           >
             <Building2 className="h-4 w-4" aria-hidden="true" />
-            <span>Host</span>
+            <span>{canAccessOwnerPortal ? 'Host' : 'List Stay'}</span>
           </NavLink>
         ) : null}
 
         <NavLink
           to={session ? '/profile' : '/auth/sign-in'}
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-0.5 px-2 py-1 text-nano font-medium transition-colors ${
+            `flex min-h-touch min-w-touch flex-col items-center justify-center gap-0.5 px-2 py-1 text-nano font-medium transition-colors ${
               isActive ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
             }`
           }

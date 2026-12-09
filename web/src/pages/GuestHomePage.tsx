@@ -417,7 +417,7 @@ export const GuestHomePage: React.FC = () => {
             } else if (canAccessOwnerPortal) {
               navigate('/owner/listings');
             } else {
-              navigate('/auth/sign-up');
+              navigate('/auth/sign-up?role=owner');
             }
           }}
         />
@@ -611,7 +611,13 @@ export const GuestHomePage: React.FC = () => {
             <ul className="space-y-2.5 text-caption text-earth/75">
               <li>
                 <Link
-                  to={canAccessOwnerPortal ? '/owner' : session ? '/profile' : '/auth/sign-up'}
+                  to={
+                    canAccessOwnerPortal
+                      ? '/owner'
+                      : session
+                        ? '/profile'
+                        : '/auth/sign-up?role=owner'
+                  }
                   className="hover:text-earth hover:underline"
                 >
                   List Your Property
@@ -619,7 +625,7 @@ export const GuestHomePage: React.FC = () => {
               </li>
               <li>
                 <Link
-                  to={canAccessOwnerPortal ? '/owner/verification' : '/auth/sign-up'}
+                  to={canAccessOwnerPortal ? '/owner/verification' : '/auth/sign-up?role=owner'}
                   className="hover:text-earth hover:underline"
                 >
                   Verified Manager Badges
@@ -627,7 +633,7 @@ export const GuestHomePage: React.FC = () => {
               </li>
               <li>
                 <Link
-                  to={canAccessOwnerPortal ? '/owner' : '/auth/sign-up'}
+                  to={canAccessOwnerPortal ? '/owner' : '/auth/sign-up?role=owner'}
                   className="hover:text-earth hover:underline"
                 >
                   Hosting Resources
