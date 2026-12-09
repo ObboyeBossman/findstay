@@ -23,6 +23,13 @@ export function formatAccraDateTime(iso: string | null | undefined): string {
   return `${ACCRA_DATE_TIME.format(date)} GMT`;
 }
 
+export function onboardOwnerOrganization(accessToken: string): Promise<OrganizationProfile> {
+  return apiFetch<OrganizationProfile>('/owner/org', {
+    method: 'POST',
+    accessToken,
+  });
+}
+
 export function fetchOwnerOrganization(accessToken: string): Promise<OrganizationProfile> {
   return apiFetch<OrganizationProfile>('/owner/org', { accessToken });
 }

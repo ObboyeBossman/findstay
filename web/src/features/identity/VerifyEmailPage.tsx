@@ -2,32 +2,62 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, CheckCircle2, MailCheck } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useToast } from '../../components/ui';
+import { ApiClientError } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
+import { resolveHomeRoute, useAuth } from './AuthContext';
+import { canAccessAdminPortal, canAccessOwnerPortal } from './permissions';
+import type { SessionContext } from './types';
 
 const COOLDOWN_SECONDS = 60;
+
+type VerifyLocationState = {
+  email?: string;
+  accountType?: 'GUEST' | 'OWNER';
+};
+
+function resolvePostVerifyRoute(
+  context: SessionContext | null,
+  accountType?: 'GUEST' | 'OWNER',
+): string {
+  if (canAccessAdminPortal(context)) return '/admin';
+  if (canAccessOwnerPortal(context)) return '/owner/listings';
+  if (accountType === 'OWNER') return '/owner/listings';
+  return resolveHomeRoute(context);
+}
 
 export const VerifyEmailPage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const stateEmail =
-    (location.state as { email?: string } | null)?.email ?? '';
+  const { provisionAccount, refreshSessionContext, sessionContext } = useAuth();
+
+  const locationState = (location.state as VerifyLocationState | null) ?? null;
+  const stateEmail = locationState?.email ?? '';
+  const stateAccountType = locationState?.accountType;
+
   const [email] = useState(stateEmail);
   const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const otp = otpDigits.join('');
   const [verifying, setVerifying] = useState(false);
-  const [viewState, setViewState] = useState<'otp' | 'success' | 'loading'>('otp');
+  const [viewState, setViewState] = useState<'otp' | 'success'>('otp');
+  const [provisionedContext, setProvisionedContext] = useState<SessionContext | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const [resending, setResending] = useState(false);
+
+  const effectiveContext = provisionedContext ?? sessionContext;
+  const destinationRoute = resolvePostVerifyRoute(effectiveContext, stateAccountType);
+  const isOwnerDestination = destinationRoute.startsWith('/owner');
+  const isAdminDestination = destinationRoute.startsWith('/admin');
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (otp.length !== 6 || verifying) return;
     setVerifying(true);
     try {
+      let accessToken: string | undefined;
       if (supabase && email) {
-        const { error } = await supabase.auth.verifyOtp({
+        const { data, error } = await supabase.auth.verifyOtp({
           email,
           token: otp,
           type: 'signup',
@@ -36,18 +66,45 @@ export const VerifyEmailPage: React.FC = () => {
           showToast({ variant: 'error', title: 'Invalid code', message: error.message });
           return;
         }
+        accessToken = data.session?.access_token;
+        if (!accessToken) {
+          const { data: sessionData } = await supabase.auth.getSession();
+          accessToken = sessionData.session?.access_token;
+        }
       }
+
+      if (accessToken) {
+        try {
+          const ctx = await provisionAccount(accessToken);
+          setProvisionedContext(ctx);
+        } catch (apiErr) {
+          if (apiErr instanceof ApiClientError && apiErr.status === 403) {
+            showToast({
+              variant: 'error',
+              title: 'Account access restricted',
+              message: apiErr.message || 'Your account does not have access to FindStay.',
+            });
+            return;
+          }
+          try {
+            const refreshed = await refreshSessionContext(accessToken);
+            if (refreshed) {
+              setProvisionedContext(refreshed);
+            }
+          } catch {
+            // Fall back to location state / session context on navigation
+          }
+        }
+      }
+
       setViewState('success');
     } finally {
       setVerifying(false);
     }
   };
 
-  const handleContinueHome = () => {
-    setViewState('loading');
-    window.setTimeout(() => {
-      navigate('/', { replace: true });
-    }, 1500);
+  const handleContinue = () => {
+    navigate(destinationRoute, { replace: true });
   };
 
   useEffect(() => {
@@ -62,11 +119,15 @@ export const VerifyEmailPage: React.FC = () => {
     if (!supabase || !email || cooldown > 0) return;
     setResending(true);
     try {
+      const callbackUrl =
+        stateAccountType === 'OWNER'
+          ? `${window.location.origin}/auth/callback?role=owner`
+          : `${window.location.origin}/auth/callback`;
       const { error } = await supabase.auth.resend({
         type: 'signup',
         email,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: callbackUrl,
         },
       });
       if (error) {
@@ -80,21 +141,6 @@ export const VerifyEmailPage: React.FC = () => {
     }
   };
 
-  if (viewState === 'loading') {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
-        <div className="flex flex-col items-center gap-3">
-          <div className="inline-flex h-16 w-16 animate-pulse items-center justify-center rounded-full bg-olive text-heading-3 font-bold text-on-brand shadow-md">
-            FS
-          </div>
-          <span className="font-display text-caption font-semibold text-earth/70">
-            FindStay
-          </span>
-        </div>
-      </div>
-    );
-  }
-
   if (viewState === 'success') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
@@ -106,15 +152,32 @@ export const VerifyEmailPage: React.FC = () => {
             Account verified!
           </h1>
           <p className="mt-2 text-caption text-earth/70">
-            Your email has been confirmed. You&apos;re all set to explore FindStay.
+            {isOwnerDestination
+              ? 'Your email is confirmed and your Property Owner workspace is ready. Head to My Listings to complete verification and publish your stay.'
+              : isAdminDestination
+                ? 'Your email has been confirmed. Continue to the Admin Portal.'
+                : "Your email has been confirmed. You're all set to explore FindStay."}
           </p>
           <button
             type="button"
-            onClick={handleContinueHome}
+            onClick={handleContinue}
             className="mt-6 min-h-touch w-full rounded-full bg-olive px-6 py-3 text-caption font-semibold text-on-brand transition-colors hover:bg-olive-hover"
           >
-            Continue to home
+            {isOwnerDestination
+              ? 'Go to My Listings'
+              : isAdminDestination
+                ? 'Go to Admin Portal'
+                : 'Continue to home'}
           </button>
+
+          {isOwnerDestination ? (
+            <Link
+              to="/owner"
+              className="mt-3 inline-flex min-h-touch w-full items-center justify-center rounded-full border border-border-subtle bg-surface-card px-6 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+            >
+              Open Owner Dashboard
+            </Link>
+          ) : null}
         </div>
       </div>
     );
@@ -188,6 +251,7 @@ export const VerifyEmailPage: React.FC = () => {
           <button
             type="submit"
             disabled={verifying || otp.length !== 6}
+            aria-busy={verifying}
             className="min-h-touch w-full rounded-full bg-olive px-6 py-3 text-caption font-semibold text-on-brand transition-colors hover:bg-olive-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {verifying ? 'Verifying...' : 'Verify Account'}

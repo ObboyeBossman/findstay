@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -175,5 +176,41 @@ class IdentityProvisioningIntegrationTest extends AbstractIntegrationTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.exists").value(false));
+    }
+
+    @Test
+    @Req("FR-01")
+    void guestCanUpgradeToOwnerAndReceiveOrganizationAndOwnerPermissions() throws Exception {
+        UUID userId = UUID.randomUUID();
+
+        mockMvc.perform(post("/api/v1/auth/provision")
+                        .with(jwt().jwt(builder -> builder
+                                .subject(userId.toString())
+                                .claim("email", "host-upgrade@example.com")
+                                .claim("user_metadata", Map.of("full_name", "Host Upgrade")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("GUEST"));
+
+        mockMvc.perform(post("/api/v1/me/become-owner")
+                        .with(jwt().jwt(builder -> builder
+                                .subject(userId.toString())
+                                .claim("email", "host-upgrade@example.com"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("OWNER"))
+                .andExpect(jsonPath("$.memberships[0].role").value("OWNER"))
+                .andExpect(jsonPath("$.permissions", hasItem("listing.read")))
+                .andExpect(jsonPath("$.permissions", hasItem("listing.write")));
+
+        // Idempotent second call keeps a single OWNER membership.
+        mockMvc.perform(post("/api/v1/me/become-owner")
+                        .with(jwt().jwt(builder -> builder
+                                .subject(userId.toString())
+                                .claim("email", "host-upgrade@example.com"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("OWNER"))
+                .andExpect(jsonPath("$.memberships.length()").value(1));
+
+        mockMvc.perform(post("/api/v1/me/become-owner"))
+                .andExpect(status().isUnauthorized());
     }
 }

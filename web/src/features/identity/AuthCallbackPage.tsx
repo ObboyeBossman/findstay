@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiClientError } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { resolveHomeRoute, useAuth } from './AuthContext';
+import { canAccessOwnerPortal } from './permissions';
 
 type CallbackState = 'verifying' | 'success' | 'error';
 
@@ -60,10 +61,14 @@ export const AuthCallbackPage: React.FC = () => {
           throw new Error('This verification link has expired or has already been used.');
         }
 
-        let homeRoute = '/';
+        const roleHint = (searchParams.get('role') ?? '').trim().toLowerCase();
+        let homeRoute = roleHint === 'owner' ? '/owner/listings' : '/';
         try {
           const ctx = await provisionAccount(accessToken);
-          homeRoute = resolveHomeRoute(ctx);
+          homeRoute =
+            roleHint === 'owner' && canAccessOwnerPortal(ctx)
+              ? '/owner/listings'
+              : resolveHomeRoute(ctx);
         } catch (apiErr) {
           if (apiErr instanceof ApiClientError && apiErr.status === 403) {
             throw apiErr;

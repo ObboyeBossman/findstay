@@ -7,6 +7,7 @@ export {
   fetchOwnerMembers,
   fetchOwnerOrganization,
   formatAccraDateTime,
+  onboardOwnerOrganization,
   parsePropertyIdList,
   PENDING_INVITE_TOKEN_KEY,
   previewStaffInvitation,
