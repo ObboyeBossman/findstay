@@ -416,6 +416,8 @@ export const GuestHomePage: React.FC = () => {
               clearAllFilters();
             } else if (canAccessOwnerPortal) {
               navigate('/owner/listings');
+            } else if (session) {
+              navigate('/profile?tab=organisation');
             } else {
               navigate('/auth/sign-up?role=owner');
             }
@@ -615,7 +617,7 @@ export const GuestHomePage: React.FC = () => {
                     canAccessOwnerPortal
                       ? '/owner'
                       : session
-                        ? '/profile'
+                        ? '/profile?tab=organisation'
                         : '/auth/sign-up?role=owner'
                   }
                   className="hover:text-earth hover:underline"

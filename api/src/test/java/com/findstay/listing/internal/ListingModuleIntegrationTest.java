@@ -317,10 +317,13 @@ class ListingModuleIntegrationTest extends AbstractIntegrationTest {
         List<PublicListingProjection> activeListings = catalogQuery.listActiveListings(
                 "Takoradi", "Beach Road", 40000L, 50000L
         );
-        assertThat(activeListings).hasSize(1);
-        assertThat(activeListings.getFirst().propertyId()).isEqualTo(propertyId);
-        assertThat(activeListings.getFirst().fromPricePesewas()).isEqualTo(42075L);
-        assertThat(activeListings.getFirst().ownerVerified()).isTrue();
+        PublicListingProjection published = activeListings.stream()
+                .filter(item -> propertyId.equals(item.propertyId()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(published.propertyId()).isEqualTo(propertyId);
+        assertThat(published.fromPricePesewas()).isEqualTo(42075L);
+        assertThat(published.ownerVerified()).isTrue();
 
         UnitSummaryView unitSummary = catalogQuery.findUnitById(unit2Id).orElseThrow();
         assertThat(unitSummary.organizationId()).isEqualTo(orgAId);

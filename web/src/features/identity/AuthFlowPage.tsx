@@ -5,6 +5,7 @@ import { FormField, InlineError, useToast } from '../../components/ui';
 import { ApiClientError, apiFetch } from '../../lib/api';
 import { supabase, TURNSTILE_SITE_KEY } from '../../lib/supabase';
 import { resolveHomeRoute, useAuth } from './AuthContext';
+import { canAccessOwnerPortal } from './permissions';
 import { TurnstileWidget } from './TurnstileWidget';
 
 type Props = {
@@ -421,11 +422,16 @@ export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => 
       const normalizedPhone = normalizeGhanaPhone(phone);
       const trimmedName = fullName.trim();
 
+      const callbackUrl =
+        accountType === 'OWNER'
+          ? `${window.location.origin}/auth/callback?role=owner`
+          : `${window.location.origin}/auth/callback`;
+
       const { data, error } = await supabase.auth.signUp({
         email: normalizedEmail,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: callbackUrl,
           captchaToken: TURNSTILE_SITE_KEY ? turnstileToken : undefined,
           data: {
             full_name: trimmedName,
@@ -460,10 +466,13 @@ export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => 
       saveKnownAccount({ email: normalizedEmail, displayName: trimmedName });
 
       if (data.session?.access_token) {
-        let homeRoute = '/';
+        let homeRoute = accountType === 'OWNER' ? '/owner/listings' : '/';
         try {
           const ctx = await provisionAccount(data.session.access_token);
-          homeRoute = resolveHomeRoute(ctx);
+          homeRoute =
+            accountType === 'OWNER' && canAccessOwnerPortal(ctx)
+              ? '/owner/listings'
+              : resolveHomeRoute(ctx);
         } catch (apiErr) {
           if (apiErr instanceof ApiClientError && apiErr.status === 403) {
             throw apiErr;
@@ -476,7 +485,7 @@ export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => 
 
       navigate('/auth/verify', {
         replace: true,
-        state: { email: normalizedEmail },
+        state: { email: normalizedEmail, accountType },
       });
     } catch (err) {
       setBanner({
@@ -911,6 +920,7 @@ export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => 
               onClick={() => {
                 setBanner(null);
                 setFieldErrors({});
+                clearSessionExpired();
                 setStep(matchedAccount ? 'choose-account' : 'email');
               }}
               className="inline-flex min-h-touch w-full items-center justify-center gap-1.5 rounded-full text-caption font-semibold text-earth/75 transition-colors hover:bg-surface-hover/50 hover:text-earth disabled:cursor-not-allowed disabled:opacity-50"

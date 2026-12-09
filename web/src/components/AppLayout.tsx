@@ -99,7 +99,13 @@ export const AppLayout: React.FC = () => {
             </NavLink>
 
             <NavLink
-              to={canAccessOwnerPortal ? '/owner' : '/auth/sign-up?role=owner'}
+              to={
+                canAccessOwnerPortal
+                  ? '/owner'
+                  : session
+                    ? '/profile?tab=organisation'
+                    : '/auth/sign-up?role=owner'
+              }
               className="inline-flex min-h-touch items-center gap-1.5 rounded-full px-3 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
             >
               <span>
@@ -198,9 +204,15 @@ export const AppLayout: React.FC = () => {
           <span>Wishlists</span>
         </NavLink>
 
-        {canAccessOwnerPortal || !session ? (
+        {!canAccessAdminPortal ? (
           <NavLink
-            to={canAccessOwnerPortal ? '/owner' : '/auth/sign-up?role=owner'}
+            to={
+              canAccessOwnerPortal
+                ? '/owner'
+                : session
+                  ? '/profile?tab=organisation'
+                  : '/auth/sign-up?role=owner'
+            }
             className={({ isActive }) =>
               `flex min-h-touch min-w-touch flex-col items-center justify-center gap-0.5 px-2 py-1 text-nano font-medium transition-colors ${
                 isActive ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
