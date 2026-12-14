@@ -7,8 +7,8 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import {
-  Compass,
   HelpCircle,
+  Home,
   LogOut,
   Menu,
   Settings,
@@ -190,7 +190,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
               <Link
                 to="/profile"
                 aria-label={`Open profile (${displayName})`}
-                className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-status-success-bg font-display text-caption font-bold text-status-success-fg transition-opacity hover:opacity-90 sm:h-9 sm:w-9"
+                className="hidden h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-status-success-bg font-display text-caption font-bold text-status-success-fg transition-opacity hover:opacity-90 sm:inline-flex"
               >
                 {avatarSrc ? (
                   <img
@@ -204,13 +204,37 @@ export const PortalShell: React.FC<PortalShellProps> = ({
               </Link>
 
               <div ref={menuRef} className="relative">
+                {/* Mobile (< sm): Combined Single Account & Menu Pill */}
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen((prev) => !prev)}
+                  aria-label={`${portalName} menu (${displayName})`}
+                  aria-expanded={menuOpen}
+                  aria-haspopup="menu"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card py-1 pl-2.5 pr-1 text-earth shadow-sm transition-colors hover:bg-surface-hover sm:hidden"
+                >
+                  <Menu className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="inline-flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-status-success-bg font-display text-nano font-bold text-status-success-fg">
+                    {avatarSrc ? (
+                      <img
+                        src={avatarSrc}
+                        alt={displayName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      initial
+                    )}
+                  </span>
+                </button>
+
+                {/* Desktop (sm+): Circular Menu Button */}
                 <button
                   type="button"
                   onClick={() => setMenuOpen((prev) => !prev)}
                   aria-label={`${portalName} menu`}
                   aria-expanded={menuOpen}
                   aria-haspopup="menu"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-surface-muted text-earth transition-colors hover:bg-surface-hover sm:h-9 sm:w-9"
+                  className="hidden h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-surface-muted text-earth transition-colors hover:bg-surface-hover sm:inline-flex"
                 >
                   <Menu className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -329,7 +353,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                           </p>
                         </div>
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-ivory text-terracotta-dark">
-                          <Compass className="h-4 w-4" aria-hidden="true" />
+                          <Home className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                         </span>
                       </Link>
                     </div>
