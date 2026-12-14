@@ -29,10 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Administrator dashboard, user management, and platform settings endpoints ({@code S1-16-T2},
- * {@code S1-16-T3}, {@code S1-16-T4}).
- */
+
 @RestController
 @RequestMapping("/api/v1/admin")
 class AdminOperationsController {
