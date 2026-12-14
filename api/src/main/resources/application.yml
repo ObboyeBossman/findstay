@@ -20,8 +20,21 @@ spring:
       resourceserver:
         jwt:
           jwk-set-uri: ${SUPABASE_JWKS_URI:http://localhost:9999/.well-known/jwks.json}
+  mvc:
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      add-mappings: false
 
 findstay:
+  auth:
+    issuer: ${SUPABASE_JWT_ISSUER:}
+    supabase-url: ${SUPABASE_URL:}
+    supabase-service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
+  pii:
+    encryption-key: ${FINDSTAY_PII_ENCRYPTION_KEY:}  # 256-bit AES key, Base64-encoded (NFR-28, TA-09)
+  cors:
+    allowed-origins: http://localhost:3000,https://findstay-web-staging.obboyebossman.workers.dev
   r2:
     endpoint: ${R2_ENDPOINT:}
     access-key-id: ${R2_ACCESS_KEY_ID:}
@@ -29,9 +42,21 @@ findstay:
     public-bucket: ${R2_PUBLIC_BUCKET:findstay-property-images}
     private-bucket: ${R2_PRIVATE_BUCKET:findstay-verification-docs}
     public-cdn-url: ${R2_PUBLIC_CDN_URL:}
+    presign-upload-ttl-seconds: ${R2_PRESIGN_UPLOAD_TTL_SECONDS:600}
+    presign-download-ttl-seconds: ${R2_PRESIGN_DOWNLOAD_TTL_SECONDS:300}
+  notifications:
+    email:
+      provider: ${NOTIFICATION_EMAIL_PROVIDER:log}
+    sms:
+      enabled: ${NOTIFICATION_SMS_ENABLED:false}
+      provider: ${NOTIFICATION_SMS_PROVIDER:noop}
+    retry-scheduler-enabled: ${NOTIFICATION_RETRY_SCHEDULER_ENABLED:false}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,info   # info = build identity, for deploy verification (S1-01-T11)
+  endpoint:
+    health:
+      show-components: always  # component statuses on /actuator/health; details stay private

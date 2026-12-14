@@ -1,0 +1,123 @@
+/*
+ * FindStay typography — element/class rules only. All values (families, sizes,
+ * weights, line heights, tracking) are tokens in ./theme/tokens.css.
+ * Display / Headings: Roboto (Medium 500, Bold 700, Black 900)
+ * Body / UI: Work Sans (Regular 400, Medium 500, Bold 700)
+ * Scale: 1.250 — Major Third
+ */
+
+html {
+  font-family: var(--font-sans);
+}
+
+body {
+  margin: 0;
+  font-family: inherit;
+  font-size: var(--font-size-body-2);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.text-display,
+.text-heading-2,
+.text-heading-3,
+.text-heading-4,
+.text-heading-5,
+.text-subtitle,
+.text-label,
+.text-body-1,
+.text-body-2,
+.text-caption {
+  margin: 0;
+}
+
+.text-display,
+.text-heading-2,
+.text-heading-3,
+.text-heading-4,
+.text-heading-5 {
+  font-family: var(--font-display);
+}
+
+.text-subtitle,
+.text-label,
+.text-body-1,
+.text-body-2,
+.text-caption {
+  font-family: var(--font-sans);
+}
+
+.text-display {
+  font-size: var(--font-size-display);
+  font-weight: var(--font-weight-black);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-display);
+}
+
+.text-heading-2 {
+  font-size: var(--font-size-heading-2);
+  font-weight: var(--font-weight-black);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-heading-2);
+}
+
+.text-heading-3 {
+  font-size: var(--font-size-heading-3);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-heading-3);
+}
+
+.text-heading-4 {
+  font-size: var(--font-size-heading-4);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-heading-4);
+}
+
+.text-heading-5 {
+  font-size: var(--font-size-heading-5);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-heading-5);
+}
+
+.text-subtitle {
+  font-size: var(--font-size-subtitle);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-subtitle);
+}
+
+.text-label {
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-label);
+}
+
+.text-body-1 {
+  font-size: var(--font-size-body-1);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-body-1);
+}
+
+.text-body-2 {
+  font-size: var(--font-size-body-2);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-body-2);
+}
+
+.text-caption {
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-caption);
+}
+
+@media (max-width: 47.99rem) {
+  .text-heading-3 {
+    font-weight: var(--font-weight-medium);
+  }
+
+  .text-heading-4 {
+    font-weight: var(--font-weight-bold);
+  }
+}

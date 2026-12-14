@@ -1,0 +1,59 @@
+name: CI
+
+# The automatic checker (S1-01-T11): every proposal is built, tested and
+# boundary-checked before it can merge, and every push to `dev` or `main` is
+# re-verified. Green mark = safe; red mark = the checked branch state is broken.
+# (The `staging` branch was removed on 2026-11-30; the publish job that rode on
+# it was retired with it. Hosted deploys: Render API + Cloudflare Workers Builds
+# watch their connected branches/projects directly.)
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: web — typecheck & build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install (npm ci, workspaces)
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Production build
+        run: npm run build
+
+  api:
+    name: api — tests, @Req & module boundaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      # mvn test = unit tests + the Testcontainers suite on a real throwaway
+      # PostgreSQL (Docker is present on the runner) + the @Req tagging check
+      # + ApplicationModules.verify() (the module-boundary check, C5).
+      # DOCKER_API_VERSION: the runner's modern daemon rejects docker-java's
+      # legacy default (1.32 < minimum 1.40); pin a version every Docker 25+
+      # daemon speaks.
+      - name: Build & test (incl. Modulith boundary check)
+        working-directory: api
+        run: mvn -B test
+        env:
+          DOCKER_API_VERSION: '1.44'
+

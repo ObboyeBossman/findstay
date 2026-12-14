@@ -1,3 +1,26 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Design tokens live in ./theme/tokens.css (single source of truth). */
+
+@layer base {
+  body {
+    /* White page canvas. Cream (Ivory, surface-muted, Sand/30) is for supporting surfaces only. */
+    background-color: var(--color-canvas);
+    color: var(--color-earth);
+  }
+
+  :focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-terracotta-dark);
+    outline-offset: var(--focus-ring-offset);
+  }
+}
+
+@layer components {
+  /* Enforces icon + text label + border contrast (NFR-05, NFR-07) */
+  .fs-badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-medium leading-tight;
+    font-size: var(--font-size-caption);
+  }
+}
