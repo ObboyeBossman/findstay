@@ -209,8 +209,17 @@ class IdentityProvisioningService {
     }
 
     private void maybeAutoCreateOwnerOrg(UserAccount account, UserProfile profile, Jwt jwt) {
-        boolean isOwnerRole = account.getRole() != null && OWNER_ROLE_CODE.equals(account.getRole().getCode());
-        if (isOwnerRole || isOwnerOnboardingRequested(jwt)) {
+        String currentRoleCode = account.getRole() != null ? account.getRole().getCode() : DEFAULT_ROLE_CODE;
+        boolean isOwnerRole = OWNER_ROLE_CODE.equals(currentRoleCode);
+        boolean ownerRequested = isOwnerOnboardingRequested(jwt);
+        if (ownerRequested && DEFAULT_ROLE_CODE.equals(currentRoleCode)) {
+            roles.findByCode(OWNER_ROLE_CODE).ifPresent(ownerRole -> {
+                account.promoteRole(ownerRole, clock.instant());
+                accounts.saveAndFlush(account);
+            });
+            isOwnerRole = true;
+        }
+        if (isOwnerRole || ownerRequested) {
             organizationAccess.ensureOwnerOrganization(
                     account.getId(),
                     account.getEmail(),

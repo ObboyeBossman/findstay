@@ -1,16 +1,29 @@
-import React from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { ExternalLink, LogOut, type LucideIcon } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
+import {
+  Compass,
+  HelpCircle,
+  LogOut,
+  Menu,
+  Settings,
+  UserCircle,
+  type LucideIcon,
+} from 'lucide-react';
 import { filterNavItems, useAuth, type AccessRequirement } from '../features/identity';
-import { NotificationBell } from '../features/notification';
 import { BrandMark } from './BrandMark';
-import { SystemStatus } from './SystemStatus';
 import { useToast } from './ui';
 
 export interface PortalNavItem extends AccessRequirement {
   to: string;
   label: string;
   shortLabel?: string;
+  mobileLabel?: string;
   icon: LucideIcon;
   end?: boolean;
   badgeCount?: number;
@@ -18,32 +31,87 @@ export interface PortalNavItem extends AccessRequirement {
   authState?: 'authenticated' | 'anonymous' | 'any';
 }
 
-interface PortalShellProps {
+export interface PortalShellProps {
   portalName: string;
   portalBadge: string;
-  badgeClassName: string;
+  badgeClassName?: string;
   contextLabel?: string;
+  primarySectionLabel?: string;
+  secondarySectionLabel?: string;
   navItems: PortalNavItem[];
   secondaryItems: PortalNavItem[];
+  /** Optional override for the header page title when on nested routes. */
+  pageTitle?: string;
+  children?: React.ReactNode;
+}
+
+function getFirstInitial(nameOrEmail: string): string {
+  const trimmed = nameOrEmail.trim();
+  return trimmed ? trimmed.charAt(0).toUpperCase() : 'A';
 }
 
 /**
- * Shared responsive portal shell (S1-03-T1, T3, T4 + S1-06-T4 role-aware menus):
- * Maintains the same persistent left sidebar on mobile (compact `w-16`) and
- * desktop (`lg:w-24`), filters links against the signed-in user's roles and
- * permissions, and maintains zero horizontal overflow at 360px.
+ * Calm, FindStay-native Hosting / Admin Portal Shell:
+ * - Left: FindStay BrandMark + subtle portal pill (`Host` / `Admin`).
+ * - Center (`md+`): Clean, breathable horizontal text tabs with a warm
+ *   terracotta bottom underline (`Overview`, `Listings`, `Calendar`,
+ *   `Verification`, `Team`).
+ * - Right: `Browse stays`, soft circular initial avatar (`A`), and circular
+ *   `☰` button opening the grouped account & workspace dropdown.
+ * - Mobile (`< sm`): Compact raised floating bottom navigation pill.
  */
 export const PortalShell: React.FC<PortalShellProps> = ({
   portalName,
-  portalBadge,
-  badgeClassName,
-  contextLabel,
   navItems,
   secondaryItems,
+  children,
 }) => {
   const { showToast } = useToast();
   const { session, sessionContext, signOut } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const [cachedAvatar, setCachedAvatar] = useState<string>(() => {
+    return localStorage.getItem('findstay_profile_avatar') || '';
+  });
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const handleAvatarChange = () => {
+      setCachedAvatar(
+        localStorage.getItem('findstay_profile_avatar') ||
+          sessionContext?.profile.avatarUrl ||
+          '',
+      );
+    };
+    window.addEventListener('findstay-avatar-changed', handleAvatarChange);
+    return () =>
+      window.removeEventListener('findstay-avatar-changed', handleAvatarChange);
+  }, [sessionContext]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
 
   const filterByAuthAndPermissions = (items: readonly PortalNavItem[]): PortalNavItem[] =>
     filterNavItems(items, sessionContext).filter((item) => {
@@ -55,131 +123,271 @@ export const PortalShell: React.FC<PortalShellProps> = ({
   const visibleNavItems = filterByAuthAndPermissions(navItems);
   const visibleSecondaryItems = filterByAuthAndPermissions(secondaryItems);
 
+  const displayName =
+    sessionContext?.profile.fullName ||
+    session?.user.email?.split('@')[0] ||
+    'Account';
+  const avatarSrc = cachedAvatar || sessionContext?.profile.avatarUrl || '';
+  const initial = getFirstInitial(displayName);
+
   const handleSignOut = async () => {
+    setMenuOpen(false);
     await signOut();
     showToast({ variant: 'info', title: 'Signed out' });
     navigate('/auth/sign-in');
   };
 
-  const renderNavLink = (item: PortalNavItem) => {
-    const Icon = item.icon;
-    return (
-      <NavLink
-        key={item.to}
-        to={item.to}
-        end={item.end}
-        aria-label={item.label}
-        className={({ isActive }) =>
-          `group relative flex min-h-touch min-w-touch items-center justify-center rounded-2xl px-2 py-2 text-caption font-medium transition-colors lg:min-h-rail lg:min-w-rail ${
-            isActive
-              ? 'bg-olive text-ivory'
-              : 'text-earth hover:bg-surface-hover'
-          }`
-        }
-      >
-        <Icon className="h-6 w-6 shrink-0 lg:h-7 lg:w-7" aria-hidden="true" />
-        <span className="sr-only">{item.label}</span>
-        {typeof item.badgeCount === 'number' && item.badgeCount > 0 ? (
-          <span className="absolute right-1 top-1 rounded-full bg-terracotta-dark px-1.5 py-0.5 text-nano font-bold text-ivory">
-            {item.badgeCount}
-          </span>
-        ) : null}
-        <span
-          role="tooltip"
-          className="pointer-events-none absolute left-full z-top ml-3 whitespace-nowrap rounded-lg bg-earth px-3 py-2 text-caption font-semibold text-on-brand opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-        >
-          {item.label}
-        </span>
-      </NavLink>
-    );
-  };
+  const mobileBottomItems = visibleNavItems.slice(0, 4);
 
   return (
-    <div className="flex min-h-screen w-full overflow-x-hidden bg-surface-card text-earth">
-      {/* Persistent sidebar: compact on mobile (w-16), wider on desktop (lg:w-24) */}
-      <aside
-        aria-label={`${portalName} sidebar`}
-        className="fixed inset-y-0 left-0 z-overlay flex w-16 flex-col bg-surface-card lg:w-24"
-      >
-        <div className="flex h-16 flex-col items-center justify-center gap-1">
-          <BrandMark compact />
-          <span className={`rounded-full px-1.5 py-0.5 text-nano font-bold uppercase tracking-wider lg:px-2 ${badgeClassName}`}>
-            {portalBadge}
-          </span>
-        </div>
+    <div className="flex min-h-screen w-full flex-col overflow-x-clip bg-canvas text-earth">
+      {/* Calm Centered-Tab Hosting Top Navigation Bar */}
+      <header className="sticky top-0 z-sticky border-b border-border-subtle bg-surface-card/95 backdrop-blur">
+        <div className="mx-auto flex h-12 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-6">
+          {/* Left: FindStay Brand */}
+          <div className="shrink-0">
+            <BrandMark />
+          </div>
 
-        {contextLabel ? (
-          <span className="sr-only">{contextLabel}</span>
-        ) : null}
-
-        <nav aria-label={`${portalName} navigation`} className="flex flex-1 flex-col items-center gap-3 overflow-y-auto py-6 lg:gap-6 lg:py-8">
-          {visibleNavItems.map((item) => renderNavLink(item))}
-          <NotificationBell />
-        </nav>
-
-        <div className="flex flex-col items-center gap-2 py-3 lg:gap-3 lg:py-4">
-          {visibleSecondaryItems.map((item) => renderNavLink(item))}
-          {session ? (
-            <button
-              type="button"
-              onClick={handleSignOut}
-              aria-label={`Sign out (${sessionContext?.profile.fullName ?? session.user.email ?? 'Account'})`}
-              className="group relative inline-flex min-h-touch min-w-touch items-center justify-center rounded-2xl text-earth/70 transition-colors hover:bg-surface-hover hover:text-earth lg:min-h-rail lg:min-w-rail"
-            >
-              <LogOut className="h-6 w-6 lg:h-7 lg:w-7" aria-hidden="true" />
-              <span
-                role="tooltip"
-                className="pointer-events-none absolute left-full z-top ml-3 whitespace-nowrap rounded-lg bg-earth px-3 py-2 text-caption font-semibold text-on-brand opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+          {/* Center: Clean Horizontal Navigation Tabs (md+) */}
+          <nav
+            aria-label={`${portalName} navigation`}
+            className="hidden h-full items-center gap-6 md:flex lg:gap-8"
+          >
+            {visibleNavItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  `relative inline-flex h-full items-center border-b-2 px-1 text-caption transition-colors ${
+                    isActive
+                      ? 'border-terracotta-dark font-bold text-earth'
+                      : 'border-transparent font-medium text-earth/60 hover:text-earth'
+                  }`
+                }
               >
-                Sign out
-              </span>
-            </button>
-          ) : null}
-        </div>
-      </aside>
+                <span className="whitespace-nowrap">{item.shortLabel ?? item.label}</span>
+                {typeof item.badgeCount === 'number' && item.badgeCount > 0 ? (
+                  <span className="ml-1.5 rounded-full bg-terracotta-dark px-1.5 py-0.5 text-nano font-bold text-on-brand">
+                    {item.badgeCount > 99 ? '99+' : item.badgeCount}
+                  </span>
+                ) : null}
+              </NavLink>
+            ))}
+          </nav>
 
-      {/* Main column */}
-      <div className="ml-16 flex min-w-0 flex-1 flex-col lg:ml-24">
-        {/* Top bar */}
-        <header className="sticky top-0 z-sticky border-b border-border-subtle bg-surface-card/95 backdrop-blur">
-          <div className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="truncate font-display text-body-2 font-bold text-earth">
-                {portalName}
-              </span>
-              {contextLabel ? (
-                <span className="hidden truncate text-caption text-earth/65 sm:inline">
-                  · {contextLabel}
-                </span>
-              ) : null}
-            </div>
-
-            <div className="flex shrink-0 items-center gap-3">
+          {/* Right: Browse Stays + Circular Avatar + Circular Menu Dropdown */}
+          {session ? (
+            <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
               <Link
                 to="/"
-                className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                className="hidden rounded-full px-3.5 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover sm:inline-flex"
               >
-                <span>View marketplace</span>
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                Browse stays
               </Link>
+
+              <Link
+                to="/profile"
+                aria-label={`Open profile (${displayName})`}
+                className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-status-success-bg font-display text-caption font-bold text-status-success-fg transition-opacity hover:opacity-90 sm:h-9 sm:w-9"
+              >
+                {avatarSrc ? (
+                  <img
+                    src={avatarSrc}
+                    alt={displayName}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  initial
+                )}
+              </Link>
+
+              <div ref={menuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen((prev) => !prev)}
+                  aria-label={`${portalName} menu`}
+                  aria-expanded={menuOpen}
+                  aria-haspopup="menu"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-surface-muted text-earth transition-colors hover:bg-surface-hover sm:h-9 sm:w-9"
+                >
+                  <Menu className="h-4 w-4" aria-hidden="true" />
+                </button>
+
+                {menuOpen ? (
+                  <div
+                    role="menu"
+                    aria-label={`${portalName} menu options`}
+                    className="absolute right-0 top-full z-top mt-2.5 max-h-96 w-64 overflow-y-auto rounded-2xl border border-border-subtle bg-surface-card py-2 shadow-xl"
+                  >
+                    {/* Group 1: Portal Primary Routes */}
+                    <div className="space-y-0.5 px-1.5">
+                      {visibleNavItems.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <NavLink
+                            key={item.to}
+                            to={item.to}
+                            end={item.end}
+                            role="menuitem"
+                            onClick={() => setMenuOpen(false)}
+                            className={({ isActive }) =>
+                              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption transition-colors ${
+                                isActive
+                                  ? 'bg-ivory font-bold text-earth'
+                                  : 'font-semibold text-earth hover:bg-surface-hover'
+                              }`
+                            }
+                          >
+                            <Icon className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+                            <span className="truncate">{item.label}</span>
+                          </NavLink>
+                        );
+                      })}
+                    </div>
+
+                    {/* Group 2: Marketplace & Alerts */}
+                    {visibleSecondaryItems.length > 0 ? (
+                      <>
+                        <div className="my-1.5 border-t border-border-subtle" />
+                        <div className="space-y-0.5 px-1.5">
+                          {visibleSecondaryItems.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                              <NavLink
+                                key={item.to}
+                                to={item.to}
+                                end={item.end}
+                                role="menuitem"
+                                onClick={() => setMenuOpen(false)}
+                                className={({ isActive }) =>
+                                  `flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption transition-colors ${
+                                    isActive
+                                      ? 'bg-ivory font-bold text-earth'
+                                      : 'font-semibold text-earth hover:bg-surface-hover'
+                                  }`
+                                }
+                              >
+                                <Icon
+                                  className="h-4 w-4 shrink-0 text-earth/75"
+                                  aria-hidden="true"
+                                />
+                                <span className="truncate">{item.label}</span>
+                              </NavLink>
+                            );
+                          })}
+                        </div>
+                      </>
+                    ) : null}
+
+                    {/* Group 3: Account & Settings */}
+                    <div className="my-1.5 border-t border-border-subtle" />
+                    <div className="space-y-0.5 px-1.5">
+                      <Link
+                        to="/profile"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                      >
+                        <UserCircle className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+                        <span>Profile</span>
+                      </Link>
+                      <Link
+                        to="/profile"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                      >
+                        <Settings className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+                        <span>Account settings</span>
+                      </Link>
+                      <Link
+                        to="/privacy"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                      >
+                        <HelpCircle className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+                        <span>Privacy &amp; Help</span>
+                      </Link>
+                    </div>
+
+                    {/* Group 4: Browse Stays Promo Card */}
+                    <div className="my-1.5 border-t border-border-subtle" />
+                    <div className="px-1.5">
+                      <Link
+                        to="/"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-hover"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-caption font-bold text-earth">Browse stays</p>
+                          <p className="text-nano text-earth/65">
+                            Explore verified stays across Ghana.
+                          </p>
+                        </div>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-ivory text-terracotta-dark">
+                          <Compass className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                      </Link>
+                    </div>
+
+                    {/* Group 5: Log Out */}
+                    <div className="my-1.5 border-t border-border-subtle" />
+                    <div className="px-1.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => void handleSignOut()}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-caption font-semibold text-status-error-fg transition-colors hover:bg-status-error-bg/40"
+                      >
+                        <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Log out</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
             </div>
-          </div>
-        </header>
+          ) : null}
+        </div>
+      </header>
 
-        {/* Routed portal content */}
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8">
-          <Outlet />
-        </main>
+      {/* Full-Width Portal Content */}
+      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 py-3.5 pb-20 sm:px-6 sm:py-7 sm:pb-10">
+        {children ?? <Outlet />}
+      </main>
 
-        <footer className="border-t border-border-subtle bg-surface-muted/50">
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <p className="text-caption text-earth/80">
-              FindStay Ghana · {portalName}
-            </p>
-            <SystemStatus />
-          </div>
-        </footer>
-      </div>
+      {/* Floating Raised Mobile Bottom Navigation Pill (< sm) */}
+      {mobileBottomItems.length > 0 ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-3 z-sticky flex justify-center px-4 sm:hidden">
+          <nav
+            aria-label={`${portalName} mobile navigation`}
+            className="pointer-events-auto inline-flex h-11 items-center gap-0.5 rounded-full border border-border-subtle bg-surface-card/95 px-2 shadow-md backdrop-blur"
+          >
+            {mobileBottomItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    `relative flex flex-col items-center justify-center gap-0.5 whitespace-nowrap px-2 py-1 text-nano font-medium transition-colors ${
+                      isActive ? 'font-semibold text-terracotta-dark' : 'text-earth/65 hover:text-earth'
+                    }`
+                  }
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{item.mobileLabel ?? item.shortLabel ?? item.label}</span>
+                </NavLink>
+              );
+            })}
+          </nav>
+        </div>
+      ) : null}
     </div>
   );
 };

@@ -2,7 +2,11 @@ import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowRight,
+  BedDouble,
+  Building2,
   Calendar as CalendarIcon,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -10,7 +14,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import { EmptyState, InlineError, SkeletonCard, useToast } from '../../components/ui';
+import { InlineError, SkeletonCard, useToast } from '../../components/ui';
 import { useAuth } from '../identity';
 import {
   fetchOwnerProperties,
@@ -269,36 +273,233 @@ export const OwnerCalendarPage: React.FC = () => {
     }
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-heading-2 font-bold text-earth">
+  const calendarSetupSteps = useMemo(() => {
+    const hasProperties = properties.length > 0;
+    const hasUnits = units.length > 0;
+    const unitEditPath = selectedPropertyId
+      ? `/owner/listings/${selectedPropertyId}/edit`
+      : '/owner/listings';
+
+    return [
+      {
+        label: 'Add a Property',
+        description: 'Set property name, area, and type.',
+        icon: Building2,
+        done: hasProperties,
+        to: '/owner/listings',
+        cta: hasProperties ? 'View listings' : 'Add property',
+      },
+      {
+        label: 'Add Rooms & Rates',
+        description: 'Add at least one room with a nightly GH₵ price.',
+        icon: BedDouble,
+        done: hasUnits,
+        to: unitEditPath,
+        cta: hasUnits ? 'Manage units' : 'Add room',
+      },
+      {
+        label: 'Manage Dates',
+        description: 'Block or open nights on the monthly calendar.',
+        icon: CalendarIcon,
+        done: hasProperties && hasUnits,
+        to: unitEditPath,
+        cta: 'Open calendar',
+      },
+    ];
+  }, [properties.length, units.length, selectedPropertyId]);
+
+  const renderCalendarSetupTimeline = () => {
+    const completedCount = calendarSetupSteps.filter((s) => s.done).length;
+    const nextIdx = calendarSetupSteps.findIndex((s) => !s.done);
+    const activeIdx = nextIdx === -1 ? calendarSetupSteps.length - 1 : nextIdx;
+
+    return (
+      <section aria-label="Calendar setup steps" className="mx-auto max-w-3xl py-2 sm:py-4">
+        <div className="text-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-nano font-bold uppercase tracking-wider text-earth/70 shadow-sm">
+            <span>{String(completedCount).padStart(2, '0')}</span>
+            <span className="h-1 w-1 rounded-full bg-terracotta-dark" aria-hidden="true" />
+            <span>Calendar Setup</span>
+          </span>
+          <h2 className="mt-3 font-display text-heading-4 font-bold text-earth sm:text-heading-3">
             Room Availability Calendar
-          </h1>
-          <p className="mt-1 text-body-2 text-earth/75">
-            Block or unblock unavailable dates per room in Ghana time (Africa/Accra). Overlapping blocks are prevented automatically.
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-md text-caption text-earth/65">
+            Complete these steps to manage open dates and room blocks in Ghana time (Africa/Accra).
           </p>
         </div>
 
-        <Link
-          to="/owner/listings"
-          className="inline-flex min-h-touch items-center justify-center rounded-xl border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth hover:bg-surface-hover"
-        >
-          Manage Properties
-        </Link>
-      </div>
+        <div className="relative mt-8 space-y-3 sm:mt-10 sm:space-y-4">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-10 left-1/2 hidden w-px -translate-x-1/2 bg-border-subtle sm:block"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-6 left-5 w-px bg-border-subtle sm:hidden"
+          />
+
+          {calendarSetupSteps.map((step, idx) => {
+            const Icon = step.icon;
+            const stepNum = String(idx + 1).padStart(2, '0');
+            const isHighlighted = idx === activeIdx;
+            const isEven = idx % 2 === 1;
+
+            const iconCluster = (
+              <div
+                className={`flex items-center gap-3 ${
+                  isEven ? 'sm:justify-start' : 'sm:flex-row-reverse sm:justify-start'
+                }`}
+              >
+                <span className="text-nano font-bold tracking-wider text-earth/45">{stepNum}</span>
+                <div
+                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border transition-all ${
+                    isHighlighted
+                      ? 'border-earth bg-earth text-on-brand shadow-md'
+                      : step.done
+                        ? 'border-status-success-border bg-status-success-bg text-status-success-fg'
+                        : 'border-border-subtle bg-surface-card text-earth/80 shadow-sm group-hover:border-terracotta-dark/40'
+                  }`}
+                >
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </div>
+              </div>
+            );
+
+            const textBlock = (
+              <div className={isEven ? 'sm:text-right' : 'sm:text-left'}>
+                <div
+                  className={`flex flex-wrap items-center gap-2 ${
+                    isEven ? 'sm:justify-end' : 'sm:justify-start'
+                  }`}
+                >
+                  <h3 className="font-display text-body-2 font-bold text-earth">{step.label}</h3>
+                  {step.done ? (
+                    <span className="rounded-full bg-status-success-bg px-2 py-0.5 text-nano font-bold text-status-success-fg">
+                      Done
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-1 text-micro text-earth/65 sm:text-caption">{step.description}</p>
+                <span
+                  className={`mt-2 inline-flex items-center gap-1 text-micro font-bold transition-colors ${
+                    isHighlighted
+                      ? 'text-terracotta-dark group-hover:text-earth'
+                      : 'text-earth/75 group-hover:text-terracotta-dark'
+                  }`}
+                >
+                  <span>{step.cta}</span>
+                  <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                </span>
+              </div>
+            );
+
+            const centerDot = (
+              <div className="relative z-raised flex h-6 w-6 shrink-0 items-center justify-center sm:h-8 sm:w-8">
+                {step.done ? (
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-olive text-on-brand shadow-sm sm:h-5 sm:w-5">
+                    <Check className="h-2.5 w-2.5 sm:h-3 sm:w-3" aria-hidden="true" />
+                  </span>
+                ) : isHighlighted ? (
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-terracotta/20 ring-2 ring-ivory sm:h-6 sm:w-6 sm:ring-4">
+                    <span className="h-2 w-2 rounded-full bg-terracotta-dark sm:h-2.5 sm:w-2.5" />
+                  </span>
+                ) : (
+                  <span className="h-3 w-3 rounded-full border-2 border-border-subtle bg-surface-card sm:h-3.5 sm:w-3.5" />
+                )}
+              </div>
+            );
+
+            return (
+              <Link
+                key={step.label}
+                to={step.to}
+                className={`group relative block rounded-2xl px-2.5 py-2.5 transition-all sm:rounded-3xl sm:px-6 sm:py-5 ${
+                  isHighlighted
+                    ? 'border border-border-subtle/80 bg-ivory shadow-sm'
+                    : 'border border-transparent hover:bg-surface-card/70'
+                }`}
+              >
+                <div className="hidden items-center gap-8 sm:flex">
+                  <div className="min-w-0 flex-1">{isEven ? textBlock : iconCluster}</div>
+                  {centerDot}
+                  <div className="min-w-0 flex-1">{isEven ? iconCluster : textBlock}</div>
+                </div>
+
+                {/* Compact Mobile Timeline Row */}
+                <div className="flex items-center gap-2.5 sm:hidden">
+                  {centerDot}
+                  <div
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
+                      isHighlighted
+                        ? 'border-earth bg-earth text-on-brand shadow-sm'
+                        : step.done
+                          ? 'border-status-success-border bg-status-success-bg text-status-success-fg'
+                          : 'border-border-subtle bg-surface-card text-earth/80'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-nano font-bold text-earth/45">{stepNum}</span>
+                      <h3 className="font-display text-micro font-bold leading-snug text-earth">
+                        {step.label}
+                      </h3>
+                      {step.done ? (
+                        <span className="shrink-0 rounded-full bg-status-success-bg px-1.5 py-0.5 text-nano font-bold text-status-success-fg">
+                          Done
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 text-nano leading-snug text-earth/65">
+                      {step.description}
+                    </p>
+                  </div>
+                  <ArrowRight
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      isHighlighted ? 'text-terracotta-dark' : 'text-earth/45'
+                    }`}
+                    aria-hidden="true"
+                  />
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      {properties.length > 0 ? (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="font-display text-heading-4 font-bold text-earth sm:text-heading-3">
+              Room Availability Calendar
+            </h1>
+            <p className="mt-1 text-caption text-earth/70 sm:text-body-2">
+              Block or unblock unavailable dates per room in Ghana time (Africa/Accra). Overlapping
+              blocks are prevented automatically.
+            </p>
+          </div>
+
+          <Link
+            to="/owner/listings"
+            className="inline-flex min-h-touch items-center justify-center rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+          >
+            Manage Properties
+          </Link>
+        </div>
+      ) : null}
 
       {loadError ? <InlineError id={loadErrorId} message={loadError} /> : null}
 
       {loadingProps ? (
         <SkeletonCard />
       ) : properties.length === 0 ? (
-        <EmptyState
-          icon={CalendarIcon}
-          title="No properties available yet"
-          description="Create a property and add at least one room or unit before managing its availability calendar."
-        />
+        renderCalendarSetupTimeline()
       ) : (
         <>
           {/* Property & Unit Selector */}
@@ -357,11 +558,7 @@ export const OwnerCalendarPage: React.FC = () => {
           </div>
 
           {units.length === 0 && !loadingUnits ? (
-            <EmptyState
-              icon={CalendarIcon}
-              title="Add a room to open this property's calendar"
-              description="Each room or unit tracks its own availability calendar. Add a unit in the property editor first."
-            />
+            renderCalendarSetupTimeline()
           ) : (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               {/* Calendar Grid */}

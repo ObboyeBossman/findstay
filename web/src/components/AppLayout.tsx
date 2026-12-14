@@ -1,9 +1,14 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Bell,
   Building2,
   Heart,
+  HelpCircle,
+  LayoutDashboard,
   LogOut,
+  Menu,
   Search,
+  Settings,
   ShieldCheck,
   UserCircle,
 } from 'lucide-react';
@@ -15,37 +20,41 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import { useAuth } from '../features/identity';
-import { NotificationBell } from '../features/notification';
 import { BrandMark } from './BrandMark';
 import { useToast } from './ui';
 
+function getFirstInitial(nameOrEmail: string): string {
+  const trimmed = nameOrEmail.trim();
+  return trimmed ? trimmed.charAt(0).toUpperCase() : 'A';
+}
+
 /**
- * Marketplace guest layout:
- * - Desktop (sm+): clean top bar with BrandMark on the left and Wishlists,
- *   List Your Property, Log In, and Sign Up on the right.
- * - Phone (< sm): clean top header with BrandMark only, and an Airbnb-style
- *   bottom navigation bar (Explore, Wishlists, Log in / Profile) locked at the bottom.
+ * Marketplace Layout:
+ * - Clean minimal top bar (`FindStay` on the left; auth links when signed out,
+ *   or Airbnb-style `Switch to hosting` + `A` avatar + circular `☰` dropdown menu
+ *   when signed in — no left sidebar cluttering the marketplace).
+ * - Mobile (`< sm`): compact raised floating bottom navigation pill.
  */
 export const AppLayout: React.FC = () => {
-  const { showToast } = useToast();
   const {
     session,
     sessionContext,
     canAccessOwnerPortal,
     canAccessAdminPortal,
+    hasPermission,
     signOut,
   } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
-  const isSavedView = pathname === '/wishlists';
-  const isExploreView = pathname === '/';
-
-  const [cachedAvatar, setCachedAvatar] = React.useState<string>(() => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [cachedAvatar, setCachedAvatar] = useState<string>(() => {
     return localStorage.getItem('findstay_profile_avatar') || '';
   });
 
-  React.useEffect(() => {
+  useEffect(() => {
     const handleAvatarChange = () => {
       setCachedAvatar(
         localStorage.getItem('findstay_profile_avatar') ||
@@ -58,119 +67,270 @@ export const AppLayout: React.FC = () => {
       window.removeEventListener('findstay-avatar-changed', handleAvatarChange);
   }, [sessionContext]);
 
-  const handleSignOut = async () => {
-    await signOut();
-    showToast({ variant: 'info', title: 'Signed out' });
-    navigate('/');
-  };
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  const isSavedView = pathname === '/wishlists';
+  const isExploreView = pathname === '/';
 
   const displayName =
     sessionContext?.profile.fullName ||
     session?.user.email?.split('@')[0] ||
     'Account';
+  const avatarSrc = cachedAvatar || sessionContext?.profile.avatarUrl || '';
+  const initial = getFirstInitial(displayName);
+  const canViewNotifications = hasPermission('notification.read');
+
+  const portalSwitch = canAccessOwnerPortal
+    ? { to: '/owner', label: 'Switch to hosting', mobileLabel: 'Hosting' }
+    : canAccessAdminPortal
+      ? { to: '/admin', label: 'Admin Portal', mobileLabel: 'Admin' }
+      : null;
+
+  const handleSignOut = async () => {
+    setMenuOpen(false);
+    await signOut();
+    showToast({ variant: 'info', title: 'Signed out' });
+    navigate('/auth/sign-in');
+  };
 
   return (
     <div className="flex min-h-screen w-full flex-col overflow-x-clip bg-canvas text-earth">
-      {/* Clean Minimal Marketplace Top Bar */}
+      {/* Clean Minimal Top Bar */}
       <header className="sticky top-0 z-sticky border-b border-border-subtle bg-surface-card/95 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
-          {/* Brand */}
+        <div className="mx-auto flex h-11 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:h-14 sm:gap-4 sm:px-6">
+          {/* Left: Brand */}
           <div className="shrink-0">
             <BrandMark />
           </div>
 
-          {/* Mobile-only compact notification bell if signed in */}
+          {/* Right: Role-based Portal Switch + Avatar + Circular Menu Dropdown (signed in) OR Auth Links */}
           {session ? (
-            <div className="flex items-center gap-1 sm:hidden">
-              <NotificationBell />
-            </div>
-          ) : null}
+            <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+              {portalSwitch ? (
+                <Link
+                  to={portalSwitch.to}
+                  className="hidden rounded-full px-3.5 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover sm:inline-flex"
+                >
+                  {portalSwitch.label}
+                </Link>
+              ) : null}
 
-          {/* Desktop Right Navigation & Account Links (moved to bottom bar on phone) */}
-          <nav
-            aria-label="Primary navigation"
-            className="hidden items-center gap-2 sm:flex"
-          >
-            <NavLink
-              to="/wishlists"
-              className="inline-flex min-h-touch items-center gap-1.5 rounded-full px-3 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
-            >
-              <span>Wishlists</span>
-            </NavLink>
-
-            <NavLink
-              to={
-                canAccessOwnerPortal
-                  ? '/owner'
-                  : session
-                    ? '/profile?tab=organisation'
-                    : '/auth/sign-up?role=owner'
-              }
-              className="inline-flex min-h-touch items-center gap-1.5 rounded-full px-3 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
-            >
-              <span>
-                {canAccessOwnerPortal ? 'Owner Portal' : 'List Your Property'}
-              </span>
-            </NavLink>
-
-            {canAccessAdminPortal ? (
-              <NavLink
-                to="/admin"
-                className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-ivory px-3 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-muted"
+              <Link
+                to="/profile"
+                aria-label={`Open profile (${displayName})`}
+                className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-status-success-bg font-display text-caption font-bold text-status-success-fg transition-opacity hover:opacity-90 sm:h-9 sm:w-9"
               >
-                <ShieldCheck className="h-4 w-4 text-terracotta-dark" aria-hidden="true" />
-                <span>Admin</span>
-              </NavLink>
-            ) : null}
+                {avatarSrc ? (
+                  <img src={avatarSrc} alt={displayName} className="h-full w-full object-cover" />
+                ) : (
+                  initial
+                )}
+              </Link>
 
-            {!session ? (
-              <div className="flex items-center gap-2">
-                <Link
-                  to="/auth/sign-in"
-                  className="inline-flex min-h-touch items-center rounded-full px-3 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
-                >
-                  Log In
-                </Link>
-                <Link
-                  to="/auth/sign-up"
-                  className="inline-flex min-h-touch items-center rounded-full px-3 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
-                >
-                  Sign Up
-                </Link>
-              </div>
-            ) : (
-              <div className="flex items-center gap-1.5">
-                <NotificationBell />
-                <Link
-                  to="/profile"
-                  className="inline-flex min-h-touch items-center gap-2 rounded-full border border-border-subtle bg-surface-card py-1 pl-1.5 pr-3 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
-                >
-                  <span className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-olive text-micro font-bold text-on-brand">
-                    {cachedAvatar ? (
-                      <img
-                        src={cachedAvatar}
-                        alt={displayName}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      displayName.charAt(0).toUpperCase()
-                    )}
-                  </span>
-                  <span className="hidden max-w-28 truncate md:inline">
-                    {displayName}
-                  </span>
-                </Link>
+              <div ref={menuRef} className="relative">
                 <button
                   type="button"
-                  onClick={handleSignOut}
-                  aria-label="Sign out"
-                  className="inline-flex min-h-touch min-w-touch items-center justify-center rounded-full text-earth/75 transition-colors hover:bg-surface-hover hover:text-earth"
+                  onClick={() => setMenuOpen((prev) => !prev)}
+                  aria-label="Main menu"
+                  aria-expanded={menuOpen}
+                  aria-haspopup="menu"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-surface-muted text-earth transition-colors hover:bg-surface-hover sm:h-9 sm:w-9"
                 >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <Menu className="h-4 w-4" aria-hidden="true" />
                 </button>
+
+                {menuOpen ? (
+                  <div
+                    role="menu"
+                    aria-label="Account menu"
+                    className="absolute right-0 top-full z-top mt-2.5 w-64 overflow-hidden rounded-2xl border border-border-subtle bg-surface-card py-2 shadow-xl"
+                  >
+                    {/* Group 1: Core Guest Links */}
+                    <div className="space-y-0.5 px-1.5">
+                      <Link
+                        to="/wishlists"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                      >
+                        <Heart className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+                        <span>Wishlists</span>
+                      </Link>
+
+                      <Link
+                        to="/profile"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                      >
+                        <UserCircle className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+                        <span>Profile</span>
+                      </Link>
+                    </div>
+
+                    <div className="my-1.5 border-t border-border-subtle" />
+
+                    {/* Group 2: Notifications, Settings & Help */}
+                    <div className="space-y-0.5 px-1.5">
+                      {canViewNotifications ? (
+                        <Link
+                          to="/notifications"
+                          role="menuitem"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                        >
+                          <Bell className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+                          <span>Notifications</span>
+                        </Link>
+                      ) : null}
+
+                      <Link
+                        to="/profile"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                      >
+                        <Settings className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+                        <span>Account settings</span>
+                      </Link>
+
+                      <Link
+                        to="/privacy"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                      >
+                        <HelpCircle className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+                        <span>Privacy &amp; Help</span>
+                      </Link>
+                    </div>
+
+                    {/* Group 3: Portal Switcher (only shown for registered Owners/Staff or Admins) */}
+                    {canAccessOwnerPortal || canAccessAdminPortal ? (
+                      <>
+                        <div className="my-1.5 border-t border-border-subtle" />
+                        <div className="space-y-0.5 px-1.5">
+                          {canAccessOwnerPortal ? (
+                            <>
+                              <Link
+                                to="/owner"
+                                role="menuitem"
+                                onClick={() => setMenuOpen(false)}
+                                className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-hover"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-caption font-bold text-earth">
+                                    Switch to hosting
+                                  </p>
+                                  <p className="text-nano text-earth/65">
+                                    Manage listings, rates &amp; calendar.
+                                  </p>
+                                </div>
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-ivory text-terracotta-dark">
+                                  <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+                                </span>
+                              </Link>
+                              <Link
+                                to="/owner/listings"
+                                role="menuitem"
+                                onClick={() => setMenuOpen(false)}
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                              >
+                                <Building2
+                                  className="h-4 w-4 shrink-0 text-earth/75"
+                                  aria-hidden="true"
+                                />
+                                <span>My Listings</span>
+                              </Link>
+                            </>
+                          ) : (
+                            <Link
+                              to="/admin"
+                              role="menuitem"
+                              onClick={() => setMenuOpen(false)}
+                              className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-hover"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-caption font-bold text-earth">Admin Portal</p>
+                                <p className="text-nano text-earth/65">
+                                  Review queue, users &amp; settings.
+                                </p>
+                              </div>
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-ivory text-terracotta-dark">
+                                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                              </span>
+                            </Link>
+                          )}
+                        </div>
+                      </>
+                    ) : null}
+
+                    <div className="my-1.5 border-t border-border-subtle" />
+
+                    {/* Group 4: Sign Out */}
+                    <div className="px-1.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => void handleSignOut()}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-caption font-semibold text-status-error-fg transition-colors hover:bg-status-error-bg/40"
+                      >
+                        <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Log out</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
-            )}
-          </nav>
+            </div>
+          ) : (
+            <nav aria-label="Primary navigation" className="hidden items-center gap-1.5 sm:flex">
+              <NavLink
+                to="/wishlists"
+                className="inline-flex min-h-touch items-center rounded-full px-3 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+              >
+                <span>Wishlists</span>
+              </NavLink>
+              <NavLink
+                to="/auth/sign-up?role=owner"
+                className="inline-flex min-h-touch items-center rounded-full px-3 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+              >
+                <span>List Your Property</span>
+              </NavLink>
+              <Link
+                to="/auth/sign-in"
+                className="inline-flex min-h-touch items-center rounded-full px-3 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+              >
+                Log In
+              </Link>
+              <Link
+                to="/auth/sign-up"
+                className="inline-flex min-h-touch items-center rounded-full px-3 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+              >
+                Sign Up
+              </Link>
+            </nav>
+          )}
         </div>
       </header>
 
@@ -178,64 +338,60 @@ export const AppLayout: React.FC = () => {
         <Outlet />
       </main>
 
-      {/* Mobile Bottom Navigation Bar (< sm): compact Explore, Wishlists, Host, Log in / Profile */}
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-sticky flex h-bottomnav items-center justify-around border-t border-border-subtle bg-surface-card px-2 sm:hidden"
-      >
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className={`flex min-h-touch min-w-touch flex-col items-center justify-center gap-0.5 px-2 py-1 text-nano font-medium transition-colors ${
-            isExploreView ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
-          }`}
+      {/* Floating Raised Mobile Bottom Navigation Pill (< sm) */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-3 z-sticky flex justify-center px-4 sm:hidden">
+        <nav
+          aria-label="Mobile navigation"
+          className="pointer-events-auto inline-flex h-11 items-center gap-0.5 rounded-full border border-border-subtle bg-surface-card/95 px-2 shadow-md backdrop-blur"
         >
-          <Search className="h-4 w-4" aria-hidden="true" />
-          <span>Explore</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className={`flex flex-col items-center justify-center gap-0.5 whitespace-nowrap px-2 py-1 text-nano font-medium transition-colors ${
+              isExploreView ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
+            }`}
+          >
+            <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Explore</span>
+          </button>
 
-        <NavLink
-          to="/wishlists"
-          className={`flex min-h-touch min-w-touch flex-col items-center justify-center gap-0.5 px-2 py-1 text-nano font-medium transition-colors ${
-            isSavedView ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
-          }`}
-        >
-          <Heart className="h-4 w-4" aria-hidden="true" />
-          <span>Wishlists</span>
-        </NavLink>
-
-        {!canAccessAdminPortal ? (
           <NavLink
-            to={
-              canAccessOwnerPortal
-                ? '/owner'
-                : session
-                  ? '/profile?tab=organisation'
-                  : '/auth/sign-up?role=owner'
-            }
+            to="/wishlists"
+            className={`flex flex-col items-center justify-center gap-0.5 whitespace-nowrap px-2 py-1 text-nano font-medium transition-colors ${
+              isSavedView ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
+            }`}
+          >
+            <Heart className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Saved</span>
+          </NavLink>
+
+          {!session || portalSwitch ? (
+            <NavLink
+              to={portalSwitch ? portalSwitch.to : '/auth/sign-up?role=owner'}
+              className={({ isActive }) =>
+                `flex flex-col items-center justify-center gap-0.5 whitespace-nowrap px-2 py-1 text-nano font-medium transition-colors ${
+                  isActive ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
+                }`
+              }
+            >
+              <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{portalSwitch ? portalSwitch.mobileLabel : 'Host'}</span>
+            </NavLink>
+          ) : null}
+
+          <NavLink
+            to={session ? '/profile' : '/auth/sign-in'}
             className={({ isActive }) =>
-              `flex min-h-touch min-w-touch flex-col items-center justify-center gap-0.5 px-2 py-1 text-nano font-medium transition-colors ${
+              `flex flex-col items-center justify-center gap-0.5 whitespace-nowrap px-2 py-1 text-nano font-medium transition-colors ${
                 isActive ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
               }`
             }
           >
-            <Building2 className="h-4 w-4" aria-hidden="true" />
-            <span>{canAccessOwnerPortal ? 'Host' : 'List Stay'}</span>
+            <UserCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{session ? 'Profile' : 'Log in'}</span>
           </NavLink>
-        ) : null}
-
-        <NavLink
-          to={session ? '/profile' : '/auth/sign-in'}
-          className={({ isActive }) =>
-            `flex min-h-touch min-w-touch flex-col items-center justify-center gap-0.5 px-2 py-1 text-nano font-medium transition-colors ${
-              isActive ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
-            }`
-          }
-        >
-          <UserCircle className="h-4 w-4" aria-hidden="true" />
-          <span>{session ? 'Profile' : 'Log in'}</span>
-        </NavLink>
-      </nav>
+        </nav>
+      </div>
     </div>
   );
 };

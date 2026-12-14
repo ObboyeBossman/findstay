@@ -2,17 +2,22 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BadgeCheck,
+  BedDouble,
   Building2,
   ChevronDown,
+  Globe,
   Heart,
+  Home,
+  LayoutGrid,
   MapPin,
   Search,
   Wifi,
   Wind,
   Zap,
+  type LucideIcon,
 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { EmptyState, InlineError, useToast } from '../components/ui';
+import { InlineError, useToast } from '../components/ui';
 import { useAuth } from '../features/identity';
 import {
   fetchCatalogReference,
@@ -48,6 +53,27 @@ const FALLBACK_CATEGORIES = [
   { code: 'ENTIRE_HOUSE', name: 'Houses' },
   { code: 'STUDIO', name: 'Studios' },
 ];
+
+function categoryIcon(code: string): LucideIcon {
+  switch (code) {
+    case 'ALL':
+      return Globe;
+    case 'ONE_BEDROOM_APARTMENT':
+    case 'TWO_BEDROOM_APARTMENT':
+      return Home;
+    case 'ENTIRE_HOUSE':
+      return Home;
+    case 'DOUBLE_ROOM':
+      return Building2;
+    case 'SUITE':
+    case 'SINGLE_ROOM':
+      return BedDouble;
+    case 'STUDIO':
+      return LayoutGrid;
+    default:
+      return Building2;
+  }
+}
 
 function shortTypeLabel(code: string | null, fallback?: string): string {
   switch (code) {
@@ -88,7 +114,9 @@ export const GuestHomePage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [whereInput, setWhereInput] = useState(() => searchParams.get('q') ?? '');
-  const [selectedType, setSelectedType] = useState<string>('ALL');
+  const [selectedType, setSelectedType] = useState<string>(
+    () => searchParams.get('type') ?? 'ALL',
+  );
   const [maxBudgetPesewas, setMaxBudgetPesewas] = useState<number | null>(null);
   const [showAllListings, setShowAllListings] = useState(false);
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
@@ -98,7 +126,19 @@ export const GuestHomePage: React.FC = () => {
 
   useEffect(() => {
     setWhereInput(searchParams.get('q') ?? '');
+    setSelectedType(searchParams.get('type') ?? 'ALL');
   }, [searchParams]);
+
+  const updateSelectedType = (nextType: string) => {
+    setSelectedType(nextType);
+    const next = new URLSearchParams(searchParams);
+    if (nextType === 'ALL') {
+      next.delete('type');
+    } else {
+      next.set('type', nextType);
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   useEffect(() => {
     let active = true;
@@ -172,11 +212,13 @@ export const GuestHomePage: React.FC = () => {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = whereInput.trim();
+    const next = new URLSearchParams(searchParams);
     if (trimmed) {
-      setSearchParams({ q: trimmed });
+      next.set('q', trimmed);
     } else {
-      setSearchParams({});
+      next.delete('q');
     }
+    setSearchParams(next);
     setShowAllListings(true);
   };
 
@@ -220,20 +262,20 @@ export const GuestHomePage: React.FC = () => {
     : filteredListings.slice(0, 3);
 
   return (
-    <div className="space-y-6 pb-8 sm:space-y-8">
-      {/* Sticky Always-Locked 3-Part Hero Search Pill (no background strip, floating pill only) */}
-      <div className="sticky top-16 z-raised py-2 sm:py-3">
+    <div className="space-y-4 pb-6 sm:space-y-8 sm:pb-8">
+      {/* Sticky Floating Hero Search Pill */}
+      <div className="sticky top-11 z-raised py-1 sm:top-14 sm:py-3">
         <form
           onSubmit={handleSearchSubmit}
           role="search"
           aria-label="Search accommodations across Ghana"
-          className="mx-auto flex w-full max-w-sm flex-row items-center divide-x divide-border-subtle rounded-full border border-border-subtle bg-surface-card p-1 pl-3 shadow-md sm:max-w-xl sm:p-1.5 sm:pl-5 lg:max-w-2xl"
+          className="mx-auto flex w-full max-w-sm flex-row items-center rounded-full border border-border-subtle bg-surface-card p-1 pl-3.5 shadow-md sm:max-w-xl sm:divide-x sm:divide-border-subtle sm:p-1.5 sm:pl-5 lg:max-w-2xl"
         >
           {/* WHERE */}
           <div className="flex min-w-0 flex-1 flex-col pr-2 sm:pr-3">
             <label
               htmlFor="home-search-where"
-              className="truncate text-nano font-bold uppercase tracking-wider text-earth/75"
+              className="hidden truncate text-nano font-bold uppercase tracking-wider text-earth/75 sm:block"
             >
               Where
             </label>
@@ -242,27 +284,27 @@ export const GuestHomePage: React.FC = () => {
               type="search"
               value={whereInput}
               onChange={(e) => setWhereInput(e.target.value)}
-              placeholder="Search Ghana..."
-              className="w-full min-w-0 bg-surface-card text-micro font-medium text-earth placeholder:text-earth/50 focus:outline-none sm:text-caption"
+              placeholder="Search stays in Ghana..."
+              className="w-full min-w-0 bg-surface-card text-caption font-medium text-earth placeholder:text-earth/55 focus:outline-none"
             />
           </div>
 
-          {/* PROPERTY TYPE */}
-          <div className="flex min-w-0 flex-1 flex-col px-2 sm:px-3">
+          {/* TYPE (desktop / tablet) */}
+          <div className="hidden min-w-0 flex-1 flex-col px-3 sm:flex">
             <label
               htmlFor="home-search-type"
               className="truncate text-nano font-bold uppercase tracking-wider text-earth/75"
             >
-              Property Type
+              Type
             </label>
             <div className="relative flex items-center">
               <select
                 id="home-search-type"
                 value={selectedType}
-                onChange={(e) => setSelectedType(e.target.value)}
-                className="w-full min-w-0 appearance-none truncate bg-surface-card pr-4 text-micro font-semibold text-earth focus:outline-none sm:pr-5 sm:text-caption"
+                onChange={(e) => updateSelectedType(e.target.value)}
+                className="w-full min-w-0 appearance-none truncate bg-surface-card pr-5 text-caption font-semibold text-earth focus:outline-none"
               >
-                <option value="ALL">Any Type</option>
+                <option value="ALL">Any</option>
                 {categoryTabs
                   .filter((c) => c.code !== 'ALL')
                   .map((c) => (
@@ -278,13 +320,13 @@ export const GuestHomePage: React.FC = () => {
             </div>
           </div>
 
-          {/* PRICE RANGE */}
-          <div className="flex min-w-0 flex-1 flex-col px-2 sm:px-3">
+          {/* BUDGET (desktop / tablet) */}
+          <div className="hidden min-w-0 flex-1 flex-col px-3 sm:flex">
             <label
               htmlFor="home-search-price"
               className="truncate text-nano font-bold uppercase tracking-wider text-earth/75"
             >
-              Price Range
+              Budget
             </label>
             <div className="relative flex items-center">
               <select
@@ -293,7 +335,7 @@ export const GuestHomePage: React.FC = () => {
                 onChange={(e) =>
                   setMaxBudgetPesewas(e.target.value ? Number(e.target.value) : null)
                 }
-                className="w-full min-w-0 appearance-none truncate bg-surface-card pr-4 text-micro font-semibold text-earth focus:outline-none sm:pr-5 sm:text-caption"
+                className="w-full min-w-0 appearance-none truncate bg-surface-card pr-5 text-caption font-semibold text-earth focus:outline-none"
               >
                 {PRICE_OPTIONS.map((opt) => (
                   <option key={opt.label} value={opt.maxPesewas ?? ''}>
@@ -313,36 +355,41 @@ export const GuestHomePage: React.FC = () => {
             <button
               type="submit"
               aria-label="Search accommodations"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-terracotta-dark text-on-brand shadow-sm transition-colors hover:bg-earth sm:h-10 sm:w-10"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-terracotta-dark text-on-brand shadow-sm transition-colors hover:bg-earth sm:h-10 sm:w-10"
             >
-              <Search className="h-4 w-4" aria-hidden="true" />
+              <Search className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
             </button>
           </div>
         </form>
       </div>
 
-      {/* Compact Text-Only Category Pills */}
+      {/* Category Pill Chips with Clean Outline Icons */}
       <section aria-label="Property categories">
         <div
           role="tablist"
           aria-label="Property categories"
-          className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:justify-center sm:gap-2 sm:overflow-visible"
+          className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2"
         >
           {categoryTabs.map((cat) => {
             const active = selectedType === cat.code;
+            const Icon = categoryIcon(cat.code);
             return (
               <button
                 key={cat.code}
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setSelectedType(cat.code)}
-                className={`inline-flex shrink-0 items-center rounded-full border px-3 py-1 text-micro font-semibold transition-colors sm:px-3.5 sm:py-1.5 sm:text-caption ${
+                onClick={() => updateSelectedType(cat.code)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-nano font-semibold transition-colors sm:px-3.5 sm:py-1.5 sm:text-caption ${
                   active
                     ? 'border-terracotta-dark bg-ivory text-terracotta-dark'
-                    : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
+                    : 'border-border-subtle bg-surface-card text-earth hover:border-terracotta-dark hover:text-terracotta-dark'
                 }`}
               >
+                <Icon
+                  className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-terracotta-dark' : 'text-earth/60'}`}
+                  aria-hidden="true"
+                />
                 <span className="whitespace-nowrap">{cat.name}</span>
               </button>
             );
@@ -351,19 +398,19 @@ export const GuestHomePage: React.FC = () => {
       </section>
 
       {/* Section Header Row */}
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-heading-5 font-bold text-earth sm:text-heading-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-display text-body-1 font-bold text-earth sm:text-heading-4">
             {savedOnly
-              ? 'Your saved wishlists'
+              ? 'Saved stays'
               : searchQuery
                 ? `Results for “${searchParams.get('q')}”`
-                : 'Popular accommodations across Ghana'}
+                : 'Popular stays in Ghana'}
           </h1>
-          <p className="mt-1 text-caption text-earth/70 sm:text-body-2">
+          <p className="mt-0.5 text-micro text-earth/70 sm:text-caption">
             {loading
-              ? 'Loading verified properties…'
-              : 'Verified properties ready for instant discovery and booking'}
+              ? 'Loading stays…'
+              : 'Verified stays ready to book'}
           </p>
         </div>
 
@@ -371,19 +418,19 @@ export const GuestHomePage: React.FC = () => {
           type="button"
           onClick={() => setShowAllListings((prev) => !prev)}
           aria-label={showAllListings ? 'Show fewer listings' : 'See all listings'}
-          className="inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:bg-surface-hover"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:bg-surface-hover sm:h-10 sm:w-10"
         >
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
         </button>
       </div>
 
       {error ? <InlineError id="guest-home-error" message={error} /> : null}
 
-      {/* 4-Column Photo Card Row + Trailing "See all" Card */}
+      {/* 2-Card Mobile / 4-Column Desktop Photo Card Grid + Trailing "See all" Card */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
           {Array.from({ length: 4 }, (_, idx) => (
-            <div key={idx} className="animate-pulse space-y-3">
+            <div key={idx} className="animate-pulse space-y-2.5">
               <div className="aspect-square w-full rounded-2xl bg-surface-muted" />
               <div className="h-4 w-3/4 rounded bg-surface-muted" />
               <div className="h-3 w-1/2 rounded bg-surface-muted" />
@@ -392,41 +439,48 @@ export const GuestHomePage: React.FC = () => {
           ))}
         </div>
       ) : filteredListings.length === 0 ? (
-        <EmptyState
-          icon={Building2}
-          title={
-            hasActiveFilters
-              ? 'No stays match your current filters'
-              : 'No published stays yet'
-          }
-          description={
-            hasActiveFilters
-              ? 'Try another location, broaden your price range, or clear your search.'
-              : 'Verified property owners can publish listings from the Owner Portal to appear here immediately.'
-          }
-          actionLabel={
-            hasActiveFilters
-              ? 'Reset filters'
-              : canAccessOwnerPortal
-                ? 'Go to Owner Portal'
-                : 'List Your Property'
-          }
-          onAction={() => {
-            if (hasActiveFilters) {
-              clearAllFilters();
-            } else if (canAccessOwnerPortal) {
-              navigate('/owner/listings');
-            } else if (session) {
-              navigate('/profile?tab=organisation');
-            } else {
-              navigate('/auth/sign-up?role=owner');
-            }
-          }}
-        />
+        <div className="mx-auto flex max-w-xs flex-col items-center py-4 text-center sm:py-6">
+          <Building2
+            className="mb-1.5 h-4 w-4 text-terracotta-dark"
+            aria-hidden="true"
+          />
+          <h2 className="font-display text-body-2 font-bold text-earth">
+            {hasActiveFilters ? 'No matching stays' : 'No stays yet'}
+          </h2>
+          <p className="mt-0.5 text-micro text-earth/65">
+            {hasActiveFilters
+              ? 'Try another search or reset filters.'
+              : 'Published stays appear here.'}
+          </p>
+          {hasActiveFilters || canAccessOwnerPortal || !session ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (hasActiveFilters) {
+                  clearAllFilters();
+                } else if (canAccessOwnerPortal) {
+                  navigate('/owner/listings');
+                } else {
+                  navigate('/auth/sign-up?role=owner');
+                }
+              }}
+              className="mt-2.5 inline-flex items-center gap-1 rounded-full border border-border-subtle px-3 py-1 text-micro font-semibold text-earth transition-colors hover:border-terracotta-dark hover:text-terracotta-dark"
+            >
+              <span>
+                {hasActiveFilters
+                  ? 'Reset'
+                  : canAccessOwnerPortal
+                    ? 'Add stay'
+                    : 'List stay'}
+              </span>
+              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
       ) : (
         <section
           aria-label="Popular accommodations"
-          className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4"
         >
           {visibleListings.map((stay) => {
             const isSaved = Boolean(savedIds[stay.propertyId]);
@@ -546,10 +600,10 @@ export const GuestHomePage: React.FC = () => {
       {/* Inspiration for future stays + 3-Column Footer */}
       <section
         aria-label="Inspiration for future stays"
-        className="space-y-10 border-t border-border-subtle pt-10"
+        className="space-y-6 border-t border-border-subtle pt-6 sm:space-y-10 sm:pt-10"
       >
-        <div className="space-y-5">
-          <h2 className="font-display text-heading-5 font-bold text-earth">
+        <div className="space-y-4 sm:space-y-5">
+          <h2 className="font-display text-body-1 font-bold text-earth sm:text-heading-5">
             Inspiration for future stays
           </h2>
           <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">

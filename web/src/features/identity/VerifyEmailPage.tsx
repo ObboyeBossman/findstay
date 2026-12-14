@@ -15,16 +15,6 @@ type VerifyLocationState = {
   accountType?: 'GUEST' | 'OWNER';
 };
 
-function resolvePostVerifyRoute(
-  context: SessionContext | null,
-  accountType?: 'GUEST' | 'OWNER',
-): string {
-  if (canAccessAdminPortal(context)) return '/admin';
-  if (canAccessOwnerPortal(context)) return '/owner/listings';
-  if (accountType === 'OWNER') return '/owner/listings';
-  return resolveHomeRoute(context);
-}
-
 export const VerifyEmailPage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -46,9 +36,10 @@ export const VerifyEmailPage: React.FC = () => {
   const [resending, setResending] = useState(false);
 
   const effectiveContext = provisionedContext ?? sessionContext;
-  const destinationRoute = resolvePostVerifyRoute(effectiveContext, stateAccountType);
-  const isOwnerDestination = destinationRoute.startsWith('/owner');
-  const isAdminDestination = destinationRoute.startsWith('/admin');
+  const destinationRoute = resolveHomeRoute(effectiveContext);
+  const isOwnerAccount =
+    canAccessOwnerPortal(effectiveContext) || stateAccountType === 'OWNER';
+  const isAdminAccount = canAccessAdminPortal(effectiveContext);
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,30 +143,31 @@ export const VerifyEmailPage: React.FC = () => {
             Account verified!
           </h1>
           <p className="mt-2 text-caption text-earth/70">
-            {isOwnerDestination
-              ? 'Your email is confirmed and your Property Owner workspace is ready. Head to My Listings to complete verification and publish your stay.'
-              : isAdminDestination
-                ? 'Your email has been confirmed. Continue to the Admin Portal.'
-                : "Your email has been confirmed. You're all set to explore FindStay."}
+            {isOwnerAccount
+              ? 'Your email is confirmed and your host workspace is ready. Explore FindStay or switch to hosting anytime.'
+              : "Your email has been confirmed. You're all set to explore FindStay."}
           </p>
           <button
             type="button"
             onClick={handleContinue}
-            className="mt-6 min-h-touch w-full rounded-full bg-olive px-6 py-3 text-caption font-semibold text-on-brand transition-colors hover:bg-olive-hover"
+            className="mt-6 min-h-touch w-full rounded-full bg-earth px-6 py-3 text-caption font-semibold text-on-brand transition-colors hover:bg-terracotta-dark"
           >
-            {isOwnerDestination
-              ? 'Go to My Listings'
-              : isAdminDestination
-                ? 'Go to Admin Portal'
-                : 'Continue to home'}
+            Continue to home
           </button>
 
-          {isOwnerDestination ? (
+          {isOwnerAccount ? (
             <Link
               to="/owner"
               className="mt-3 inline-flex min-h-touch w-full items-center justify-center rounded-full border border-border-subtle bg-surface-card px-6 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
             >
-              Open Owner Dashboard
+              Switch to hosting
+            </Link>
+          ) : isAdminAccount ? (
+            <Link
+              to="/admin"
+              className="mt-3 inline-flex min-h-touch w-full items-center justify-center rounded-full border border-border-subtle bg-surface-card px-6 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+            >
+              Open Admin Portal
             </Link>
           ) : null}
         </div>
