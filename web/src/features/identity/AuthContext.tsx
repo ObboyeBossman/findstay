@@ -29,6 +29,7 @@ type AuthContextValue = {
   canAccessAdminPortal: boolean;
   clearSessionExpired: () => void;
   provisionAccount: (accessToken: string) => Promise<SessionContext>;
+  becomeOwner: (accessToken?: string) => Promise<SessionContext>;
   refreshSessionContext: (accessToken?: string) => Promise<SessionContext | null>;
   signOut: () => Promise<void>;
 };
@@ -68,6 +69,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setContextError(null);
     return ctx;
   }, []);
+
+  const becomeOwner = useCallback(
+    async (explicitToken?: string): Promise<SessionContext> => {
+      const token = explicitToken ?? session?.access_token;
+      if (!token) {
+        throw new Error('Sign in to activate a Property Owner account.');
+      }
+      const ctx = await apiFetch<SessionContext>('/me/become-owner', {
+        method: 'POST',
+        accessToken: token,
+      });
+      setSessionContext(ctx);
+      setContextError(null);
+      return ctx;
+    },
+    [session?.access_token],
+  );
 
   const refreshSessionContext = useCallback(
     async (explicitToken?: string): Promise<SessionContext | null> => {
@@ -184,6 +202,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         canAccessAdminPortal: canAccessAdminPortal(sessionContext),
         clearSessionExpired,
         provisionAccount,
+        becomeOwner,
         refreshSessionContext,
         signOut,
       }}

@@ -59,10 +59,7 @@ export const App: React.FC = () => (
             <Route
               path="/profile"
               element={
-                <RequireAccess
-                  requiredPermissions={['profile.read']}
-                  areaName="My Profile"
-                >
+                <RequireAccess areaName="My Profile">
                   <ProfilePage />
                 </RequireAccess>
               }

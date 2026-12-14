@@ -21,7 +21,7 @@ import {
   User,
   UserCheck,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { StatusBadge } from '../../components/StatusBadge';
 import { FormField, useToast } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
@@ -55,16 +55,33 @@ export const ProfilePage: React.FC = () => {
     role,
     canAccessOwnerPortal,
     canAccessAdminPortal,
+    becomeOwner,
     refreshSessionContext,
     signOut,
   } = useAuth();
   const { showToast } = useToast();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [activeTab, setActiveTab] = useState<ProfileTab>('profile');
+  const initialTabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<ProfileTab>(() => {
+    if (
+      initialTabParam === 'profile' ||
+      initialTabParam === 'contact' ||
+      initialTabParam === 'notifications' ||
+      initialTabParam === 'organisation' ||
+      initialTabParam === 'security' ||
+      initialTabParam === 'privacy'
+    ) {
+      return initialTabParam;
+    }
+    return 'profile';
+  });
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
+  const [upgradingToOwner, setUpgradingToOwner] = useState<boolean>(false);
 
   // Form fields
   const [fullName, setFullName] = useState<string>('');
@@ -122,6 +139,32 @@ export const ProfilePage: React.FC = () => {
 
   const isOwnerOrStaff = canAccessOwnerPortal;
   const isAdmin = canAccessAdminPortal;
+  const canUpgradeToOwner = Boolean(session) && !isOwnerOrStaff && !isAdmin;
+
+  const handleBecomeOwner = async () => {
+    if (!session?.access_token || upgradingToOwner) return;
+    setUpgradingToOwner(true);
+    try {
+      await becomeOwner(session.access_token);
+      showToast({
+        variant: 'success',
+        title: 'Property Owner account activated',
+        message: 'Your company workspace is ready. Complete verification to publish listings.',
+      });
+      navigate('/owner/listings');
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Could not activate Owner account',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Unable to upgrade your account right now. Please try again.',
+      });
+    } finally {
+      setUpgradingToOwner(false);
+    }
+  };
 
   // Ghana E.164 pattern: +233 followed by 9 digits
   const GHANA_PHONE_REGEX = /^\+233\d{9}$/;
@@ -351,6 +394,18 @@ export const ProfilePage: React.FC = () => {
               <span>Switch to Owner Portal</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
+          ) : canUpgradeToOwner ? (
+            <button
+              type="button"
+              disabled={upgradingToOwner}
+              aria-busy={upgradingToOwner}
+              onClick={() => void handleBecomeOwner()}
+              className="inline-flex min-h-touch items-center gap-1.5 rounded-xl bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
+            >
+              <Building2 className="h-4 w-4" aria-hidden="true" />
+              <span>{upgradingToOwner ? 'Activating…' : 'Become a Property Owner'}</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
           ) : null}
 
           {session ? (
@@ -894,8 +949,35 @@ export const ProfilePage: React.FC = () => {
                   <p className="text-body-2 text-earth/70">
                     {isOwnerOrStaff
                       ? 'You have complete administrative access over property listings, unit calendars, and team staff invitations within this organization.'
-                      : 'You currently hold a Personal Guest Account. You can browse and book verified properties across Ghana.'}
+                      : 'You currently hold a Personal Guest Account. You can browse and book verified properties across Ghana, or activate a Property Owner workspace to list your stay.'}
                   </p>
+
+                  {canUpgradeToOwner ? (
+                    <div className="rounded-2xl border border-olive/35 bg-ivory p-4 sm:p-5">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="space-y-1">
+                          <h4 className="font-display text-body-1 font-bold text-earth">
+                            Want to list a hotel, guesthouse, or apartment?
+                          </h4>
+                          <p className="text-caption text-earth/80">
+                            Upgrade your account to a Property Owner to create your company workspace, submit verification documents, and publish stays on FindStay.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={upgradingToOwner}
+                          aria-busy={upgradingToOwner}
+                          onClick={() => void handleBecomeOwner()}
+                          className="inline-flex min-h-touch shrink-0 items-center justify-center gap-2 rounded-full bg-olive px-5 py-2.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
+                        >
+                          <Building2 className="h-4 w-4" aria-hidden="true" />
+                          <span>
+                            {upgradingToOwner ? 'Activating workspace…' : 'Become a Property Owner'}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
 
                   <div className="pt-2">
                     <h4 className="font-display text-body-2 font-semibold text-earth">

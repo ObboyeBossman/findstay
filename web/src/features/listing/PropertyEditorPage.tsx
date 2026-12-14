@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowLeft,
+  Ban,
   BedDouble,
   Calendar,
   Check,
@@ -9,6 +11,7 @@ import {
   Circle,
   Clock,
   Eye,
+  FileEdit,
   Lock,
   MapPin,
   PauseCircle,
@@ -19,6 +22,7 @@ import {
   ShieldCheck,
   Trash2,
   Users,
+  XCircle,
 } from 'lucide-react';
 import { InlineError, SkeletonCard, useToast } from '../../components/ui';
 import { useAuth } from '../identity';
@@ -202,6 +206,39 @@ export const PropertyEditorPage: React.FC = () => {
   );
 
   const allChecklistGreen = checklist.every((item) => item.complete);
+  const completedChecklistCount = checklist.filter((item) => item.complete).length;
+
+  const hasUnsavedDetails = useMemo(() => {
+    if (!property) return false;
+    const savedLat = property.latitude !== null ? String(property.latitude) : '';
+    const savedLng = property.longitude !== null ? String(property.longitude) : '';
+    const savedAmenities = [...(property.amenityCodes ?? [])].sort().join(',');
+    const currentAmenities = [...selectedAmenities].sort().join(',');
+    return (
+      name.trim() !== property.name ||
+      accommodationTypeCode !== (property.accommodationTypeCode ?? '') ||
+      town.trim() !== property.town ||
+      areaId !== (property.areaId ?? '') ||
+      address.trim() !== (property.address ?? '') ||
+      latitude.trim() !== savedLat ||
+      longitude.trim() !== savedLng ||
+      description.trim() !== (property.description ?? '') ||
+      houseRules.trim() !== (property.houseRules ?? '') ||
+      currentAmenities !== savedAmenities
+    );
+  }, [
+    property,
+    name,
+    accommodationTypeCode,
+    town,
+    areaId,
+    address,
+    latitude,
+    longitude,
+    description,
+    houseRules,
+    selectedAmenities,
+  ]);
 
   const amenityNameByCode = useMemo(() => {
     const map = new Map<string, string>();
@@ -480,68 +517,173 @@ export const PropertyEditorPage: React.FC = () => {
   const canBeSubmitted =
     canSubmit &&
     (property.status === 'DRAFT' || property.status === 'CORRECTIONS_REQUESTED');
+  const latestModerationNote =
+    property.status === 'CORRECTIONS_REQUESTED' ||
+    property.status === 'REJECTED' ||
+    property.status === 'SUSPENDED'
+      ? property.statusHistory[0]?.reason ?? null
+      : null;
+
+  const renderStatusIcon = () => {
+    switch (property.status) {
+      case 'ACTIVE':
+        return <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+      case 'PENDING_REVIEW':
+        return <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+      case 'CORRECTIONS_REQUESTED':
+        return <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+      case 'PAUSED':
+        return <PauseCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+      case 'REJECTED':
+        return <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+      case 'SUSPENDED':
+        return <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+      default:
+        return <FileEdit className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+    }
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Link
-            to="/owner/listings"
-            className="inline-flex items-center gap-1.5 text-caption font-semibold text-olive hover:underline"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to My Listings
-          </Link>
-          <div className="mt-1 flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-heading-2 font-bold text-earth">{property.name}</h1>
-            <span
-              className={`inline-flex items-center rounded-full border px-3 py-1 text-micro font-bold ${statusMeta.badgeClass}`}
+      {/* Header Banner */}
+      <header className="space-y-4 rounded-3xl border border-border-subtle bg-ivory p-5 sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <Link
+              to="/owner/listings"
+              className="inline-flex min-h-touch items-center gap-1.5 text-caption font-semibold text-olive hover:underline"
             >
-              {statusMeta.label}
-            </span>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Back to My Listings</span>
+            </Link>
+            <div className="mt-1 flex flex-wrap items-center gap-2.5">
+              <h1 className="break-words font-display text-heading-2 font-bold text-earth">
+                {property.name}
+              </h1>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-micro font-bold ${statusMeta.badgeClass}`}
+              >
+                {renderStatusIcon()}
+                <span>{statusMeta.label}</span>
+              </span>
+            </div>
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-caption text-earth/75">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-olive" aria-hidden="true" />
+              <span>
+                {areaName ? `${areaName}, ` : ''}
+                {town}
+              </span>
+              {property.fromPricePesewas ? (
+                <span> · From {formatGhsPesewas(property.fromPricePesewas)} / night</span>
+              ) : null}
+              <span>
+                {' '}
+                · {property.units.length} unit{property.units.length === 1 ? '' : 's'}
+              </span>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={`/owner/listings/${property.id}/calendar`}
+              className="inline-flex min-h-touch items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+            >
+              <Calendar className="h-4 w-4 text-olive" aria-hidden="true" />
+              <span>Availability</span>
+            </Link>
+
+            <button
+              type="button"
+              aria-pressed={showPreview}
+              onClick={() => setShowPreview((prev) => !prev)}
+              className={`inline-flex min-h-touch items-center gap-2 rounded-full border px-4 py-2 text-caption font-semibold transition-colors ${
+                showPreview
+                  ? 'border-olive bg-olive text-on-brand'
+                  : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
+              }`}
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              <span>{showPreview ? 'Hide Preview' : 'Guest Preview'}</span>
+            </button>
+
+            {canWrite && (property.status === 'ACTIVE' || property.status === 'PAUSED') ? (
+              <button
+                type="button"
+                disabled={togglingPause}
+                aria-busy={togglingPause}
+                onClick={() => void handlePauseResume()}
+                className="inline-flex min-h-touch items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover disabled:opacity-50"
+              >
+                {property.status === 'ACTIVE' ? (
+                  <>
+                    <PauseCircle className="h-4 w-4 text-terracotta-dark" aria-hidden="true" />
+                    <span>Pause Listing</span>
+                  </>
+                ) : (
+                  <>
+                    <PlayCircle className="h-4 w-4 text-olive" aria-hidden="true" />
+                    <span>Resume Listing</span>
+                  </>
+                )}
+              </button>
+            ) : null}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to={`/owner/listings/${property.id}/calendar`}
-            className="inline-flex min-h-touch items-center gap-2 rounded-xl border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth hover:bg-surface-hover"
+        {/* Section Jump Navigation (especially helpful on 360px phones) */}
+        <nav
+          aria-label="Editor sections"
+          className="flex flex-wrap gap-2 border-t border-border-subtle/70 pt-3"
+        >
+          <a
+            href="#section-details"
+            className="inline-flex min-h-touch items-center rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth hover:bg-surface-hover"
           >
-            <Calendar className="h-4 w-4 text-olive" aria-hidden="true" />
-            Availability Calendar
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => setShowPreview((prev) => !prev)}
-            className="inline-flex min-h-touch items-center gap-2 rounded-xl border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth hover:bg-surface-hover"
+            1. Details &amp; Amenities
+          </a>
+          <a
+            href="#section-units"
+            className="inline-flex min-h-touch items-center rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth hover:bg-surface-hover"
           >
-            <Eye className="h-4 w-4 text-olive" aria-hidden="true" />
-            {showPreview ? 'Hide Guest Preview' : 'Guest Preview'}
-          </button>
+            2. Rooms &amp; Prices ({property.units.length})
+          </a>
+          <a
+            href="#section-photos"
+            className="inline-flex min-h-touch items-center rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth hover:bg-surface-hover"
+          >
+            3. Photos ({managedPhotos.length}/10)
+          </a>
+          <a
+            href="#section-submit"
+            className="inline-flex min-h-touch items-center rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth hover:bg-surface-hover"
+          >
+            4. Readiness ({completedChecklistCount}/{checklist.length})
+          </a>
+        </nav>
+      </header>
 
-          {canWrite && (property.status === 'ACTIVE' || property.status === 'PAUSED') ? (
-            <button
-              type="button"
-              disabled={togglingPause}
-              onClick={() => void handlePauseResume()}
-              className="inline-flex min-h-touch items-center gap-2 rounded-xl border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth hover:bg-surface-hover disabled:opacity-50"
-            >
-              {property.status === 'ACTIVE' ? (
-                <>
-                  <PauseCircle className="h-4 w-4 text-terracotta-dark" aria-hidden="true" />
-                  Pause Listing
-                </>
-              ) : (
-                <>
-                  <PlayCircle className="h-4 w-4 text-olive" aria-hidden="true" />
-                  Resume Listing
-                </>
-              )}
-            </button>
-          ) : null}
+      {latestModerationNote ? (
+        <div
+          role="alert"
+          className={`flex items-start gap-3 rounded-2xl border p-4 ${
+            property.status === 'CORRECTIONS_REQUESTED'
+              ? 'border-status-warning-border bg-status-warning-bg text-status-warning-fg'
+              : 'border-status-error-border bg-status-error-bg text-status-error-fg'
+          }`}
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-body-2 font-semibold">
+              {property.status === 'CORRECTIONS_REQUESTED'
+                ? 'Admin requested corrections before publishing'
+                : property.status === 'REJECTED'
+                  ? 'Listing was rejected during admin review'
+                  : 'Listing is currently suspended'}
+            </p>
+            <p className="mt-1 text-caption text-earth/85">{latestModerationNote}</p>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {isLockedUnderReview ? (
         <div
@@ -674,8 +816,9 @@ export const PropertyEditorPage: React.FC = () => {
         <div className="space-y-6 lg:col-span-2">
           {/* Section A & B: Details, Location & Amenities */}
           <form
+            id="section-details"
             onSubmit={(e) => void handleSaveDetails(e)}
-            className="rounded-2xl border border-border-subtle bg-surface-card p-5 shadow-sm"
+            className="scroll-mt-20 rounded-2xl border border-border-subtle bg-surface-card p-5 shadow-sm"
           >
             <h2 className="font-display text-heading-4 font-bold text-earth">
               1. Property Details, Location &amp; Amenities
@@ -862,21 +1005,33 @@ export const PropertyEditorPage: React.FC = () => {
             ) : null}
 
             {!readOnly ? (
-              <div className="mt-5 flex justify-end">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle/70 pt-4">
+                <p
+                  aria-live="polite"
+                  className="text-caption font-medium text-earth/75"
+                >
+                  {hasUnsavedDetails
+                    ? 'You have unsaved draft changes.'
+                    : 'All property details are saved.'}
+                </p>
                 <button
                   type="submit"
                   disabled={savingDetails}
-                  className="inline-flex min-h-touch items-center gap-2 rounded-xl bg-olive px-5 py-2.5 text-body-2 font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
+                  aria-busy={savingDetails}
+                  className="inline-flex min-h-touch items-center gap-2 rounded-full bg-olive px-5 py-2.5 text-caption font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
                 >
                   <Save className="h-4 w-4" aria-hidden="true" />
-                  {savingDetails ? 'Saving…' : 'Save Property Details'}
+                  <span>{savingDetails ? 'Saving…' : 'Save Property Details'}</span>
                 </button>
               </div>
             ) : null}
           </form>
 
           {/* Section C: Units & Nightly GHS Pricing */}
-          <section className="rounded-2xl border border-border-subtle bg-surface-card p-5 shadow-sm">
+          <section
+            id="section-units"
+            className="scroll-mt-20 rounded-2xl border border-border-subtle bg-surface-card p-5 shadow-sm"
+          >
             <div className="flex items-center gap-2">
               <BedDouble className="h-5 w-5 text-olive" aria-hidden="true" />
               <h2 className="font-display text-heading-4 font-bold text-earth">
@@ -1059,8 +1214,11 @@ export const PropertyEditorPage: React.FC = () => {
           </section>
 
           {/* Section D: Photos */}
-          <section className="rounded-2xl border border-border-subtle bg-surface-card p-5 shadow-sm">
-            <div className="mb-3 flex items-center justify-between gap-2">
+          <section
+            id="section-photos"
+            className="scroll-mt-20 rounded-2xl border border-border-subtle bg-surface-card p-5 shadow-sm"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-heading-4 font-bold text-earth">
                   3. Property Photos (Max 10, WebP)
@@ -1070,7 +1228,9 @@ export const PropertyEditorPage: React.FC = () => {
                 </p>
               </div>
               {syncingPhotos ? (
-                <span className="text-caption font-medium text-olive">Saving photo order…</span>
+                <span aria-live="polite" className="text-caption font-medium text-olive">
+                  Saving photo order…
+                </span>
               ) : null}
             </div>
 
@@ -1084,14 +1244,37 @@ export const PropertyEditorPage: React.FC = () => {
         </div>
 
         {/* Right rail: Readiness Checklist, Submit & Status History */}
-        <aside className="space-y-6">
+        <aside id="section-submit" className="scroll-mt-20 space-y-6">
           <section className="rounded-2xl border border-border-subtle bg-surface-card p-5 shadow-sm">
-            <h2 className="font-display text-heading-4 font-bold text-earth">
-              Submission Readiness
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-heading-4 font-bold text-earth">
+                Submission Readiness
+              </h2>
+              <span className="rounded-full bg-ivory px-2.5 py-0.5 text-micro font-bold text-earth">
+                {completedChecklistCount}/{checklist.length}
+              </span>
+            </div>
             <p className="mt-1 text-caption text-earth/75">
               Complete all items below before submitting for FindStay admin review.
             </p>
+
+            <div
+              role="progressbar"
+              aria-label="Submission checklist progress"
+              aria-valuemin={0}
+              aria-valuemax={checklist.length}
+              aria-valuenow={completedChecklistCount}
+              className="mt-3 grid grid-cols-6 gap-1.5"
+            >
+              {checklist.map((item) => (
+                <span
+                  key={item.id}
+                  className={`h-2 rounded-full transition-colors ${
+                    item.complete ? 'bg-olive' : 'bg-surface-muted'
+                  }`}
+                />
+              ))}
+            </div>
 
             <ul className="mt-4 space-y-2.5">
               {checklist.map((item) => (
@@ -1114,6 +1297,15 @@ export const PropertyEditorPage: React.FC = () => {
               ))}
             </ul>
 
+            {hasUnsavedDetails && canBeSubmitted ? (
+              <p
+                role="status"
+                className="mt-4 rounded-xl border border-status-warning-border bg-status-warning-bg px-3 py-2 text-caption font-medium text-status-warning-fg"
+              >
+                Save your property details in Section 1 before submitting for review.
+              </p>
+            ) : null}
+
             {submitError ? (
               <div className="mt-4">
                 <InlineError id={submitErrorId} message={submitError} />
@@ -1123,12 +1315,13 @@ export const PropertyEditorPage: React.FC = () => {
             {canBeSubmitted ? (
               <button
                 type="button"
-                disabled={!allChecklistGreen || submitting}
+                disabled={!allChecklistGreen || hasUnsavedDetails || submitting}
+                aria-busy={submitting}
                 onClick={() => void handleSubmitForReview()}
-                className="mt-5 inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-xl bg-terracotta-dark px-4 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-5 inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-full bg-terracotta-dark px-4 py-2.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-earth disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
-                {submitting ? 'Submitting…' : 'Submit Listing for Review'}
+                <span>{submitting ? 'Submitting…' : 'Submit Listing for Review'}</span>
               </button>
             ) : null}
           </section>

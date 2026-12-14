@@ -1,5 +1,4 @@
 import React, { useEffect, useRef } from 'react';
-import { ShieldCheck } from 'lucide-react';
 import { TURNSTILE_SITE_KEY } from '../../lib/supabase';
 
 declare global {
@@ -97,12 +96,7 @@ export const TurnstileWidget: React.FC<Props> = ({ onVerify, onExpire }) => {
   }, []);
 
   if (!TURNSTILE_SITE_KEY) {
-    return (
-      <div className="flex items-center justify-center gap-2 rounded-full border border-olive/20 bg-olive/5 px-4 py-2 text-micro text-earth/70">
-        <ShieldCheck className="h-4 w-4 shrink-0 text-olive" aria-hidden="true" />
-        <span>Protected by Cloudflare Turnstile (dev mode)</span>
-      </div>
-    );
+    return null;
   }
 
   return <div ref={containerRef} className="min-h-touch" />;

@@ -135,6 +135,43 @@ class IdentityProvisioningService {
         return toProfileResponse(resolvedAccount, profile);
     }
 
+    @Transactional
+    SessionContextResponse upgradeGuestToOwner(Jwt jwt) {
+        UUID userId = parseSubject(jwt);
+        UserAccount account = accounts.findById(userId).orElse(null);
+        if (account == null) {
+            provisionNewAccount(userId, jwt);
+            account = accounts.findById(userId)
+                    .orElseThrow(() -> new AppException(ErrorCode.INTERNAL_ERROR, "Provisioned account not found"));
+        } else {
+            ensureActive(account);
+        }
+
+        String currentRoleCode = account.getRole() != null ? account.getRole().getCode() : DEFAULT_ROLE_CODE;
+        if (!DEFAULT_ROLE_CODE.equals(currentRoleCode) && !OWNER_ROLE_CODE.equals(currentRoleCode)) {
+            throw AppException.conflict("Only guest accounts can self-upgrade to a Property Owner account");
+        }
+
+        Instant now = clock.instant();
+        if (DEFAULT_ROLE_CODE.equals(currentRoleCode)) {
+            Role ownerRole = roles.findByCode(OWNER_ROLE_CODE)
+                    .orElseThrow(() -> new AppException(ErrorCode.INTERNAL_ERROR, "OWNER role is not seeded"));
+            account.promoteRole(ownerRole, now);
+            accounts.saveAndFlush(account);
+        }
+
+        final UserAccount resolvedAccount = account;
+        UserProfile profile = profiles.findById(userId)
+                .orElseGet(() -> createDefaultProfile(userId, jwt, resolvedAccount.getEmail(), now));
+        organizationAccess.ensureOwnerOrganization(
+                resolvedAccount.getId(),
+                resolvedAccount.getEmail(),
+                profile.getFullName(),
+                profile.getPhone());
+
+        return toSessionContext(resolvedAccount, profile);
+    }
+
     private SessionContextResponse provisionNewAccount(UUID userId, Jwt jwt) {
         String email = extractEmail(jwt);
         Instant now = clock.instant();

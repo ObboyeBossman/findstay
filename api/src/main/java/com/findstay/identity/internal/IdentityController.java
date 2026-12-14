@@ -50,4 +50,9 @@ class IdentityController {
             @Valid @RequestBody ProfileUpdateRequest request) {
         return ResponseEntity.ok(provisioningService.updateProfile(jwt, request));
     }
+
+    @PostMapping("/me/become-owner")
+    ResponseEntity<SessionContextResponse> becomeOwner(@AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(provisioningService.upgradeGuestToOwner(jwt));
+    }
 }

@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, Loader, Mail, Phone, X } from 'lucide-react';
+import { ArrowLeft, Building2, Eye, EyeOff, Loader, Mail, Phone, User, X } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FormField, InlineError, useToast } from '../../components/ui';
 import { ApiClientError, apiFetch } from '../../lib/api';
 import { supabase, TURNSTILE_SITE_KEY } from '../../lib/supabase';
 import { resolveHomeRoute, useAuth } from './AuthContext';
+import { canAccessOwnerPortal } from './permissions';
 import { TurnstileWidget } from './TurnstileWidget';
 
 type Props = {
@@ -89,7 +90,7 @@ type BannerState =
   | { kind: 'unverified'; email: string }
   | { kind: 'suspended'; message: string };
 
-export const AuthFlowPage: React.FC<Props> = () => {
+export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { showToast } = useToast();
@@ -102,12 +103,20 @@ export const AuthFlowPage: React.FC<Props> = () => {
     signOut,
   } = useAuth();
 
+  const roleParam = (searchParams.get('role') ?? searchParams.get('portal') ?? '')
+    .trim()
+    .toLowerCase();
+  const startsAsOwnerSignUp = defaultIntent === 'sign-up' && roleParam === 'owner';
+
   const [knownAccounts, setKnownAccounts] = useState<KnownAccount[]>(() =>
     loadKnownAccounts(),
   );
   const [matchedAccount, setMatchedAccount] = useState<KnownAccount | null>(null);
+  const [accountType, setAccountType] = useState<'GUEST' | 'OWNER'>(() =>
+    roleParam === 'owner' ? 'OWNER' : 'GUEST',
+  );
   const [step, setStep] = useState<AuthStep>(() =>
-    sessionExpired ? 'sign-in' : 'email',
+    sessionExpired ? 'sign-in' : startsAsOwnerSignUp ? 'sign-up' : 'email',
   );
   const [signUpStage, setSignUpStage] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [entryMethod, setEntryMethod] = useState<'email' | 'phone'>('email');
@@ -413,14 +422,22 @@ export const AuthFlowPage: React.FC<Props> = () => {
       const normalizedPhone = normalizeGhanaPhone(phone);
       const trimmedName = fullName.trim();
 
+      const callbackUrl =
+        accountType === 'OWNER'
+          ? `${window.location.origin}/auth/callback?role=owner`
+          : `${window.location.origin}/auth/callback`;
+
       const { data, error } = await supabase.auth.signUp({
         email: normalizedEmail,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: callbackUrl,
           captchaToken: TURNSTILE_SITE_KEY ? turnstileToken : undefined,
           data: {
             full_name: trimmedName,
+            role: accountType,
+            account_type: accountType,
+            portal: accountType === 'OWNER' ? 'owner' : 'guest',
             ...(normalizedPhone ? { phone: normalizedPhone } : {}),
           },
         },
@@ -449,10 +466,13 @@ export const AuthFlowPage: React.FC<Props> = () => {
       saveKnownAccount({ email: normalizedEmail, displayName: trimmedName });
 
       if (data.session?.access_token) {
-        let homeRoute = '/';
+        let homeRoute = accountType === 'OWNER' ? '/owner/listings' : '/';
         try {
           const ctx = await provisionAccount(data.session.access_token);
-          homeRoute = resolveHomeRoute(ctx);
+          homeRoute =
+            accountType === 'OWNER' && canAccessOwnerPortal(ctx)
+              ? '/owner/listings'
+              : resolveHomeRoute(ctx);
         } catch (apiErr) {
           if (apiErr instanceof ApiClientError && apiErr.status === 403) {
             throw apiErr;
@@ -465,7 +485,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
 
       navigate('/auth/verify', {
         replace: true,
-        state: { email: normalizedEmail },
+        state: { email: normalizedEmail, accountType },
       });
     } catch (err) {
       setBanner({
@@ -486,7 +506,9 @@ export const AuthFlowPage: React.FC<Props> = () => {
       : step === 'sign-in'
         ? 'Enter your password'
         : step === 'sign-up'
-          ? 'Create your account'
+          ? accountType === 'OWNER'
+            ? 'List your property'
+            : 'Create your account'
           : 'Log in or sign up';
 
   const subtitle =
@@ -496,7 +518,9 @@ export const AuthFlowPage: React.FC<Props> = () => {
         ? 'Sign in to continue to FindStay.'
         : step === 'sign-up'
           ? signUpStage === 1
-            ? 'Enter your email address to get started.'
+            ? accountType === 'OWNER'
+              ? 'Create your Property Owner account to manage Takoradi stays.'
+              : 'Enter your email address to get started.'
             : signUpStage === 2
               ? 'Enter your full name.'
               : signUpStage === 3
@@ -896,6 +920,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
               onClick={() => {
                 setBanner(null);
                 setFieldErrors({});
+                clearSessionExpired();
                 setStep(matchedAccount ? 'choose-account' : 'email');
               }}
               className="inline-flex min-h-touch w-full items-center justify-center gap-1.5 rounded-full text-caption font-semibold text-earth/75 transition-colors hover:bg-surface-hover/50 hover:text-earth disabled:cursor-not-allowed disabled:opacity-50"
@@ -959,25 +984,70 @@ export const AuthFlowPage: React.FC<Props> = () => {
             className="mt-6 space-y-4 text-left"
           >
             {signUpStage === 1 ? (
-              <div>
-                <input
-                  id="signup-email"
-                  type="email"
-                  inputMode="email"
-                  autoComplete="email"
-                  aria-label="Email address"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="ama@example.com"
-                  aria-invalid={fieldErrors.email ? 'true' : undefined}
-                  className={`min-h-touch w-full rounded-full border bg-surface-card px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:outline-none focus:ring-2 ${
-                    fieldErrors.email
-                      ? 'border-status-error-border bg-status-error-bg/40 focus:ring-status-error-border/20'
-                      : 'border-border-subtle focus:border-olive focus:ring-olive/15'
-                  }`}
-                />
-                <InlineError id="signup-email-error" message={fieldErrors.email} />
+              <div className="space-y-4">
+                <div
+                  role="group"
+                  aria-label="Choose account type"
+                  className="grid grid-cols-2 gap-2"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={accountType === 'GUEST'}
+                    onClick={() => setAccountType('GUEST')}
+                    className={`flex min-h-touch flex-col items-center justify-center gap-1 rounded-2xl border px-3 py-2.5 text-caption font-semibold transition-colors ${
+                      accountType === 'GUEST'
+                        ? 'border-olive bg-olive text-on-brand'
+                        : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
+                    }`}
+                  >
+                    <User className="h-4 w-4" aria-hidden="true" />
+                    <span>Guest</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={accountType === 'OWNER'}
+                    onClick={() => setAccountType('OWNER')}
+                    className={`flex min-h-touch flex-col items-center justify-center gap-1 rounded-2xl border px-3 py-2.5 text-caption font-semibold transition-colors ${
+                      accountType === 'OWNER'
+                        ? 'border-olive bg-olive text-on-brand'
+                        : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
+                    }`}
+                  >
+                    <Building2 className="h-4 w-4" aria-hidden="true" />
+                    <span>Property Owner</span>
+                  </button>
+                </div>
+
+                {accountType === 'OWNER' ? (
+                  <p className="rounded-xl border border-border-subtle bg-ivory px-3.5 py-2.5 text-micro leading-relaxed text-earth/80">
+                    Your account will be created as a <strong className="font-semibold text-earth">Property Owner</strong>{' '}
+                    with its own company workspace. Complete Ghana Card &amp; property verification in the Owner Portal to publish listings.
+                  </p>
+                ) : null}
+
+                <div>
+                  <label htmlFor="signup-email" className="sr-only">
+                    Email address
+                  </label>
+                  <input
+                    id="signup-email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    aria-label="Email address"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="ama@example.com"
+                    aria-invalid={fieldErrors.email ? 'true' : undefined}
+                    className={`min-h-touch w-full rounded-full border bg-surface-card px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:outline-none focus:ring-2 ${
+                      fieldErrors.email
+                        ? 'border-status-error-border bg-status-error-bg/40 focus:ring-status-error-border/20'
+                        : 'border-border-subtle focus:border-olive focus:ring-olive/15'
+                    }`}
+                  />
+                  <InlineError id="signup-email-error" message={fieldErrors.email} />
+                </div>
               </div>
             ) : null}
 

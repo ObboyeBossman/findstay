@@ -50,7 +50,7 @@ export async function apiFetch<T>(
   });
 
   if (!response.ok) {
-    if (response.status === 401 && unauthorizedHandler) {
+    if (response.status === 401 && accessToken && unauthorizedHandler) {
       unauthorizedHandler();
     }
     let code = 'HTTP_ERROR';
