@@ -106,7 +106,6 @@ export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => 
   const roleParam = (searchParams.get('role') ?? searchParams.get('portal') ?? '')
     .trim()
     .toLowerCase();
-  const startsAsOwnerSignUp = defaultIntent === 'sign-up' && roleParam === 'owner';
 
   const [knownAccounts, setKnownAccounts] = useState<KnownAccount[]>(() =>
     loadKnownAccounts(),
@@ -116,7 +115,7 @@ export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => 
     roleParam === 'owner' ? 'OWNER' : 'GUEST',
   );
   const [step, setStep] = useState<AuthStep>(() =>
-    sessionExpired ? 'sign-in' : startsAsOwnerSignUp ? 'sign-up' : 'email',
+    sessionExpired ? 'sign-in' : defaultIntent === 'sign-up' ? 'sign-up' : 'sign-in',
   );
   const [signUpStage, setSignUpStage] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [entryMethod, setEntryMethod] = useState<'email' | 'phone'>('email');
@@ -504,7 +503,9 @@ export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => 
     step === 'choose-account'
       ? 'Welcome back'
       : step === 'sign-in'
-        ? 'Enter your password'
+        ? matchedAccount
+          ? 'Enter your password'
+          : 'Log in to FindStay'
         : step === 'sign-up'
           ? accountType === 'OWNER'
             ? 'List your property'
@@ -515,12 +516,12 @@ export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => 
     step === 'choose-account'
       ? 'Choose an account to continue to FindStay'
       : step === 'sign-in'
-        ? 'Sign in to continue to FindStay.'
+        ? 'Sign in to manage your bookings or properties.'
         : step === 'sign-up'
           ? signUpStage === 1
             ? accountType === 'OWNER'
               ? 'Create your Property Owner account to manage Takoradi stays.'
-              : 'Enter your email address to get started.'
+              : 'Choose your account type and enter your email to get started.'
             : signUpStage === 2
               ? 'Enter your full name.'
               : signUpStage === 3
@@ -822,7 +823,7 @@ export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => 
 
         {step === 'sign-in' ? (
           <form onSubmit={handleSignInSubmit} noValidate className="mt-6 space-y-4 text-left">
-            {sessionExpired ? (
+            {sessionExpired || !matchedAccount ? (
               <FormField
                 id="auth-email-edit"
                 label="Email address"
@@ -843,7 +844,7 @@ export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => 
                   onClick={() => {
                     setBanner(null);
                     setFieldErrors({});
-                    setStep('email');
+                    setMatchedAccount(null);
                   }}
                   className="ml-2 shrink-0 font-semibold text-terracotta-dark hover:underline"
                 >
@@ -914,6 +915,33 @@ export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => 
               )}
             </button>
 
+            <div className="flex items-center gap-3 pt-1">
+              <div className="h-px flex-1 bg-border-subtle" />
+              <span className="text-micro font-semibold uppercase tracking-wider text-earth/60">
+                OR
+              </span>
+              <div className="h-px flex-1 bg-border-subtle" />
+            </div>
+
+            <button
+              type="button"
+              disabled={submitting || oauthLoading}
+              onClick={handleGoogleAuth}
+              className="inline-flex min-h-touch w-full items-center justify-center gap-2.5 rounded-full border border-border-subtle bg-surface-card px-5 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span>{oauthLoading ? 'Connecting to Google…' : 'Continue with Google'}</span>
+            </button>
+
+            <p className="pt-2 text-center text-caption text-earth/75">
+              Don&apos;t have an account?{' '}
+              <Link
+                to="/auth/sign-up"
+                className="font-semibold text-olive hover:underline"
+              >
+                Sign up
+              </Link>
+            </p>
+
             <button
               type="button"
               disabled={submitting}
@@ -921,12 +949,16 @@ export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => 
                 setBanner(null);
                 setFieldErrors({});
                 clearSessionExpired();
-                setStep(matchedAccount ? 'choose-account' : 'email');
+                if (matchedAccount) {
+                  setStep('choose-account');
+                } else {
+                  navigate('/');
+                }
               }}
               className="inline-flex min-h-touch w-full items-center justify-center gap-1.5 rounded-full text-caption font-semibold text-earth/75 transition-colors hover:bg-surface-hover/50 hover:text-earth disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Back</span>
+              <span>{matchedAccount ? 'Back' : 'Back to home'}</span>
             </button>
           </form>
         ) : null}
@@ -985,43 +1017,44 @@ export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => 
           >
             {signUpStage === 1 ? (
               <div className="space-y-4">
-                <div
-                  role="group"
-                  aria-label="Choose account type"
-                  className="grid grid-cols-2 gap-2"
-                >
-                  <button
-                    type="button"
-                    aria-pressed={accountType === 'GUEST'}
-                    onClick={() => setAccountType('GUEST')}
-                    className={`flex min-h-touch flex-col items-center justify-center gap-1 rounded-2xl border px-3 py-2.5 text-caption font-semibold transition-colors ${
-                      accountType === 'GUEST'
-                        ? 'border-olive bg-olive text-on-brand'
-                        : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
-                    }`}
+                <div className="flex justify-center">
+                  <div
+                    role="group"
+                    aria-label="Choose account type"
+                    className="inline-flex rounded-full border border-border-subtle bg-surface-muted p-1"
                   >
-                    <User className="h-4 w-4" aria-hidden="true" />
-                    <span>Guest</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={accountType === 'OWNER'}
-                    onClick={() => setAccountType('OWNER')}
-                    className={`flex min-h-touch flex-col items-center justify-center gap-1 rounded-2xl border px-3 py-2.5 text-caption font-semibold transition-colors ${
-                      accountType === 'OWNER'
-                        ? 'border-olive bg-olive text-on-brand'
-                        : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
-                    }`}
-                  >
-                    <Building2 className="h-4 w-4" aria-hidden="true" />
-                    <span>Property Owner</span>
-                  </button>
+                    <button
+                      type="button"
+                      aria-pressed={accountType === 'GUEST'}
+                      onClick={() => setAccountType('GUEST')}
+                      className={`inline-flex min-h-touch items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-caption font-semibold transition-colors ${
+                        accountType === 'GUEST'
+                          ? 'bg-olive text-on-brand shadow-sm'
+                          : 'text-earth/75 hover:text-earth'
+                      }`}
+                    >
+                      <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>Guest</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={accountType === 'OWNER'}
+                      onClick={() => setAccountType('OWNER')}
+                      className={`inline-flex min-h-touch items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-caption font-semibold transition-colors ${
+                        accountType === 'OWNER'
+                          ? 'bg-olive text-on-brand shadow-sm'
+                          : 'text-earth/75 hover:text-earth'
+                      }`}
+                    >
+                      <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>Property Owner</span>
+                    </button>
+                  </div>
                 </div>
 
                 {accountType === 'OWNER' ? (
-                  <p className="rounded-xl border border-border-subtle bg-ivory px-3.5 py-2.5 text-micro leading-relaxed text-earth/80">
-                    Your account will be created as a <strong className="font-semibold text-earth">Property Owner</strong>{' '}
-                    with its own company workspace. Complete Ghana Card &amp; property verification in the Owner Portal to publish listings.
+                  <p className="text-center text-micro text-earth/65">
+                    Verify your Ghana Card &amp; property in the Owner Portal to publish.
                   </p>
                 ) : null}
 
@@ -1235,15 +1268,27 @@ export const AuthFlowPage: React.FC<Props> = ({ defaultIntent = 'sign-in' }) => 
                 setFieldErrors({});
                 if (signUpStage > 1) {
                   setSignUpStage((s) => (s - 1) as 1 | 2 | 3 | 4 | 5);
+                } else if (matchedAccount) {
+                  setStep('choose-account');
                 } else {
-                  setStep(matchedAccount ? 'choose-account' : 'email');
+                  navigate('/');
                 }
               }}
               className="inline-flex min-h-touch w-full items-center justify-center gap-1.5 rounded-full text-caption font-semibold text-earth/75 transition-colors hover:bg-surface-hover/50 hover:text-earth disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Back</span>
+              <span>{signUpStage > 1 || matchedAccount ? 'Back' : 'Back to home'}</span>
             </button>
+
+            <p className="pt-1 text-center text-caption text-earth/75">
+              Already have an account?{' '}
+              <Link
+                to="/auth/sign-in"
+                className="font-semibold text-olive hover:underline"
+              >
+                Log in
+              </Link>
+            </p>
           </form>
         ) : null}
 

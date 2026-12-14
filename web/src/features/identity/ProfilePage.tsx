@@ -1,7 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
   Bell,
   Building2,
   Camera,
@@ -57,7 +55,6 @@ export const ProfilePage: React.FC = () => {
     canAccessAdminPortal,
     becomeOwner,
     refreshSessionContext,
-    signOut,
   } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -355,77 +352,6 @@ export const ProfilePage: React.FC = () => {
         className="hidden"
         onChange={handlePhotoSelect}
       />
-
-      {/* Top Breadcrumb & Switcher Header */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-caption text-earth/70 sm:text-body-2">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 transition-colors hover:text-earth"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Home</span>
-          </Link>
-          <span>/</span>
-          <span className="font-semibold text-earth">Profile Settings</span>
-        </div>
-
-        {/* Role-Aware Switcher / Action Button */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <StatusBadge variant="success" label="Active Account" />
-
-          {isAdmin ? (
-            <Link
-              to="/admin"
-              className="inline-flex min-h-touch items-center gap-1.5 rounded-xl border border-earth bg-earth px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-earth/90"
-            >
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              <span>Switch to Admin Portal</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          ) : null}
-
-          {isOwnerOrStaff ? (
-            <Link
-              to="/owner"
-              className="inline-flex min-h-touch items-center gap-1.5 rounded-xl border border-earth bg-earth px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-earth/90"
-            >
-              <Building2 className="h-4 w-4" aria-hidden="true" />
-              <span>Switch to Owner Portal</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          ) : canUpgradeToOwner ? (
-            <button
-              type="button"
-              disabled={upgradingToOwner}
-              aria-busy={upgradingToOwner}
-              onClick={() => void handleBecomeOwner()}
-              className="inline-flex min-h-touch items-center gap-1.5 rounded-xl bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
-            >
-              <Building2 className="h-4 w-4" aria-hidden="true" />
-              <span>{upgradingToOwner ? 'Activating…' : 'Become a Property Owner'}</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          ) : null}
-
-          {session ? (
-            <button
-              type="button"
-              onClick={() => signOut()}
-              className="fs-btn-ghost min-h-touch px-3 py-1.5 text-caption"
-            >
-              Sign out
-            </button>
-          ) : (
-            <Link
-              to="/auth/sign-in"
-              className="fs-btn-secondary min-h-touch px-3 py-1.5 text-caption"
-            >
-              Sign in
-            </Link>
-          )}
-        </div>
-      </div>
 
       {/* Main Dashboard Card */}
       <div className="overflow-hidden rounded-3xl border border-border-subtle bg-surface-card shadow-sm">

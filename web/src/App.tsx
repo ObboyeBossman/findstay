@@ -43,8 +43,14 @@ export const App: React.FC = () => (
       <BrowserRouter>
         <Routes>
           <Route path="/auth" element={<Navigate to="/auth/sign-in" replace />} />
-          <Route path="/auth/sign-in" element={<AuthFlowPage defaultIntent="sign-in" />} />
-          <Route path="/auth/sign-up" element={<AuthFlowPage defaultIntent="sign-up" />} />
+          <Route
+            path="/auth/sign-in"
+            element={<AuthFlowPage key="sign-in" defaultIntent="sign-in" />}
+          />
+          <Route
+            path="/auth/sign-up"
+            element={<AuthFlowPage key="sign-up" defaultIntent="sign-up" />}
+          />
           <Route path="/auth/verify" element={<VerifyEmailPage />} />
           <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
