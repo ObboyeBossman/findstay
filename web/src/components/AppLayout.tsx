@@ -52,7 +52,7 @@ export const AppLayout: React.FC = () => {
     >
       <MarketplaceNavbar surface={navbarSurface} />
 
-      <div className="mx-auto flex w-full max-w-8xl flex-1 items-start gap-6 px-4 sm:px-6 lg:gap-8 lg:px-8">
+      <div className="mx-auto flex w-full max-w-8xl flex-1 items-start gap-0 px-3 sm:px-6 md:gap-6 lg:gap-8 lg:px-8">
         <MarketplaceSidebar surface={navbarSurface} />
         <main
           className={`relative self-stretch ${

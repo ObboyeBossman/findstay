@@ -5,6 +5,12 @@
 /* Design tokens live in ./theme/tokens.css (single source of truth). */
 
 @layer base {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   body {
     /* White page canvas. Cream (Ivory, surface-muted, Sand/30) is for supporting surfaces only. */
     background-color: var(--color-canvas);
@@ -459,6 +465,15 @@
       transparent 100%
     );
     animation: fsShimmerSweep var(--duration-shimmer) infinite;
+  }
+
+  .fs-no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .fs-no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 
   .fs-loader-bar {

@@ -49,10 +49,10 @@ export const FormField: React.FC<FormFieldProps> = ({
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className="w-full">
+    <div className="w-full min-w-0">
       <label
         htmlFor={id}
-        className="mb-1 block text-caption font-semibold text-earth"
+        className="mb-1 block text-micro font-semibold text-earth sm:text-caption"
       >
         {label}
         {required ? (
@@ -66,7 +66,7 @@ export const FormField: React.FC<FormFieldProps> = ({
         required={required}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={describedBy}
-        className={`min-h-touch w-full rounded-lg border bg-surface-card px-3 py-2 text-body-2 text-earth placeholder:text-earth/50 focus:outline-none ${
+        className={`w-full rounded-xl border bg-surface-card px-3 py-1.5 text-caption text-earth placeholder:text-earth/50 focus:outline-none sm:min-h-touch sm:py-2 sm:text-body-2 ${
           error
             ? 'border-status-error-border bg-status-error-bg/40'
             : 'border-border-subtle focus:border-olive'
@@ -74,7 +74,7 @@ export const FormField: React.FC<FormFieldProps> = ({
         {...inputProps}
       />
       {hint && !error ? (
-        <p id={hintId} className="mt-1 text-caption text-earth/75">
+        <p id={hintId} className="mt-1 text-nano text-earth/65 sm:text-caption">
           {hint}
         </p>
       ) : null}

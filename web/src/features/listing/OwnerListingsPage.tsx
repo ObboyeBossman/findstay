@@ -425,7 +425,7 @@ export const OwnerListingsPage: React.FC = () => {
           {!loading && (properties.length > 0 || effectiveShowCreateForm) ? (
             <div className="flex flex-wrap items-center justify-end gap-2.5">
               {properties.length > 0 ? (
-                <div className="relative mr-auto w-52 sm:w-60">
+                <div className="relative mr-auto w-full sm:w-60">
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-earth/55"
                     aria-hidden="true"
@@ -443,9 +443,9 @@ export const OwnerListingsPage: React.FC = () => {
               {canWrite && ongoingDraft ? (
                 <Link
                   to={`/owner/listings/${ongoingDraft.id}/edit`}
-                  className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-earth px-4 py-2 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-earth px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark"
                 >
-                  <span>Continue setup</span>
+                  <span>Continue</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               ) : canWrite ? (
@@ -453,14 +453,14 @@ export const OwnerListingsPage: React.FC = () => {
                   type="button"
                   aria-expanded={effectiveShowCreateForm}
                   onClick={() => setShowCreateForm((prev) => !prev)}
-                  className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-status-info-border px-4 py-2 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-status-info-border px-3.5 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand"
                 >
                   {effectiveShowCreateForm ? (
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   ) : (
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  <span>{effectiveShowCreateForm ? 'Close form' : 'Add property'}</span>
+                  <span>{effectiveShowCreateForm ? 'Close' : 'Add stay'}</span>
                 </button>
               ) : null}
             </div>
@@ -494,9 +494,9 @@ export const OwnerListingsPage: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   to={`/owner/listings/${ongoingDraft.id}/edit`}
-                  className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-earth px-4 py-2 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-earth px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark"
                 >
-                  <span>Continue setup</span>
+                  <span>Continue</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
                 {canWrite ? (
@@ -507,16 +507,16 @@ export const OwnerListingsPage: React.FC = () => {
                         disabled={deletingId === ongoingDraft.id}
                         aria-busy={deletingId === ongoingDraft.id}
                         onClick={() => void handleDeleteDraft(ongoingDraft)}
-                        className="inline-flex min-h-touch items-center gap-1 rounded-full border border-status-error-border bg-status-error-bg px-3.5 py-2 text-caption font-semibold text-status-error-fg transition-colors hover:bg-surface-hover disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-full border border-status-error-border bg-status-error-bg px-3 py-1.5 text-caption font-semibold text-status-error-fg transition-colors hover:bg-surface-hover disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{deletingId === ongoingDraft.id ? 'Deleting…' : 'Confirm delete'}</span>
+                        <span>{deletingId === ongoingDraft.id ? 'Deleting…' : 'Delete'}</span>
                       </button>
                       <button
                         type="button"
                         disabled={deletingId === ongoingDraft.id}
                         onClick={() => setConfirmDeleteId(null)}
-                        className="inline-flex min-h-touch items-center rounded-full border border-border-subtle bg-canvas px-3 py-2 text-caption font-medium text-earth hover:bg-surface-hover"
+                        className="inline-flex items-center rounded-full border border-border-subtle bg-canvas px-3 py-1.5 text-caption font-medium text-earth hover:bg-surface-hover"
                       >
                         Cancel
                       </button>
@@ -631,11 +631,11 @@ export const OwnerListingsPage: React.FC = () => {
                 </div>
               ) : null}
 
-              <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-border-subtle/75 pt-5">
+              <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-border-subtle/75 pt-4">
                 <button
                   type="button"
                   onClick={() => setShowCreateForm(false)}
-                  className="inline-flex min-h-touch items-center justify-center rounded-full border border-border-subtle bg-canvas px-5 py-2 text-body-2 font-medium text-earth hover:bg-surface-hover"
+                  className="inline-flex items-center justify-center rounded-full border border-border-subtle bg-canvas px-3.5 py-1.5 text-caption font-medium text-earth hover:bg-surface-hover"
                 >
                   Cancel
                 </button>
@@ -643,9 +643,9 @@ export const OwnerListingsPage: React.FC = () => {
                   type="submit"
                   disabled={creating}
                   aria-busy={creating}
-                  className="inline-flex min-h-touch items-center justify-center rounded-full bg-status-info-border px-6 py-2 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:opacity-50"
+                  className="inline-flex items-center justify-center rounded-full bg-status-info-border px-4 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:opacity-50"
                 >
-                  {creating ? 'Creating draft…' : 'Create & Open Editor'}
+                  {creating ? 'Creating…' : 'Create draft'}
                 </button>
               </div>
             </form>
@@ -657,15 +657,15 @@ export const OwnerListingsPage: React.FC = () => {
             /* Serene Centered Empty State matching Overview */
             <section
               aria-label="Properties empty state"
-              className="flex min-h-96 flex-col items-center justify-center px-4 py-12 text-center sm:py-20"
+              className="flex flex-col items-center justify-center px-3 py-6 text-center sm:min-h-96 sm:px-4 sm:py-20"
             >
               <img
                 src={ownerBeaverHouseUrl}
                 alt="3D beaver sitting beside a cozy cottage"
-                className="fs-beaver-float h-44 w-44 object-contain sm:h-52 sm:w-52"
+                className="fs-beaver-float h-32 w-32 object-contain sm:h-52 sm:w-52"
               />
 
-              <h1 className="mt-4 font-ui text-heading-5 font-medium tracking-tight text-earth sm:text-heading-4">
+              <h1 className="mt-3 font-ui text-body-1 font-medium tracking-tight text-earth sm:mt-4 sm:text-heading-4">
                 No properties added yet
               </h1>
 
@@ -673,10 +673,10 @@ export const OwnerListingsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowCreateForm(true)}
-                  className="mt-6 inline-flex min-h-touch items-center gap-2 rounded-full border border-earth/20 bg-surface-card px-5 py-2.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-earth/20 bg-surface-card px-3.5 py-1.5 text-caption font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover sm:mt-5"
                 >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>Add a property</span>
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Add stay</span>
                 </button>
               ) : null}
             </section>

@@ -447,15 +447,15 @@ export const PortalShell: React.FC<PortalShellProps> = ({
       {/* Right Workspace Column: Sticky Topbar + Optional Second Sidebar + Content */}
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <header
-          className={`sticky top-0 z-sticky flex h-topbar w-full shrink-0 items-center justify-between gap-3 bg-surface-card px-4 sm:gap-6 sm:px-6 md:h-navbar lg:px-8 ${
+          className={`sticky top-0 z-sticky flex h-topbar w-full shrink-0 items-center justify-between gap-2 bg-surface-card px-3 sm:gap-5 sm:px-6 md:h-navbar lg:px-8 ${
             searchOpen ? 'shadow-sheet' : ''
           }`}
         >
-          {/* Left Slot: Active Page Title at the position of "Settings" in the reference shell */}
-          <div className="flex min-w-0 shrink-0 items-center gap-2.5 md:w-44 lg:w-48">
-            <div className="flex items-center gap-2 md:hidden">
+          {/* Left Slot: Brand on mobile, Active Page Title on md+ */}
+          <div className="flex min-w-0 items-center gap-2 md:w-44 md:shrink-0 lg:w-48">
+            <div className="flex min-w-0 items-center gap-2 md:hidden">
               <BrandMark />
-              <span className="truncate font-ui text-body-2 font-semibold text-earth">
+              <span className="hidden truncate font-ui text-caption font-semibold text-earth/75 sm:inline">
                 {activePageTitle}
               </span>
             </div>
@@ -464,13 +464,13 @@ export const PortalShell: React.FC<PortalShellProps> = ({
             </h1>
           </div>
 
-          {/* Center Slot: Quick jump search */}
-          <div ref={searchRef} className="relative flex min-w-0 flex-1 justify-center">
+          {/* Center Slot: Quick jump search (inline on sm+, full-width popover triggered from header icon on mobile) */}
+          <div ref={searchRef} className="sm:relative sm:flex sm:min-w-0 sm:flex-1 sm:justify-center">
             <form
               onSubmit={handleSearchSubmit}
               role="search"
               aria-label={`Search ${portalName}`}
-              className={`flex h-9 w-full max-w-md items-center gap-2.5 rounded-full border pl-3.5 pr-3 transition-all lg:max-w-lg ${
+              className={`hidden h-9 w-full max-w-md items-center gap-2.5 rounded-full border pl-3.5 pr-3 transition-all sm:flex lg:max-w-lg ${
                 searchOpen
                   ? 'border-earth bg-surface-card text-earth shadow-md'
                   : 'border-earth/25 bg-canvas/80 text-earth shadow-sm hover:border-earth/45 hover:bg-surface-card'
@@ -518,14 +518,42 @@ export const PortalShell: React.FC<PortalShellProps> = ({
               <div
                 role="region"
                 aria-label={`${portalName} quick navigation`}
-                className="fs-popover-in absolute inset-x-0 top-full z-top mx-auto mt-2.5 w-full max-w-lg overflow-hidden rounded-3xl border border-border-subtle bg-surface-card p-3 text-earth shadow-2xl"
+                className="fs-popover-in absolute inset-x-3 top-full z-top mt-2 max-w-lg overflow-hidden rounded-2xl border border-border-subtle bg-surface-card p-3 text-earth shadow-2xl sm:inset-x-0 sm:mx-auto sm:mt-2.5 sm:w-full sm:rounded-3xl"
               >
-                <div className="mb-1.5 flex items-center justify-between px-3 py-1">
-                  <span className="font-display text-caption font-bold text-earth">
-                    Quick jump
+                {/* Mobile inline input inside popover (< sm) */}
+                <form
+                  onSubmit={handleSearchSubmit}
+                  className="mb-2 flex h-9 items-center gap-2 rounded-full border border-border-subtle bg-canvas px-3 sm:hidden"
+                >
+                  <Search className="h-3.5 w-3.5 shrink-0 text-earth/65" aria-hidden="true" />
+                  <input
+                    type="text"
+                    inputMode="search"
+                    autoFocus
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={`Jump to ${portalBadge.toLowerCase()} section...`}
+                    aria-label={`Jump to ${portalBadge.toLowerCase()} section`}
+                    className="w-full min-w-0 bg-transparent text-caption font-medium text-earth placeholder:text-earth/60 focus:outline-none"
+                  />
+                  {searchQuery ? (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Clear search text"
+                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-earth/60 hover:text-earth"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </form>
+
+                <div className="mb-1 flex items-center justify-between gap-2 px-3 py-0.5">
+                  <span className="shrink-0 whitespace-nowrap font-display text-nano font-bold uppercase tracking-wider text-earth/60">
+                    Go to
                   </span>
                   {contextLabel ? (
-                    <span className="truncate text-micro font-medium text-earth/60">
+                    <span className="min-w-0 truncate text-nano font-medium text-earth/55">
                       {contextLabel}
                     </span>
                   ) : null}
@@ -546,7 +574,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                             navigate(item.to);
                             setSearchOpen(false);
                           }}
-                          className="flex w-full items-center justify-between gap-3 rounded-full px-3.5 py-2 text-left text-body-2 font-medium text-earth transition-colors hover:bg-surface-hover"
+                          className="flex w-full items-center justify-between gap-3 rounded-full px-3.5 py-2 text-left text-caption font-medium text-earth transition-colors hover:bg-surface-hover sm:text-body-2"
                         >
                           <span className="flex items-center gap-2.5 truncate">
                             <Icon className="h-4 w-4 shrink-0 text-earth/75" weight="duotone" aria-hidden="true" />
@@ -562,8 +590,21 @@ export const PortalShell: React.FC<PortalShellProps> = ({
             ) : null}
           </div>
 
-          {/* Right Slot: New listing + Profile + Right-panel toggle */}
-          <div className="flex shrink-0 items-center justify-end gap-2 md:w-44 lg:w-56">
+          {/* Right Slot: Mobile Search trigger + New listing + Profile + Right-panel toggle + Mobile Menu */}
+          <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 md:w-44 lg:w-56">
+            <button
+              type="button"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={() => {
+                setMenuOpen(false);
+                setSearchOpen((prev) => !prev);
+              }}
+              aria-label={`Search ${portalName}`}
+              aria-expanded={searchOpen}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-earth/25 bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/50 hover:bg-surface-hover sm:hidden"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+            </button>
             {showNewListingButton ? (
               <button
                 type="button"
@@ -631,16 +672,16 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                   aria-label={`${portalName} menu`}
                   aria-expanded={menuOpen}
                   aria-haspopup="menu"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-earth/25 bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/50 hover:bg-surface-hover"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-earth/25 bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/50 hover:bg-surface-hover sm:h-9 sm:w-9"
                 >
-                  <MenuTwoLine className="h-5 w-5" aria-hidden="true" />
+                  <MenuTwoLine className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
                 </button>
 
                 {menuOpen ? (
                   <div
                     role="menu"
                     aria-label={`${portalName} menu options`}
-                    className="fs-popover-in absolute right-0 top-full z-top mt-2.5 max-h-96 w-64 overflow-y-auto rounded-2xl border border-border-subtle bg-surface-card py-2 text-earth shadow-xl"
+                    className="fs-popover-in absolute right-0 top-full z-top mt-2.5 max-h-96 w-60 overflow-y-auto rounded-2xl border border-border-subtle bg-surface-card py-2 text-earth shadow-xl sm:w-64"
                   >
                     <div className="space-y-0.5 px-1.5">
                       {primarySectionLabel ? (
@@ -805,12 +846,12 @@ export const PortalShell: React.FC<PortalShellProps> = ({
             </aside>
           ) : null}
 
-          <main className="relative min-w-0 flex-1 px-4 py-5 pb-24 sm:px-6 sm:py-6 sm:pb-10 lg:px-8">
+          <main className="relative min-w-0 flex-1 px-3 py-3.5 pb-24 sm:px-6 sm:py-6 sm:pb-10 lg:px-8">
             <ScopedRouteLoader />
             {activeSubnav ? (
               <div
                 aria-label={activeSubnav.ariaLabel}
-                className="mb-4 flex items-center gap-1.5 overflow-x-auto pb-1 md:hidden"
+                className="fs-no-scrollbar mb-3.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 md:hidden"
               >
                 {activeSubnav.items.map((item) => {
                   const Icon = item.icon;
@@ -821,7 +862,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                       type="button"
                       aria-current={active ? 'page' : undefined}
                       onClick={() => activeSubnav.onSelect(item.id)}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-caption font-semibold transition-colors ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-micro font-semibold transition-colors sm:px-3.5 sm:py-1.5 sm:text-caption ${
                         active
                           ? 'border-earth bg-earth text-on-brand'
                           : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
@@ -842,7 +883,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                     type="button"
                     disabled={activeSubnav.footerAction.disabled}
                     onClick={activeSubnav.footerAction.onClick}
-                    className="ml-auto inline-flex shrink-0 items-center rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    className="ml-auto inline-flex shrink-0 items-center rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth shadow-sm transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:py-1.5 sm:text-caption"
                   >
                     {activeSubnav.footerAction.label}
                   </button>

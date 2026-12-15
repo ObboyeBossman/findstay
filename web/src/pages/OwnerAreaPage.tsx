@@ -99,10 +99,10 @@ export const OwnerAreaPage: React.FC = () => {
     return (
       <Link
         to={completeListingHref}
-        className={`inline-flex min-h-touch items-center gap-2 rounded-full border border-earth/20 bg-surface-card px-5 py-2.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover ${extraClass}`.trim()}
+        className={`inline-flex items-center gap-1.5 rounded-full border border-earth/20 bg-surface-card px-3.5 py-1.5 text-caption font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover ${extraClass}`.trim()}
       >
-        <span>Complete setup</span>
-        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        <span>Setup</span>
+        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
       </Link>
     );
   };
@@ -116,19 +116,19 @@ export const OwnerAreaPage: React.FC = () => {
           {showEmptyReservationsState ? (
             <section
               aria-label="Bookings overview"
-              className="flex min-h-96 flex-col items-center justify-center px-4 py-12 text-center sm:py-20"
+              className="flex flex-col items-center justify-center px-3 py-6 text-center sm:min-h-96 sm:px-4 sm:py-20"
             >
               <img
                 src={ownerSleepingBeaverUrl}
                 alt="Sleeping 3D beaver resting peacefully on a wooden log"
-                className="fs-beaver-float h-44 w-44 object-contain sm:h-52 sm:w-52"
+                className="fs-beaver-float h-32 w-32 object-contain sm:h-52 sm:w-52"
               />
 
-              <h1 className="mt-4 font-ui text-heading-5 font-medium tracking-tight text-earth sm:text-heading-4">
+              <h1 className="mt-3 font-ui text-body-1 font-medium tracking-tight text-earth sm:mt-4 sm:text-heading-4">
                 No bookings on your calendar yet
               </h1>
 
-              {renderSetupLink('mt-6')}
+              {renderSetupLink('mt-4 sm:mt-6')}
             </section>
           ) : (
             <section aria-label="Your active properties" className="space-y-4">

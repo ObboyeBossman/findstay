@@ -71,7 +71,7 @@ export const OwnerOverviewAside: React.FC<OwnerOverviewAsideProps> = ({
     >
       <aside
         aria-label={ariaLabel}
-        className="w-full rounded-3xl border border-border-subtle bg-surface-card p-5 shadow-sm lg:w-64"
+        className="w-full rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:rounded-3xl sm:p-5 lg:w-64"
       >
         <div className="text-center">
           <h2 className="font-ui text-body-2 font-semibold text-earth">{title}</h2>
@@ -81,7 +81,7 @@ export const OwnerOverviewAside: React.FC<OwnerOverviewAsideProps> = ({
         </div>
 
         {/* Circular Donut Progress Ring */}
-        <div className="relative mx-auto mt-4 flex h-28 w-28 items-center justify-center">
+        <div className="relative mx-auto mt-3 flex h-24 w-24 items-center justify-center sm:mt-4 sm:h-28 sm:w-28">
           <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" aria-hidden="true">
             <circle
               cx="60"
