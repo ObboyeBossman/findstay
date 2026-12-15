@@ -26,6 +26,7 @@ import {
   authInputClass,
   useAuthPanelTransition,
 } from './AuthShell';
+import { PasswordRequirements } from './PasswordRequirements';
 import { canAccessAdminPortal, canAccessOwnerPortal } from './permissions';
 import { TurnstileWidget } from './TurnstileWidget';
 
@@ -1571,6 +1572,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         aria-invalid={fieldErrors.password ? 'true' : undefined}
+                        aria-describedby="signup-password-requirements"
                         className={authInputClass({
                           hasError: Boolean(fieldErrors.password),
                           hasTrailing: true,
@@ -1578,6 +1580,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                       />
                     </AuthInputRow>
                     <InlineError id="signup-password-error" message={fieldErrors.password} />
+                    <PasswordRequirements id="signup-password-requirements" checks={passwordChecks} />
 
                     <div className="mt-3">
                       <AuthInputRow icon={<LockKey className="h-5 w-5 text-status-info-fg" weight="duotone" />}>

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { InlineError, useToast } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 import { AuthInputRow, AuthShell, authInputClass, useAuthPanelTransition } from './AuthShell';
+import { PasswordRequirements } from './PasswordRequirements';
 
 const COOLDOWN_SECONDS = 60;
 
@@ -316,6 +317,7 @@ export const ForgotPasswordPage: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   aria-invalid={errors.password ? 'true' : undefined}
+                  aria-describedby="forgot-password-requirements"
                   className={authInputClass({
                     hasError: Boolean(errors.password),
                     hasTrailing: true,
@@ -323,6 +325,7 @@ export const ForgotPasswordPage: React.FC = () => {
                 />
               </AuthInputRow>
               <InlineError id="forgot-password-error" message={errors.password} />
+              <PasswordRequirements id="forgot-password-requirements" checks={passwordChecks} />
 
               <div className="mt-3">
                 <AuthInputRow icon={<LockKey className="h-5 w-5 text-status-info-fg" weight="duotone" />}>
