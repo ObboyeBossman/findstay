@@ -115,7 +115,7 @@ export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface 
       : HouseLine;
 
   const hostLabel = canAccessOwnerPortal
-    ? 'Switch to owner'
+    ? 'Become an owner'
     : canAccessAdminPortal
       ? 'Admin Portal'
       : becomingHost
