@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
-  "name": "findstay-web-staging",
+  "name": "findstay-web",
   "compatibility_date": "2026-11-13",
   "assets": {
     "directory": "./dist",

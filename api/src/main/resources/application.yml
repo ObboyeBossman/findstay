@@ -34,7 +34,7 @@ findstay:
   pii:
     encryption-key: ${FINDSTAY_PII_ENCRYPTION_KEY:}  # 256-bit AES key, Base64-encoded (NFR-28, TA-09)
   cors:
-    allowed-origins: http://localhost:3000,https://findstay-web-staging.obboyebossman.workers.dev
+    allowed-origins: http://localhost:3000,https://findstay-web.obboyebossman.workers.dev,https://findstay-web-staging.obboyebossman.workers.dev
   r2:
     endpoint: ${R2_ENDPOINT:}
     access-key-id: ${R2_ACCESS_KEY_ID:}
