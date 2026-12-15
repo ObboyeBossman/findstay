@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   At,
+  Building2,
   CheckCircle2,
   ChevronLeft,
+  ChevronRight,
+  Compass,
   DeviceMobile,
   Eye,
   EyeOff,
@@ -32,7 +35,7 @@ type Props = {
   defaultIntent?: 'sign-in' | 'sign-up';
 };
 
-type AuthStep = 'choose-account' | 'email' | 'sign-in' | 'sign-up';
+type AuthStep = 'choose-role' | 'choose-account' | 'email' | 'sign-in' | 'sign-up';
 
 type KnownAccount = {
   email: string;
@@ -128,15 +131,21 @@ export const AuthFlowPage: React.FC<Props> = () => {
   const roleParam = (searchParams.get('role') ?? searchParams.get('portal') ?? '')
     .trim()
     .toLowerCase();
-  const accountType: 'GUEST' | 'OWNER' = roleParam === 'owner' ? 'OWNER' : 'GUEST';
+  const hasExplicitRoleParam = roleParam === 'owner' || roleParam === 'guest';
+  const [selectedRole, setSelectedRole] = useState<'GUEST' | 'OWNER'>(() =>
+    roleParam === 'owner' ? 'OWNER' : 'GUEST',
+  );
+  const accountType: 'GUEST' | 'OWNER' = selectedRole;
 
   const [knownAccounts, setKnownAccounts] = useState<KnownAccount[]>(() =>
     loadKnownAccounts(),
   );
   const [matchedAccount, setMatchedAccount] = useState<KnownAccount | null>(null);
-  const [step, setStep] = useState<AuthStep>(() =>
-    sessionExpired ? 'sign-in' : 'email',
-  );
+  const [step, setStep] = useState<AuthStep>(() => {
+    if (sessionExpired) return 'sign-in';
+    if (hasExplicitRoleParam) return 'email';
+    return 'choose-role';
+  });
   const [signUpStage, setSignUpStage] = useState<1 | 2 | 3 | 4>(1);
   const [entryMethod, setEntryMethod] = useState<'email' | 'phone'>('email');
   const [email, setEmail] = useState('');
@@ -488,14 +497,17 @@ export const AuthFlowPage: React.FC<Props> = () => {
       let displayName = normalizedEmail.split('@')[0] || normalizedEmail;
       try {
         const ctx = await refreshSessionContext(token);
-        if (
-          roleParam === 'owner' &&
-          ctx &&
-          !canAccessOwnerPortal(ctx) &&
-          !canAccessAdminPortal(ctx)
-        ) {
-          await becomeOwner(token);
-          homeRoute = '/owner';
+        if (selectedRole === 'OWNER') {
+          if (canAccessOwnerPortal(ctx)) {
+            homeRoute = '/owner';
+          } else if (canAccessAdminPortal(ctx)) {
+            homeRoute = '/admin';
+          } else if (ctx) {
+            await becomeOwner(token);
+            homeRoute = '/owner';
+          } else {
+            homeRoute = '/owner';
+          }
         } else {
           homeRoute = resolveHomeRoute(ctx);
         }
@@ -686,7 +698,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
         accessToken = sessionData.session?.access_token;
       }
 
-      let homeRoute = accountType === 'OWNER' ? '/owner' : '/';
+      let homeRoute = selectedRole === 'OWNER' ? '/owner' : '/';
       if (accessToken) {
         try {
           await apiFetch('/me', {
@@ -697,9 +709,17 @@ export const AuthFlowPage: React.FC<Props> = () => {
               ...(normalizedPhone ? { phone: normalizedPhone } : {}),
             }),
           });
-          const ctx = await refreshSessionContext(accessToken);
+          let ctx = await refreshSessionContext(accessToken);
+          if (
+            selectedRole === 'OWNER' &&
+            ctx &&
+            !canAccessOwnerPortal(ctx) &&
+            !canAccessAdminPortal(ctx)
+          ) {
+            ctx = await becomeOwner(accessToken);
+          }
           homeRoute =
-            accountType === 'OWNER' && canAccessOwnerPortal(ctx)
+            selectedRole === 'OWNER' && canAccessOwnerPortal(ctx)
               ? '/owner'
               : resolveHomeRoute(ctx);
         } catch (apiErr) {
@@ -732,42 +752,50 @@ export const AuthFlowPage: React.FC<Props> = () => {
   };
 
   const heading =
-    step === 'choose-account'
-      ? 'Welcome back'
-      : step === 'sign-in'
-        ? matchedAccount
-          ? 'Enter your password'
-          : 'Welcome to FindStay'
-        : step === 'sign-up'
-          ? signUpStage === 2
-            ? 'Verify your email'
-            : signUpStage === 3
-              ? 'Add your details'
-              : signUpStage === 4
-                ? 'Set your password'
-                : accountType === 'OWNER'
-                  ? 'List your property'
-                  : 'Create your account'
-          : 'Welcome to FindStay';
+    step === 'choose-role'
+      ? 'How will you use FindStay?'
+      : step === 'choose-account'
+        ? 'Welcome back'
+        : step === 'sign-in'
+          ? matchedAccount
+            ? 'Enter your password'
+            : 'Welcome to FindStay'
+          : step === 'sign-up'
+            ? signUpStage === 2
+              ? 'Verify your email'
+              : signUpStage === 3
+                ? 'Add your details'
+                : signUpStage === 4
+                  ? 'Set your password'
+                  : accountType === 'OWNER'
+                    ? 'List your property'
+                    : 'Create your account'
+            : accountType === 'OWNER'
+              ? 'Owner Sign In'
+              : 'Welcome to FindStay';
 
   const subtitle =
-    step === 'choose-account'
-      ? 'Choose an account to continue to FindStay'
-      : step === 'sign-in'
-        ? matchedAccount
-          ? 'We found an existing account for this email.'
-          : 'Enter your email and password to sign in.'
-        : step === 'sign-up'
-          ? signUpStage === 1
-            ? accountType === 'OWNER'
-              ? 'Create your Property Owner account to manage Takoradi stays.'
-              : 'Enter your email address to get started.'
-            : signUpStage === 2
-              ? `Enter the 6-digit verification code sent to ${email}.`
-              : signUpStage === 3
-                ? 'Enter your name and phone number to complete your profile.'
-                : 'Create a strong password and agree to continue to your dashboard.'
-          : undefined;
+    step === 'choose-role'
+      ? 'Select your role to continue.'
+      : step === 'choose-account'
+        ? 'Choose an account to continue to FindStay'
+        : step === 'sign-in'
+          ? matchedAccount
+            ? 'We found an existing account for this email.'
+            : 'Enter your email and password to sign in.'
+          : step === 'sign-up'
+            ? signUpStage === 1
+              ? accountType === 'OWNER'
+                ? 'Create your Property Owner account to manage your stays.'
+                : 'Enter your email address to get started.'
+              : signUpStage === 2
+                ? `Enter the 6-digit verification code sent to ${email}.`
+                : signUpStage === 3
+                  ? 'Enter your name and phone number to complete your profile.'
+                  : 'Create a strong password and agree to continue to your dashboard.'
+            : accountType === 'OWNER'
+              ? 'Continue as a Property Owner to list and manage stays.'
+              : 'Continue as a Guest to find and book stays.';
 
   const emailStepBusy = authLoading || lookupLoading || oauthLoading || isTransitioning;
   const emailPrimaryLoading = authLoading || lookupLoading;
@@ -831,6 +859,64 @@ export const AuthFlowPage: React.FC<Props> = () => {
               className="mt-2 font-semibold underline hover:opacity-80 disabled:opacity-50"
             >
               {resending ? 'Sending...' : 'Resend verification email'}
+            </button>
+          </div>
+        ) : null}
+
+        {step === 'choose-role' ? (
+          <div className="mt-7 space-y-3 text-left">
+            <button
+              type="button"
+              disabled={isTransitioning}
+              onClick={() => {
+                setBanner(null);
+                setFieldErrors({});
+                setSelectedRole('GUEST');
+                transitionTo('forward', () => setStep('email'));
+              }}
+              className="group flex w-full items-center gap-4 rounded-2xl border border-border-subtle bg-surface-card p-4 text-left shadow-sm transition-all hover:border-status-info-border hover:bg-status-info-bg/35 disabled:opacity-60"
+            >
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-status-info-bg text-status-info-fg">
+                <Compass className="h-5 w-5" weight="duotone" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-body-1 font-semibold text-earth">Guest</span>
+                <span className="mt-0.5 block text-caption text-earth/70">
+                  Find and book verified stays across Ghana
+                </span>
+              </span>
+              <ChevronRight
+                className="h-4 w-4 shrink-0 text-earth/45 transition-transform group-hover:translate-x-0.5 group-hover:text-earth"
+                aria-hidden="true"
+              />
+            </button>
+
+            <button
+              type="button"
+              disabled={isTransitioning}
+              onClick={() => {
+                setBanner(null);
+                setFieldErrors({});
+                setSelectedRole('OWNER');
+                transitionTo('forward', () => setStep('email'));
+              }}
+              className="group flex w-full items-center gap-4 rounded-2xl border border-border-subtle bg-surface-card p-4 text-left shadow-sm transition-all hover:border-status-info-border hover:bg-status-info-bg/35 disabled:opacity-60"
+            >
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-status-success-bg text-status-success-fg">
+                <Building2 className="h-5 w-5" weight="duotone" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-body-1 font-semibold text-earth">
+                  Property Owner
+                </span>
+                <span className="mt-0.5 block text-caption text-earth/70">
+                  List properties, manage rooms, and track availability
+                </span>
+              </span>
+              <ChevronRight
+                className="h-4 w-4 shrink-0 text-earth/45 transition-transform group-hover:translate-x-0.5 group-hover:text-earth"
+                aria-hidden="true"
+              />
             </button>
           </div>
         ) : null}
@@ -942,7 +1028,36 @@ export const AuthFlowPage: React.FC<Props> = () => {
         ) : null}
 
         {step === 'email' ? (
-          <div className="mt-7">
+          <div className="mt-6">
+            <div className="mb-4 flex items-center justify-between">
+              <button
+                type="button"
+                disabled={emailStepBusy}
+                onClick={() => {
+                  setBanner(null);
+                  setFieldErrors({});
+                  transitionTo('backward', () => setStep('choose-role'));
+                }}
+                className="inline-flex items-center gap-1.5 text-caption font-semibold text-earth/75 transition-colors hover:text-earth disabled:opacity-50"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Change role</span>
+              </button>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth/80">
+                {selectedRole === 'OWNER' ? (
+                  <>
+                    <Building2 className="h-3.5 w-3.5 text-status-success-fg" aria-hidden="true" />
+                    <span>Property Owner</span>
+                  </>
+                ) : (
+                  <>
+                    <Compass className="h-3.5 w-3.5 text-status-info-fg" aria-hidden="true" />
+                    <span>Guest</span>
+                  </>
+                )}
+              </span>
+            </div>
+
             <form onSubmit={handleContinueEmail} noValidate className="space-y-3.5 text-left">
               {entryMethod === 'email' ? (
                 <div>

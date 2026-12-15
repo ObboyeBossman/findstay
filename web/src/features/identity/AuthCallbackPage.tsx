@@ -72,7 +72,10 @@ export const AuthCallbackPage: React.FC = () => {
           ) {
             ctx = await becomeOwner(accessToken);
           }
-          homeRoute = resolveHomeRoute(ctx);
+          homeRoute =
+            roleIntent === 'owner' && canAccessOwnerPortal(ctx)
+              ? '/owner'
+              : resolveHomeRoute(ctx);
         } catch (apiErr) {
           if (apiErr instanceof ApiClientError && apiErr.status === 403) {
             throw apiErr;
