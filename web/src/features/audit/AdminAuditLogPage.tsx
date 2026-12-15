@@ -171,7 +171,7 @@ export const AdminAuditLogPage: React.FC = () => {
       {/* Filter Form */}
       <form
         onSubmit={handleApplyFilters}
-        className="rounded-2xl border border-border-subtle bg-surface-card p-5 shadow-sm"
+        className="rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-5"
       >
         <div className="mb-3 flex items-center gap-2">
           <Filter className="h-4 w-4 text-olive" aria-hidden="true" />

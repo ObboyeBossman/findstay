@@ -953,7 +953,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
     isDone.review = false;
   }
 
-  // Live entered values rendered inside each roadmap sub-item (matching prototype `summary()`)
+  // Live entered values rendered inside each roadmap sub-item
   const roadmapValues: Record<StepPageId, { text: string[]; list: string[] }> = useMemo(() => {
     const hasSettingsContent =
       Boolean(draft.description.trim()) ||
@@ -1074,58 +1074,19 @@ export const PropertySetupJourneyPage: React.FC = () => {
   }
 
   return (
-    <div className="grid min-h-screen w-full grid-cols-1 bg-canvas text-earth lg:grid-cols-2">
-      {/* Left White Column: Back Link + Centered Single-Step Form + Scoped Footer Progress */}
-      <div className="flex min-h-screen flex-col justify-between bg-canvas px-6 py-7 sm:px-10 sm:py-9 lg:px-14 lg:py-10">
-        {/* Top Row: Quiet Back link + Mobile Action Controls */}
-        <div className="flex items-center justify-between gap-3">
-          <Link
-            to="/owner/listings"
-            aria-label="Back to My Properties"
-            className="inline-flex items-center gap-2.5 text-body-2 font-medium text-earth/65 transition-colors hover:text-earth"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>My Properties</span>
-          </Link>
-
-          <div className="flex items-center gap-2 lg:hidden">
-            {confirmDiscard ? (
-              <button
-                type="button"
-                disabled={discarding}
-                onClick={() => void handleDiscardSetup()}
-                className="inline-flex items-center rounded-xl border border-status-error-border bg-status-error-bg px-3 py-2 text-caption font-semibold text-status-error-fg shadow-sm"
-              >
-                {discarding ? 'Discarding…' : 'Confirm'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmDiscard(true)}
-                className="inline-flex items-center rounded-xl border border-border-subtle bg-surface-card px-3 py-2 text-caption font-medium text-earth/80 shadow-sm"
-              >
-                Discard setup
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={savingLater || finishing}
-              onClick={() => void handleContinueLater()}
-              className="inline-flex items-center rounded-xl bg-status-info-fg px-4 py-2 text-caption font-semibold text-on-brand shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
-              {savingLater ? 'Saving…' : 'Continue later'}
-            </button>
-          </div>
-        </div>
-
+    <div className="grid min-h-0 w-full flex-1 grid-cols-1 overflow-x-clip bg-canvas text-earth lg:grid-cols-2">
+      {/* Left White Column: Centered Single-Step Form + Scoped Footer Progress */}
+      <div className="flex min-w-0 flex-col justify-between bg-canvas px-3.5 py-4 sm:px-10 sm:py-8 lg:px-14 lg:py-10">
         {/* Centered Focused Form */}
-        <main className="my-auto flex items-center py-8">
-          <div key={page} className="fs-roadmap-body mx-auto w-full max-w-md space-y-6">
+        <main className="my-auto flex items-center py-2 sm:py-6">
+          <div key={page} className="fs-roadmap-body mx-auto w-full max-w-md space-y-4 sm:space-y-6">
             <div>
-              <h1 className="font-sans text-heading-4 font-semibold tracking-tight text-earth sm:text-heading-3">
+              <h1 className="font-sans text-heading-5 font-semibold tracking-tight text-earth sm:text-heading-3">
                 {title}
               </h1>
-              {subtitle ? <p className="mt-3 text-body-2 text-earth/65">{subtitle}</p> : null}
+              {subtitle ? (
+                <p className="mt-1.5 text-caption text-earth/65 sm:mt-3 sm:text-body-2">{subtitle}</p>
+              ) : null}
             </div>
 
             {saveError ? <InlineError id="setup-save-error" message={saveError} /> : null}
@@ -1146,18 +1107,18 @@ export const PropertySetupJourneyPage: React.FC = () => {
             ) : null}
 
             {page === 'accommodation' ? (
-              <div className="space-y-7">
+              <div className="space-y-5 sm:space-y-7">
                 {/* 1. Accommodation type tile + Change button */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-ui-title font-medium text-earth">
+                <div className="space-y-2.5 sm:space-y-3">
+                  <div className="flex items-center justify-between gap-2 sm:gap-3">
+                    <span className="text-body-2 font-medium text-earth sm:text-ui-title">
                       1. Choose the accommodation type
                     </span>
                     {selectedType ? (
                       <button
                         type="button"
                         onClick={() => openPickerModal('type')}
-                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-caption font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover sm:px-3.5 sm:py-1.5 sm:text-body-2"
                       >
                         Change
                       </button>
@@ -1207,16 +1168,16 @@ export const PropertySetupJourneyPage: React.FC = () => {
                 </div>
 
                 {/* 2. Bedroom count tile + Change button */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-ui-title font-medium text-earth">
+                <div className="space-y-2.5 sm:space-y-3">
+                  <div className="flex items-center justify-between gap-2 sm:gap-3">
+                    <span className="text-body-2 font-medium text-earth sm:text-ui-title">
                       2. Choose the number of bedrooms
                     </span>
                     {selectedBedroom ? (
                       <button
                         type="button"
                         onClick={() => openPickerModal('bedrooms')}
-                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-caption font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover sm:px-3.5 sm:py-1.5 sm:text-body-2"
                       >
                         Change
                       </button>
@@ -1620,23 +1581,25 @@ export const PropertySetupJourneyPage: React.FC = () => {
           </div>
         </main>
 
-        {/* Bottom Scoped Progress Bar + Continue CTA (matches prototype) */}
-        <footer className="mx-auto flex w-full max-w-md items-center justify-between gap-4 pt-4">
-          <div className="flex items-center gap-3">
+        {/* Bottom Scoped Progress Bar + Continue CTA */}
+        <footer className="mx-auto flex w-full max-w-md items-center justify-between gap-2 pt-3 sm:gap-3 sm:pt-4">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
             {/* One horizontal bar per sub-step inside the active major step */}
-            {group.map((id, i) => (
-              <span
-                key={id}
-                className={`h-1.5 w-12 rounded-full transition-colors duration-slow ${
-                  i <= group.indexOf(page) ? 'bg-status-info-fg' : 'bg-roadmap-ring'
-                }`}
-              />
-            ))}
+            <div className="flex items-center gap-1 sm:gap-2">
+              {group.map((id, i) => (
+                <span
+                  key={id}
+                  className={`h-1 w-4 rounded-full transition-colors duration-slow sm:h-1.5 sm:w-9 ${
+                    i <= group.indexOf(page) ? 'bg-status-info-fg' : 'bg-roadmap-ring'
+                  }`}
+                />
+              ))}
+            </div>
             <button
               type="button"
               disabled={at === 0}
               onClick={() => goToPage(ORDER[at - 1])}
-              className="text-body-2 font-medium text-earth/65 transition-colors hover:text-earth disabled:cursor-default disabled:opacity-40"
+              className="ml-1 shrink-0 text-micro font-medium text-earth/65 transition-colors hover:text-earth disabled:cursor-default disabled:opacity-40 sm:text-caption"
             >
               Back
             </button>
@@ -1646,9 +1609,9 @@ export const PropertySetupJourneyPage: React.FC = () => {
             <button
               type="button"
               onClick={() => goToPage(ORDER[at + 1])}
-              className="inline-flex min-h-touch items-center justify-center rounded-2xl bg-status-info-fg px-6 py-2.5 text-body-2 font-medium text-on-brand shadow-sm transition-all hover:opacity-90 active:scale-95"
+              className="inline-flex shrink-0 items-center justify-center rounded-full bg-status-info-fg px-3.5 py-1.5 text-micro font-semibold text-on-brand shadow-sm transition-all hover:opacity-90 active:scale-95 sm:px-5 sm:py-2 sm:text-caption"
             >
-              Continue
+              Next
             </button>
           ) : (
             <button
@@ -1660,74 +1623,31 @@ export const PropertySetupJourneyPage: React.FC = () => {
                   Boolean(isOwnerVerified && allReadyForSubmission && canSubmit),
                 )
               }
-              className="inline-flex min-h-touch items-center gap-2 rounded-2xl bg-status-info-fg px-6 py-2.5 text-body-2 font-medium text-on-brand shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-status-info-fg px-3.5 py-1.5 text-micro font-semibold text-on-brand shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 sm:px-5 sm:py-2 sm:text-caption"
             >
               {isOwnerVerified && allReadyForSubmission && canSubmit ? (
                 <>
-                  <Send className="h-4 w-4" aria-hidden="true" />
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{finishing ? 'Submitting…' : 'Submit'}</span>
                 </>
               ) : (
-                <span>{finishing ? 'Saving…' : 'Finish setup'}</span>
+                <span>{finishing ? 'Saving…' : 'Finish'}</span>
               )}
             </button>
           )}
         </footer>
       </div>
 
-      {/* Right Pastel-Blue Panel: Top-Right Discard + Continue Later & Curved Roadmap Card */}
+      {/* Right Pastel-Blue Panel: Curved Roadmap Card + Bottom Draft Actions */}
       <aside
         aria-label="Property setup roadmap"
-        className="fs-roadmap-panel relative flex min-h-screen flex-col items-center justify-center px-6 py-24 sm:px-10 lg:px-12"
+        className="fs-roadmap-panel relative flex flex-col items-center justify-center gap-3 px-3 py-4 sm:gap-4 sm:px-8 sm:py-8 lg:px-12 lg:py-10"
       >
-        <div className="hidden items-center gap-2.5 lg:absolute lg:right-9 lg:top-8 lg:flex">
-          {confirmDiscard ? (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={discarding}
-                aria-busy={discarding}
-                onClick={() => void handleDiscardSetup()}
-                className="inline-flex min-h-touch items-center gap-1.5 rounded-2xl border border-status-error-border bg-status-error-bg px-4 py-2 text-body-2 font-medium text-status-error-fg shadow-sm transition-colors hover:bg-surface-card disabled:opacity-50"
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{discarding ? 'Discarding…' : 'Confirm discard'}</span>
-              </button>
-              <button
-                type="button"
-                disabled={discarding}
-                onClick={() => setConfirmDiscard(false)}
-                className="inline-flex min-h-touch items-center rounded-2xl bg-surface-card px-4 py-2 text-body-2 font-medium text-earth shadow-sm hover:bg-surface-hover"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmDiscard(true)}
-              className="inline-flex min-h-touch items-center justify-center rounded-2xl bg-surface-card px-5 py-2 text-body-2 font-medium text-earth shadow-sm transition-colors hover:bg-status-error-bg hover:text-status-error-fg"
-            >
-              Discard setup
-            </button>
-          )}
-
-          <button
-            type="button"
-            disabled={savingLater || finishing}
-            aria-busy={savingLater}
-            onClick={() => void handleContinueLater()}
-            className="inline-flex min-h-touch items-center justify-center rounded-2xl bg-status-info-fg px-5 py-2 text-body-2 font-medium text-on-brand shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-50"
-          >
-            {savingLater ? 'Saving…' : 'Continue later'}
-          </button>
-        </div>
-
-        {/* Fixed-Height Curved-Hook Roadmap Card with Auto-Hiding Thin Scrollbar */}
-        <div className="fs-roadmap-card w-full max-w-md bg-surface-card py-4 pl-2 pr-2 shadow-roadmap">
+        {/* Responsive Curved-Hook Roadmap Card */}
+        <div className="fs-roadmap-card w-full max-w-md bg-surface-card py-2.5 pl-1 pr-2 shadow-roadmap sm:py-4 sm:pl-2">
           <div
             onScroll={handleRoadmapScroll}
-            className={`fs-roadmap-scroll px-5 py-4 sm:px-6 sm:py-5 ${
+            className={`fs-roadmap-scroll px-2.5 py-2 sm:px-5 sm:py-4 ${
               roadmapScrolling ? 'is-scrolling' : ''
             }`}
           >
@@ -1759,15 +1679,15 @@ export const PropertySetupJourneyPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => goToPage(pagesOf(step)[0])}
-                      className={`block cursor-pointer text-left text-subtitle font-semibold leading-8 transition-colors ${
+                      className={`block cursor-pointer text-left text-body-2 font-semibold leading-tight transition-colors sm:text-body-1 ${
                         cur || stepComplete[i] ? 'text-earth' : 'text-earth/60 hover:text-earth'
                       }`}
                     >
                       {step.title}
                     </button>
-                    <p className="text-caption text-earth/55">
+                    <p className="mt-0.5 text-nano text-earth/55 sm:text-micro">
                       {step.subs.length > 0
-                        ? `${doneCount} of ${step.subs.length} steps completed`
+                        ? `${doneCount}/${step.subs.length} done`
                         : step.text}
                     </p>
                   </div>
@@ -1792,12 +1712,12 @@ export const PropertySetupJourneyPage: React.FC = () => {
                           >
                             <span
                               className={`fs-rm-dot ${
-                                subCurrent && !subDone ? 'ring-4 ring-roadmap-ring' : ''
+                                subCurrent && !subDone ? 'ring-2 ring-roadmap-ring sm:ring-4' : ''
                               }`}
                             >
                               {subDone ? (
                                 <Check
-                                  className="h-3.5 w-3.5"
+                                  className="h-3 w-3 sm:h-3.5 sm:w-3.5"
                                   weight="bold"
                                   aria-hidden="true"
                                 />
@@ -1806,23 +1726,23 @@ export const PropertySetupJourneyPage: React.FC = () => {
 
                             <span className="fs-rm-row">
                               <span
-                                className={`font-medium ${
+                                className={`text-caption font-medium sm:text-body-2 ${
                                   subDone || subCurrent ? 'text-earth' : 'text-earth/65'
                                 }`}
                               >
                                 {sub.label}
                               </span>
                               {!hasValue ? (
-                                <span className="text-micro font-normal text-earth/45">
+                                <span className="text-nano font-normal text-earth/45 sm:text-micro">
                                   {sub.hint}
                                 </span>
                               ) : null}
                             </span>
 
                             {hasValue ? (
-                              <span className="fs-rm-val text-caption font-normal leading-relaxed text-earth/75">
+                              <span className="fs-rm-val text-micro font-normal leading-snug text-earth/75 sm:text-caption">
                                 {val.text.map((line, lineIdx) => (
-                                  <span key={lineIdx} className="block truncate">
+                                  <span key={lineIdx} className="block">
                                     {line}
                                   </span>
                                 ))}
@@ -1847,6 +1767,51 @@ export const PropertySetupJourneyPage: React.FC = () => {
             );
           })}
           </div>
+        </div>
+
+        {/* Clean Bottom Draft Actions */}
+        <div className="flex w-full max-w-md items-center justify-between gap-2 pt-1">
+          {confirmDiscard ? (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={discarding}
+                aria-busy={discarding}
+                onClick={() => void handleDiscardSetup()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-status-error-border bg-status-error-bg px-3 py-1.5 text-micro font-semibold text-status-error-fg shadow-sm transition-colors hover:bg-surface-card disabled:opacity-50 sm:px-3.5 sm:text-caption"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{discarding ? 'Discarding…' : 'Confirm'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={discarding}
+                onClick={() => setConfirmDiscard(false)}
+                className="inline-flex items-center rounded-full bg-surface-card px-3 py-1.5 text-micro font-medium text-earth shadow-sm hover:bg-surface-hover sm:px-3.5 sm:text-caption"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmDiscard(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-surface-card px-3.5 py-1.5 text-micro font-medium text-earth/80 shadow-sm transition-colors hover:bg-status-error-bg hover:text-status-error-fg sm:px-4 sm:text-caption"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Discard</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            disabled={savingLater || finishing}
+            aria-busy={savingLater}
+            onClick={() => void handleContinueLater()}
+            className="inline-flex items-center justify-center rounded-full bg-status-info-fg px-3.5 py-1.5 text-micro font-semibold text-on-brand shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 sm:px-4 sm:text-caption"
+          >
+            {savingLater ? 'Saving…' : 'Save later'}
+          </button>
         </div>
       </aside>
 

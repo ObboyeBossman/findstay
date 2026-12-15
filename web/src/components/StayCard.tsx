@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { shortAccommodationTypeLabel, type PublicListingProjection } from '../features/listing';
+import { shortAccommodationTypeLabel } from '../features/listing/filters';
+import type { PublicListingProjection } from '../features/listing/types';
 import {
   BadgeCheck,
   BedDouble,

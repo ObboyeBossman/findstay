@@ -102,27 +102,27 @@ export const LandingPage: React.FC = () => {
       aria-label="FindStay marketing overview"
       className="flex min-h-screen w-full flex-col bg-canvas text-earth"
     >
-      <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-4 sm:px-8 sm:py-5 lg:px-10">
+      <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-3.5 py-3.5 sm:px-8 sm:py-5 lg:px-10">
         {/* Minimal Hero Bar */}
-        <header aria-label="Hero navigation" className="flex items-center justify-between gap-4">
+        <header aria-label="Hero navigation" className="flex items-center justify-between gap-2 sm:gap-4">
           <BrandMark />
 
-          <nav aria-label="Quick links" className="flex items-center gap-5 sm:gap-9">
+          <nav aria-label="Quick links" className="flex items-center gap-3.5 sm:gap-9">
             <Link
               to="/"
-              className="text-caption font-medium text-earth/80 transition-colors hover:text-earth sm:text-body-2"
+              className="whitespace-nowrap text-micro font-medium text-earth/80 transition-colors hover:text-earth sm:text-body-2"
             >
               Stays
             </Link>
             <Link
               to="/#destinations"
-              className="text-caption font-medium text-earth/80 transition-colors hover:text-earth sm:text-body-2"
+              className="whitespace-nowrap text-micro font-medium text-earth/80 transition-colors hover:text-earth sm:text-body-2"
             >
-              Destinations
+              Places
             </Link>
             <Link
               to={session ? '/profile' : '/auth/sign-in'}
-              className="text-caption font-medium text-earth/80 transition-colors hover:text-earth sm:text-body-2"
+              className="whitespace-nowrap text-micro font-medium text-earth/80 transition-colors hover:text-earth sm:text-body-2"
             >
               {session ? 'Account' : 'Login'}
             </Link>
@@ -163,10 +163,10 @@ export const LandingPage: React.FC = () => {
                 pricing and escrow protection.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3.5 pt-1">
+              <div className="flex flex-wrap items-center gap-2.5 pt-1 sm:gap-3.5">
                 <Link
                   to="/"
-                  className="inline-flex min-h-touch items-center gap-2 rounded-full bg-olive px-7 py-3 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover sm:text-body-2"
+                  className="inline-flex items-center gap-2 rounded-full bg-olive px-5 py-2 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover sm:px-7 sm:py-3 sm:text-body-2"
                 >
                   <span>Book a Stay</span>
                 </Link>
@@ -174,14 +174,14 @@ export const LandingPage: React.FC = () => {
                   type="button"
                   disabled={becomingHost}
                   onClick={() => void startHosting()}
-                  className="inline-flex min-h-touch items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-7 py-3 text-caption font-semibold text-earth transition-colors hover:border-earth hover:bg-surface-hover disabled:opacity-60 sm:text-body-2"
+                  className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-5 py-2 text-caption font-semibold text-earth transition-colors hover:border-earth hover:bg-surface-hover disabled:opacity-60 sm:px-7 sm:py-3 sm:text-body-2"
                 >
                   <span>{canAccessOwnerPortal ? 'Manage Stays' : 'List Property'}</span>
                 </button>
               </div>
 
               {/* Compact Trust Stats Row */}
-              <div className="flex flex-wrap items-center gap-6 pt-6 sm:gap-9">
+              <div className="flex flex-wrap items-center gap-4 pt-4 sm:gap-9 sm:pt-6">
                 <div>
                   <p className="font-display text-heading-4 font-bold text-earth">100%</p>
                   <p className="text-caption text-earth/60">ID-verified owners</p>

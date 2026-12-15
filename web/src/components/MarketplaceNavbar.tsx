@@ -32,17 +32,18 @@ import {
   useNavigate,
   useSearchParams,
 } from 'react-router-dom';
-import { useAuth, useBecomeHost } from '../features/identity';
+import { useAuth } from '../features/identity/AuthContext';
+import { useBecomeHost } from '../features/identity/useBecomeHost';
 import { scrollPageToTop } from '../lib/scroll';
+import { fetchPublicProperties } from '../features/listing/api';
 import {
-  fetchPublicProperties,
   filterPublicListings,
-  formatGhsPesewas,
   readSavedStayIds,
   SAVED_STAYS_EVENT,
   shortAccommodationTypeLabel,
-  type PublicListingProjection,
-} from '../features/listing';
+} from '../features/listing/filters';
+import { formatGhsPesewas } from '../features/listing/pricing';
+import type { PublicListingProjection } from '../features/listing/types';
 import { BrandMark } from './BrandMark';
 import { useToast } from './ui';
 

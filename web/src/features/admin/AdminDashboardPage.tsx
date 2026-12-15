@@ -87,10 +87,10 @@ export const AdminDashboardPage: React.FC = () => {
         <button
           type="button"
           onClick={() => void loadSummary(true)}
-          className="inline-flex min-h-touch items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth hover:bg-surface-hover"
+          className="inline-flex w-fit items-center justify-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth hover:bg-surface-hover"
         >
-          <RefreshCw className="h-4 w-4 text-olive" aria-hidden="true" />
-          Refresh Metrics
+          <RefreshCw className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
+          Refresh
         </button>
       </div>
 

@@ -212,24 +212,24 @@ export const PropertyDetailPage: React.FC = () => {
   const maxGuestsForSelected = selectedUnit?.maxGuests ?? 4;
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className="w-full min-w-0 space-y-5 pb-12 sm:space-y-8">
       {/* Top breadcrumb & actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to="/"
-          className="inline-flex min-h-touch items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+          className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3 py-1.5 text-micro font-semibold text-earth transition-colors hover:bg-surface-hover sm:px-4 sm:py-2 sm:text-caption"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           <span>All stays</span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={handleShare}
-            className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3 py-1.5 text-micro font-semibold text-earth transition-colors hover:bg-surface-hover sm:px-4 sm:py-2 sm:text-caption"
           >
-            <Share2 className="h-4 w-4" aria-hidden="true" />
+            <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Share</span>
           </button>
           <button
@@ -242,10 +242,10 @@ export const PropertyDetailPage: React.FC = () => {
                 message: property.name,
               });
             }}
-            className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3 py-1.5 text-micro font-semibold text-earth transition-colors hover:bg-surface-hover sm:px-4 sm:py-2 sm:text-caption"
           >
             <Heart
-              className={`h-4 w-4 ${saved ? 'fill-terracotta text-terracotta' : ''}`}
+              className={`h-3.5 w-3.5 ${saved ? 'fill-terracotta text-terracotta' : ''}`}
               aria-hidden="true"
             />
             <span>{saved ? 'Saved' : 'Save'}</span>
@@ -254,21 +254,21 @@ export const PropertyDetailPage: React.FC = () => {
       </div>
 
       {/* Title & location header */}
-      <header className="space-y-2">
+      <header className="space-y-1.5 sm:space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           {property.ownerVerified ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-status-success-bg px-3 py-1 text-micro font-semibold text-status-success-fg">
-              <BadgeCheck className="h-4 w-4" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-status-success-bg px-2.5 py-0.5 text-nano font-semibold text-status-success-fg sm:px-3 sm:py-1 sm:text-micro">
+              <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Verified Owner</span>
             </span>
           ) : null}
           {property.accommodationTypeName ? (
-            <span className="rounded-full bg-surface-muted px-3 py-1 text-micro font-semibold text-earth">
+            <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-nano font-semibold text-earth sm:px-3 sm:py-1 sm:text-micro">
               {property.accommodationTypeName}
             </span>
           ) : null}
         </div>
-        <h1 className="font-display text-heading-3 font-bold text-earth">
+        <h1 className="font-display text-heading-5 font-bold text-earth sm:text-heading-3">
           {property.name}
         </h1>
         <p className="inline-flex items-center gap-1.5 text-body-2 text-earth/75">

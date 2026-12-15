@@ -28,7 +28,7 @@ import type { StatusBadgeVariant } from '../../components/StatusBadge';
 import { InlineError, useToast } from '../../components/ui';
 import { invalidateCache, readCache, writeCache } from '../../lib/resourceCache';
 import { useAuth } from '../identity';
-import { fetchOwnerOrganization, formatAccraDateTime } from '../organization';
+import { fetchOwnerOrganization } from '../organization';
 import {
   createOwnerProperty,
   deleteOwnerPropertyDraft,
@@ -425,17 +425,17 @@ export const OwnerListingsPage: React.FC = () => {
   );
 
   return (
-    <div className="w-full min-w-0 space-y-5">
+    <div className="w-full min-w-0 space-y-4">
       {loadError ? <InlineError id={loadErrorId} message={loadError} /> : null}
 
-      <div className="flex flex-col items-start gap-6 lg:flex-row lg:gap-0">
+      <div className="flex flex-col items-start gap-5 lg:flex-row lg:gap-0">
         {/* Main Listings Workspace */}
-        <div className="w-full min-w-0 flex-1 space-y-5">
+        <div className="w-full min-w-0 flex-1 space-y-3.5">
           {/* Calm Toolbar when properties exist or create form is open */}
           {!loading && (properties.length > 0 || effectiveShowCreateForm) ? (
-            <div className="flex flex-wrap items-center justify-end gap-2.5">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               {properties.length > 0 ? (
-                <div className="relative mr-auto w-full sm:w-60">
+                <div className="relative mr-auto w-full sm:w-56">
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-earth/55"
                     aria-hidden="true"
@@ -446,59 +446,57 @@ export const OwnerListingsPage: React.FC = () => {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search properties…"
                     aria-label="Search properties"
-                    className="w-full rounded-full border border-border-subtle bg-surface-card py-2 pl-8 pr-3 text-caption text-earth shadow-sm placeholder:text-earth/50 focus:border-earth focus:outline-none"
+                    className="w-full rounded-full border border-border-subtle bg-surface-card py-1.5 pl-8 pr-3 text-caption text-earth shadow-sm placeholder:text-earth/50 focus:border-earth focus:outline-none"
                   />
                 </div>
               ) : null}
               {canWrite && hasOngoingSetup ? (
                 <Link
                   to="/owner/listings/setup"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-earth px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark sm:min-h-touch sm:px-4 sm:py-2"
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-earth px-3.5 py-1.5 text-micro font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark sm:text-caption"
                 >
-                  <span>Complete property setup</span>
+                  <span>Resume setup</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               ) : canWrite ? (
                 <Link
                   to="/owner/listings/setup"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-status-info-border px-3.5 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand sm:min-h-touch sm:px-4 sm:py-2"
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-status-info-border px-3.5 py-1.5 text-micro font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand sm:text-caption"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Add property</span>
+                  <span>Add stay</span>
                 </Link>
               ) : null}
             </div>
           ) : null}
 
-          {/* Ongoing Setup Guidance Banner (when remote draft or cached browser edits exist) */}
+          {/* Ongoing Setup Guidance Banner (compact single-row card) */}
           {!loading && properties.length > 0 && hasOngoingSetup ? (
             <section
               aria-label="Ongoing property setup"
-              className="flex flex-col gap-3 rounded-2xl border border-status-info-border bg-surface-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-2 rounded-2xl border border-status-info-border bg-surface-card px-3.5 py-2.5 shadow-sm sm:flex-row sm:items-center sm:justify-between"
             >
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-status-info-border bg-status-info-bg px-2.5 py-0.5 text-nano font-bold text-status-info-fg">
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-status-info-border bg-status-info-bg px-2 py-0.5 text-nano font-bold text-status-info-fg">
                     <FileEdit className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>{ongoingDraft ? 'Saved draft' : 'Saved in browser'}</span>
+                    <span>{ongoingDraft ? 'Draft' : 'Saved'}</span>
                   </span>
-                  <h2 className="truncate font-display text-body-1 font-bold text-earth">
-                    {ongoingDraft?.name || localDraft?.name?.trim() || 'Property setup in progress'}
+                  <h2 className="truncate font-display text-caption font-bold text-earth sm:text-body-2">
+                    {ongoingDraft?.name || localDraft?.name?.trim() || 'Setup in progress'}
                   </h2>
                 </div>
-                <p className="text-caption text-earth/75">
-                  Complete or discard this property setup before adding another stay.
+                <p className="text-nano text-earth/70 sm:text-micro">
+                  Finish or discard this draft before adding another stay.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  to="/owner/listings/setup"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-earth px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark sm:min-h-touch sm:px-4 sm:py-2"
-                >
-                  <span>Complete property setup</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-              </div>
+              <Link
+                to="/owner/listings/setup"
+                className="inline-flex w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-earth px-3.5 py-1.5 text-micro font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark"
+              >
+                <span>Resume</span>
+                <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              </Link>
             </section>
           ) : null}
 
@@ -597,7 +595,7 @@ export const OwnerListingsPage: React.FC = () => {
                 </div>
               ) : null}
 
-              <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-border-subtle/75 pt-4">
+              <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle/75 pt-4">
                 <button
                   type="button"
                   onClick={() => setShowCreateForm(false)}
@@ -623,19 +621,19 @@ export const OwnerListingsPage: React.FC = () => {
             /* Serene Centered Empty State matching Overview */
             <section
               aria-label="Properties empty state"
-              className="flex flex-col items-center justify-center px-3 py-6 text-center sm:min-h-96 sm:px-4 sm:py-20"
+              className="flex flex-col items-center justify-center px-3 py-6 text-center sm:min-h-80 sm:px-4 sm:py-14"
             >
               <img
                 src={ownerBeaverHouseUrl}
                 alt="3D beaver sitting beside a cozy cottage"
-                className="fs-beaver-float h-32 w-32 object-contain sm:h-52 sm:w-52"
+                className="fs-beaver-float h-32 w-32 object-contain sm:h-44 sm:w-44"
               />
 
-              <h1 className="mt-3 font-ui text-body-1 font-medium tracking-tight text-earth sm:mt-4 sm:text-heading-4">
+              <h1 className="mt-3 font-ui text-body-1 font-medium tracking-tight text-earth sm:mt-4 sm:text-heading-5">
                 {hasOngoingSetup
                   ? localDraft?.name.trim()
                     ? `Resume ${localDraft.name.trim()}`
-                    : 'Property setup in progress'
+                    : 'Setup in progress'
                   : 'No properties added yet'}
               </h1>
 
@@ -643,39 +641,39 @@ export const OwnerListingsPage: React.FC = () => {
                 hasOngoingSetup ? (
                   <Link
                     to="/owner/listings/setup"
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-earth px-4 py-2 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark sm:mt-6 sm:min-h-touch sm:px-5 sm:py-2.5 sm:text-body-2"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-earth px-3.5 py-1.5 text-caption font-medium text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark"
                   >
-                    <span>Complete property setup</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    <span>Resume</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 ) : (
                   <Link
                     to="/owner/listings/setup"
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-earth/20 bg-surface-card px-3.5 py-1.5 text-caption font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover sm:mt-5 sm:min-h-touch sm:gap-2 sm:px-5 sm:py-2.5 sm:text-body-2"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-earth/20 bg-surface-card px-3.5 py-1.5 text-caption font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
                   >
-                    <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-                    <span>Add a property</span>
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Add stay</span>
                   </Link>
                 )
               ) : null}
             </section>
           ) : filteredProperties.length === 0 && properties.length > 0 ? (
-            <div className="flex min-h-72 flex-col items-center justify-center rounded-3xl border border-border-subtle bg-surface-card p-8 text-center shadow-sm">
-              <Building2 className="mb-2 h-6 w-6 text-terracotta-dark" weight="duotone" aria-hidden="true" />
-              <h2 className="font-ui text-body-1 font-medium text-earth">No matching properties</h2>
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-border-subtle bg-surface-card p-6 text-center shadow-sm">
+              <Building2 className="mb-2 h-5 w-5 text-terracotta-dark" weight="duotone" aria-hidden="true" />
+              <h2 className="font-ui text-body-2 font-medium text-earth">No matching properties</h2>
               <button
                 type="button"
                 onClick={() => {
                   setFilterTab('ALL');
                   setSearchQuery('');
                 }}
-                className="mt-4 inline-flex items-center gap-1 rounded-full border border-border-subtle bg-canvas px-4 py-1.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                className="mt-3 inline-flex items-center gap-1 rounded-full border border-border-subtle bg-canvas px-3.5 py-1 text-micro font-semibold text-earth transition-colors hover:bg-surface-hover"
               >
-                Reset filters
+                Reset
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               {filteredProperties.map((property) => {
                 const statusMeta = getPropertyStatusMeta(property.status);
                 const isBusy = busyPropertyId === property.id;
@@ -687,7 +685,7 @@ export const OwnerListingsPage: React.FC = () => {
                     key={property.id}
                     className="flex flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-card shadow-sm transition-all hover:shadow-md"
                   >
-                    <div className="relative aspect-video bg-ivory">
+                    <div className="relative h-28 bg-ivory sm:h-32">
                       {property.coverPhotoUrl ? (
                         <img
                           src={property.coverPhotoUrl}
@@ -696,28 +694,28 @@ export const OwnerListingsPage: React.FC = () => {
                           loading="lazy"
                         />
                       ) : (
-                        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-terracotta-dark/60">
-                          <Building2 className="h-8 w-8" weight="duotone" aria-hidden="true" />
-                          <span className="text-micro font-medium text-earth/60">No cover photo</span>
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-terracotta-dark/60">
+                          <Building2 className="h-6 w-6" weight="duotone" aria-hidden="true" />
+                          <span className="text-nano font-medium text-earth/55">No photo</span>
                         </div>
                       )}
 
                       <span
-                        className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-nano font-bold shadow-sm ${statusMeta.badgeClass}`}
+                        className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-nano font-bold shadow-sm ${statusMeta.badgeClass}`}
                       >
                         <StatusIcon status={property.status} />
                         <span>{statusMeta.label}</span>
                       </span>
 
                       {property.accommodationTypeName ? (
-                        <span className="absolute right-3 top-3 rounded-lg bg-earth/80 px-2.5 py-1 text-nano font-bold uppercase tracking-wider text-on-brand backdrop-blur">
+                        <span className="absolute right-2 top-2 rounded-md bg-earth/80 px-2 py-0.5 text-nano font-bold uppercase tracking-wider text-on-brand backdrop-blur">
                           {property.accommodationTypeName}
                         </span>
                       ) : null}
 
                       {showReadiness ? (
                         <span
-                          className={`absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-nano font-semibold ${
+                          className={`absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-nano font-semibold ${
                             property.readyToSubmit
                               ? 'border-status-success-border bg-status-success-bg text-status-success-fg'
                               : 'border-border-subtle bg-surface-card/95 text-earth/80'
@@ -726,7 +724,7 @@ export const OwnerListingsPage: React.FC = () => {
                           {property.readyToSubmit ? (
                             <>
                               <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              <span>Ready to submit</span>
+                              <span>Ready</span>
                             </>
                           ) : (
                             <>
@@ -738,62 +736,47 @@ export const OwnerListingsPage: React.FC = () => {
                       ) : null}
                     </div>
 
-                    <div className="flex flex-1 flex-col p-4">
-                      <h2 className="truncate font-display text-body-1 font-bold text-earth">
+                    <div className="flex flex-1 flex-col p-3">
+                      <h2 className="truncate font-display text-body-2 font-bold text-earth">
                         {property.name}
                       </h2>
-                      <p className="mt-0.5 flex items-center gap-1 text-micro text-earth/65">
-                        <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <p className="mt-0.5 flex items-center gap-1 text-nano text-earth/65">
+                        <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
                         <span className="truncate">
-                          {property.areaName ? `${property.areaName} · ` : ''}
+                          {property.areaName ? `${property.areaName}, ` : ''}
                           {property.town}
                         </span>
                       </p>
 
-                      <div className="my-3.5 grid grid-cols-3 gap-2 rounded-xl border border-border-subtle bg-canvas px-2.5 py-2 text-center">
-                        <div>
-                          <p className="text-caption font-bold text-earth">{property.unitCount}</p>
-                          <p className="text-nano font-semibold text-earth/60">Rooms</p>
-                        </div>
-                        <div>
-                          <p className="truncate text-caption font-bold text-olive">
-                            {property.fromPricePesewas
-                              ? formatGhsPesewas(property.fromPricePesewas)
-                              : '—'}
-                          </p>
-                          <p className="text-nano font-semibold text-earth/60">Per Night</p>
-                        </div>
-                        <div>
-                          <p className="truncate text-caption font-bold text-terracotta-dark">
-                            {property.status === 'ACTIVE'
-                              ? 'Live'
-                              : property.readyToSubmit
-                                ? 'Ready'
-                                : 'Setup'}
-                          </p>
-                          <p className="text-nano font-semibold text-earth/60">Status</p>
-                        </div>
+                      <div className="my-2 flex items-center justify-between gap-2 border-y border-border-subtle/75 py-1.5 text-nano">
+                        <span className="font-medium text-earth/75">
+                          {property.unitCount} {property.unitCount === 1 ? 'room' : 'rooms'}
+                        </span>
+                        <span className="truncate font-bold text-olive">
+                          {property.fromPricePesewas
+                            ? `${formatGhsPesewas(property.fromPricePesewas)}/night`
+                            : 'No rate'}
+                        </span>
+                        <span className="font-semibold text-terracotta-dark">
+                          {property.status === 'ACTIVE'
+                            ? 'Live'
+                            : property.readyToSubmit
+                              ? 'Ready'
+                              : 'Setup'}
+                        </span>
                       </div>
 
-                      <p className="mb-3 text-nano text-earth/55">
-                        Updated {formatAccraDateTime(property.updatedAt)}
-                      </p>
-
-                      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
+                      <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-0.5">
                         <Link
                           to={
                             property.status === 'DRAFT'
                               ? '/owner/listings/setup'
                               : `/owner/listings/${property.id}/edit`
                           }
-                          className="inline-flex min-h-touch flex-1 items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-card px-3 py-1.5 text-micro font-bold text-earth transition-colors hover:bg-surface-hover"
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-full border border-border-subtle bg-surface-card px-2.5 py-1 text-nano font-semibold text-earth transition-colors hover:bg-surface-hover sm:text-micro"
                         >
-                          <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>
-                            {property.status === 'DRAFT'
-                              ? 'Complete setup'
-                              : 'Edit Property'}
-                          </span>
+                          <PencilLine className="h-3 w-3" aria-hidden="true" />
+                          <span>{property.status === 'DRAFT' ? 'Resume' : 'Edit'}</span>
                         </Link>
 
                         {canWrite && property.status === 'DRAFT' ? (
@@ -804,16 +787,16 @@ export const OwnerListingsPage: React.FC = () => {
                                 disabled={deletingId === property.id}
                                 aria-busy={deletingId === property.id}
                                 onClick={() => void handleDeleteDraft(property)}
-                                className="inline-flex min-h-touch items-center justify-center gap-1 rounded-xl border border-status-error-border bg-status-error-bg px-2.5 py-1.5 text-micro font-bold text-status-error-fg transition-colors hover:bg-surface-hover disabled:opacity-50"
+                                className="inline-flex items-center justify-center gap-1 rounded-full border border-status-error-border bg-status-error-bg px-2.5 py-1 text-nano font-semibold text-status-error-fg transition-colors hover:bg-surface-hover disabled:opacity-50 sm:text-micro"
                               >
-                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>{deletingId === property.id ? 'Deleting…' : 'Confirm'}</span>
+                                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                <span>{deletingId === property.id ? '…' : 'Confirm'}</span>
                               </button>
                               <button
                                 type="button"
                                 disabled={deletingId === property.id}
                                 onClick={() => setConfirmDeleteId(null)}
-                                className="inline-flex min-h-touch items-center justify-center rounded-xl border border-border-subtle bg-canvas px-2 py-1.5 text-micro font-semibold text-earth hover:bg-surface-hover"
+                                className="inline-flex items-center justify-center rounded-full border border-border-subtle bg-canvas px-2 py-1 text-nano font-medium text-earth hover:bg-surface-hover sm:text-micro"
                               >
                                 Cancel
                               </button>
@@ -823,9 +806,9 @@ export const OwnerListingsPage: React.FC = () => {
                               type="button"
                               aria-label={`Delete draft ${property.name}`}
                               onClick={() => setConfirmDeleteId(property.id)}
-                              className="inline-flex min-h-touch items-center justify-center gap-1 rounded-xl border border-border-subtle bg-canvas px-2.5 py-1.5 text-micro font-bold text-earth/75 transition-colors hover:border-status-error-border hover:bg-status-error-bg hover:text-status-error-fg"
+                              className="inline-flex items-center justify-center gap-1 rounded-full border border-border-subtle bg-canvas px-2.5 py-1 text-nano font-semibold text-earth/75 transition-colors hover:border-status-error-border hover:bg-status-error-bg hover:text-status-error-fg sm:text-micro"
                             >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
                               <span>Delete</span>
                             </button>
                           )
@@ -835,9 +818,9 @@ export const OwnerListingsPage: React.FC = () => {
                           <Link
                             to={`/owner/listings/${property.id}/calendar`}
                             aria-label={`Calendar for ${property.name}`}
-                            className="inline-flex min-h-touch flex-1 items-center justify-center gap-1.5 rounded-xl bg-earth px-3 py-1.5 text-micro font-bold text-on-brand transition-colors hover:bg-terracotta-dark"
+                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-earth px-2.5 py-1 text-nano font-semibold text-on-brand transition-colors hover:bg-terracotta-dark sm:text-micro"
                           >
-                            <CalendarDays className="h-3.5 w-3.5" weight="duotone" aria-hidden="true" />
+                            <CalendarDays className="h-3 w-3" weight="duotone" aria-hidden="true" />
                             <span>Calendar</span>
                           </Link>
                         ) : null}
@@ -848,19 +831,19 @@ export const OwnerListingsPage: React.FC = () => {
                             disabled={isBusy}
                             aria-busy={isBusy}
                             onClick={() => void handlePauseToggle(property)}
-                            className="inline-flex min-h-touch items-center justify-center gap-1 rounded-xl border border-border-subtle bg-canvas px-2.5 py-1.5 text-micro font-bold text-earth transition-colors hover:bg-surface-hover disabled:opacity-50"
+                            className="inline-flex items-center justify-center gap-1 rounded-full border border-border-subtle bg-canvas px-2.5 py-1 text-nano font-semibold text-earth transition-colors hover:bg-surface-hover disabled:opacity-50 sm:text-micro"
                           >
                             {property.status === 'ACTIVE' ? (
                               <>
                                 <PauseCircle
-                                  className="h-3.5 w-3.5 text-terracotta-dark"
+                                  className="h-3 w-3 text-terracotta-dark"
                                   aria-hidden="true"
                                 />
                                 <span>Pause</span>
                               </>
                             ) : (
                               <>
-                                <PlayCircle className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
+                                <PlayCircle className="h-3 w-3 text-olive" aria-hidden="true" />
                                 <span>Resume</span>
                               </>
                             )}
@@ -893,12 +876,12 @@ export const OwnerListingsPage: React.FC = () => {
           statusBadge={verBadge}
           steps={[
             {
-              label: 'Owner Verification',
+              label: 'Verify Account',
               done: isVerifiedOwner,
               to: '/owner/org?tab=verification',
             },
             {
-              label: hasOngoingSetup ? 'Complete Property Setup' : 'Add a Property',
+              label: hasOngoingSetup ? 'Finish Setup' : 'Add Stay',
               done: properties.some((p) => p.status !== 'DRAFT' || p.readyToSubmit),
               to: '/owner/listings/setup',
             },

@@ -187,17 +187,17 @@ export const AdminSettingsPage: React.FC = () => {
                           onChange={(e) =>
                             setDraftValues((prev) => ({ ...prev, [item.key]: e.target.value }))
                           }
-                          className="min-h-touch w-40 rounded-xl border border-border-subtle bg-surface-card px-3 py-2 text-body-2 text-earth disabled:opacity-60"
+                          className="w-full rounded-xl border border-border-subtle bg-surface-card px-3 py-1.5 text-caption text-earth disabled:opacity-60 sm:min-h-touch sm:w-40 sm:py-2 sm:text-body-2"
                         />
                         {canWrite ? (
                           <button
                             type="button"
                             disabled={!isDirty || savingKey === item.key}
                             onClick={() => void handleSaveSetting(item, currentDraft)}
-                            className="inline-flex min-h-touch items-center gap-1.5 rounded-xl bg-olive px-4 py-2 text-caption font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 rounded-full bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
                           >
-                            <Save className="h-4 w-4" aria-hidden="true" />
-                            {savingKey === item.key ? 'Saving…' : 'Update Setting'}
+                            <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                            {savingKey === item.key ? 'Saving…' : 'Update'}
                           </button>
                         ) : null}
                       </div>

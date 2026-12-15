@@ -1,109 +1,105 @@
 import type { FC, SVGAttributes } from 'react';
-import {
-  ArrowCounterClockwise as PhosphorArrowCounterClockwise,
-  ArrowClockwise as PhosphorArrowClockwise,
-  ArrowLeft as PhosphorArrowLeft,
-  ArrowRight as PhosphorArrowRight,
-  ArrowSquareOut as PhosphorArrowSquareOut,
-  ArrowUp as PhosphorArrowUp,
-  At as PhosphorAt,
-  Bed as PhosphorBed,
-  Bell as PhosphorBell,
-  Buildings as PhosphorBuildings,
-  CalendarBlank as PhosphorCalendarBlank,
-  CalendarCheck as PhosphorCalendarCheck,
-  CalendarDots as PhosphorCalendarDots,
-  Camera as PhosphorCamera,
-  Car as PhosphorCar,
-  CaretDown as PhosphorCaretDown,
-  CaretLeft as PhosphorCaretLeft,
-  CaretRight as PhosphorCaretRight,
-  ChatCircle as PhosphorChatCircle,
-  Check as PhosphorCheck,
-  CheckCircle as PhosphorCheckCircle,
-  Checks as PhosphorChecks,
-  Circle as PhosphorCircle,
-  CircleNotch as PhosphorCircleNotch,
-  ClipboardText as PhosphorClipboardText,
-  Clock as PhosphorClock,
-  CloudArrowUp as PhosphorCloudArrowUp,
-  Compass as PhosphorCompass,
-  Copy as PhosphorCopy,
-  DeviceMobile as PhosphorDeviceMobile,
-  Drop as PhosphorDrop,
-  Envelope as PhosphorEnvelope,
-  EnvelopeOpen as PhosphorEnvelopeOpen,
-  EnvelopeSimple as PhosphorEnvelopeSimple,
-  Eye as PhosphorEye,
-  EyeSlash as PhosphorEyeSlash,
-  FileMagnifyingGlass as PhosphorFileMagnifyingGlass,
-  FileText as PhosphorFileText,
-  Flag as PhosphorFlag,
-  FloppyDisk as PhosphorFloppyDisk,
-  ForkKnife as PhosphorForkKnife,
-  Funnel as PhosphorFunnel,
-  GearSix as PhosphorGearSix,
-  Gift as PhosphorGift,
-  Globe as PhosphorGlobe,
-  GoogleLogo as PhosphorGoogleLogo,
-  Heart as PhosphorHeart,
-  House as PhosphorHouse,
-  HouseLine as PhosphorHouseLine,
-  Image as PhosphorImage,
-  Info as PhosphorInfo,
-  Key as PhosphorKey,
-  Lightning as PhosphorLightning,
-  List as PhosphorList,
-  Lock as PhosphorLock,
-  LockKey as PhosphorLockKey,
-  MagnifyingGlass as PhosphorMagnifyingGlass,
-  MapPin as PhosphorMapPin,
-  Money as PhosphorMoney,
-  NotePencil as PhosphorNotePencil,
-  PaperPlaneTilt as PhosphorPaperPlaneTilt,
-  PauseCircle as PhosphorPauseCircle,
-  PencilLine as PhosphorPencilLine,
-  PencilSimple as PhosphorPencilSimple,
-  Phone as PhosphorPhone,
-  PlayCircle as PhosphorPlayCircle,
-  Plus as PhosphorPlus,
-  Prohibit as PhosphorProhibit,
-  Question as PhosphorQuestion,
-  SealCheck as PhosphorSealCheck,
-  ShareNetwork as PhosphorShareNetwork,
-  Shield as PhosphorShield,
-  ShieldCheck as PhosphorShieldCheck,
-  ShieldSlash as PhosphorShieldSlash,
-  ShieldWarning as PhosphorShieldWarning,
-  SignIn as PhosphorSignIn,
-  SignOut as PhosphorSignOut,
-  SlidersHorizontal as PhosphorSlidersHorizontal,
-  Sparkle as PhosphorSparkle,
-  Spinner as PhosphorSpinner,
-  SquaresFour as PhosphorSquaresFour,
-  Star as PhosphorStar,
-  Suitcase as PhosphorSuitcase,
-  Television as PhosphorTelevision,
-  Trash as PhosphorTrash,
-  Tray as PhosphorTray,
-  UploadSimple as PhosphorUploadSimple,
-  User as PhosphorUser,
-  UserCheck as PhosphorUserCheck,
-  UserCircle as PhosphorUserCircle,
-  UserPlus as PhosphorUserPlus,
-  Users as PhosphorUsers,
-  UsersThree as PhosphorUsersThree,
-  Warning as PhosphorWarning,
-  WarningCircle as PhosphorWarningCircle,
-  Waves as PhosphorWaves,
-  WifiHigh as PhosphorWifiHigh,
-  Wind as PhosphorWind,
-  X as PhosphorX,
-  XCircle as PhosphorXCircle,
-  type Icon,
-  type IconProps,
-  type IconWeight,
-} from '@phosphor-icons/react';
+import type { Icon, IconProps, IconWeight } from '@phosphor-icons/react';
+import { ArrowCounterClockwise as PhosphorArrowCounterClockwise } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
+import { ArrowClockwise as PhosphorArrowClockwise } from '@phosphor-icons/react/dist/csr/ArrowClockwise';
+import { ArrowLeft as PhosphorArrowLeft } from '@phosphor-icons/react/dist/csr/ArrowLeft';
+import { ArrowRight as PhosphorArrowRight } from '@phosphor-icons/react/dist/csr/ArrowRight';
+import { ArrowSquareOut as PhosphorArrowSquareOut } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
+import { ArrowUp as PhosphorArrowUp } from '@phosphor-icons/react/dist/csr/ArrowUp';
+import { At as PhosphorAt } from '@phosphor-icons/react/dist/csr/At';
+import { Bed as PhosphorBed } from '@phosphor-icons/react/dist/csr/Bed';
+import { Bell as PhosphorBell } from '@phosphor-icons/react/dist/csr/Bell';
+import { Buildings as PhosphorBuildings } from '@phosphor-icons/react/dist/csr/Buildings';
+import { CalendarBlank as PhosphorCalendarBlank } from '@phosphor-icons/react/dist/csr/CalendarBlank';
+import { CalendarCheck as PhosphorCalendarCheck } from '@phosphor-icons/react/dist/csr/CalendarCheck';
+import { CalendarDots as PhosphorCalendarDots } from '@phosphor-icons/react/dist/csr/CalendarDots';
+import { Camera as PhosphorCamera } from '@phosphor-icons/react/dist/csr/Camera';
+import { Car as PhosphorCar } from '@phosphor-icons/react/dist/csr/Car';
+import { CaretDown as PhosphorCaretDown } from '@phosphor-icons/react/dist/csr/CaretDown';
+import { CaretLeft as PhosphorCaretLeft } from '@phosphor-icons/react/dist/csr/CaretLeft';
+import { CaretRight as PhosphorCaretRight } from '@phosphor-icons/react/dist/csr/CaretRight';
+import { ChatCircle as PhosphorChatCircle } from '@phosphor-icons/react/dist/csr/ChatCircle';
+import { Check as PhosphorCheck } from '@phosphor-icons/react/dist/csr/Check';
+import { CheckCircle as PhosphorCheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle';
+import { Checks as PhosphorChecks } from '@phosphor-icons/react/dist/csr/Checks';
+import { Circle as PhosphorCircle } from '@phosphor-icons/react/dist/csr/Circle';
+import { CircleNotch as PhosphorCircleNotch } from '@phosphor-icons/react/dist/csr/CircleNotch';
+import { ClipboardText as PhosphorClipboardText } from '@phosphor-icons/react/dist/csr/ClipboardText';
+import { Clock as PhosphorClock } from '@phosphor-icons/react/dist/csr/Clock';
+import { CloudArrowUp as PhosphorCloudArrowUp } from '@phosphor-icons/react/dist/csr/CloudArrowUp';
+import { Compass as PhosphorCompass } from '@phosphor-icons/react/dist/csr/Compass';
+import { Copy as PhosphorCopy } from '@phosphor-icons/react/dist/csr/Copy';
+import { DeviceMobile as PhosphorDeviceMobile } from '@phosphor-icons/react/dist/csr/DeviceMobile';
+import { Drop as PhosphorDrop } from '@phosphor-icons/react/dist/csr/Drop';
+import { Envelope as PhosphorEnvelope } from '@phosphor-icons/react/dist/csr/Envelope';
+import { EnvelopeOpen as PhosphorEnvelopeOpen } from '@phosphor-icons/react/dist/csr/EnvelopeOpen';
+import { EnvelopeSimple as PhosphorEnvelopeSimple } from '@phosphor-icons/react/dist/csr/EnvelopeSimple';
+import { Eye as PhosphorEye } from '@phosphor-icons/react/dist/csr/Eye';
+import { EyeSlash as PhosphorEyeSlash } from '@phosphor-icons/react/dist/csr/EyeSlash';
+import { FileMagnifyingGlass as PhosphorFileMagnifyingGlass } from '@phosphor-icons/react/dist/csr/FileMagnifyingGlass';
+import { FileText as PhosphorFileText } from '@phosphor-icons/react/dist/csr/FileText';
+import { Flag as PhosphorFlag } from '@phosphor-icons/react/dist/csr/Flag';
+import { FloppyDisk as PhosphorFloppyDisk } from '@phosphor-icons/react/dist/csr/FloppyDisk';
+import { ForkKnife as PhosphorForkKnife } from '@phosphor-icons/react/dist/csr/ForkKnife';
+import { Funnel as PhosphorFunnel } from '@phosphor-icons/react/dist/csr/Funnel';
+import { GearSix as PhosphorGearSix } from '@phosphor-icons/react/dist/csr/GearSix';
+import { Gift as PhosphorGift } from '@phosphor-icons/react/dist/csr/Gift';
+import { Globe as PhosphorGlobe } from '@phosphor-icons/react/dist/csr/Globe';
+import { GoogleLogo as PhosphorGoogleLogo } from '@phosphor-icons/react/dist/csr/GoogleLogo';
+import { Heart as PhosphorHeart } from '@phosphor-icons/react/dist/csr/Heart';
+import { House as PhosphorHouse } from '@phosphor-icons/react/dist/csr/House';
+import { HouseLine as PhosphorHouseLine } from '@phosphor-icons/react/dist/csr/HouseLine';
+import { Image as PhosphorImage } from '@phosphor-icons/react/dist/csr/Image';
+import { Info as PhosphorInfo } from '@phosphor-icons/react/dist/csr/Info';
+import { Key as PhosphorKey } from '@phosphor-icons/react/dist/csr/Key';
+import { Lightning as PhosphorLightning } from '@phosphor-icons/react/dist/csr/Lightning';
+import { List as PhosphorList } from '@phosphor-icons/react/dist/csr/List';
+import { Lock as PhosphorLock } from '@phosphor-icons/react/dist/csr/Lock';
+import { LockKey as PhosphorLockKey } from '@phosphor-icons/react/dist/csr/LockKey';
+import { MagnifyingGlass as PhosphorMagnifyingGlass } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
+import { MapPin as PhosphorMapPin } from '@phosphor-icons/react/dist/csr/MapPin';
+import { Money as PhosphorMoney } from '@phosphor-icons/react/dist/csr/Money';
+import { NotePencil as PhosphorNotePencil } from '@phosphor-icons/react/dist/csr/NotePencil';
+import { PaperPlaneTilt as PhosphorPaperPlaneTilt } from '@phosphor-icons/react/dist/csr/PaperPlaneTilt';
+import { PauseCircle as PhosphorPauseCircle } from '@phosphor-icons/react/dist/csr/PauseCircle';
+import { PencilLine as PhosphorPencilLine } from '@phosphor-icons/react/dist/csr/PencilLine';
+import { PencilSimple as PhosphorPencilSimple } from '@phosphor-icons/react/dist/csr/PencilSimple';
+import { Phone as PhosphorPhone } from '@phosphor-icons/react/dist/csr/Phone';
+import { PlayCircle as PhosphorPlayCircle } from '@phosphor-icons/react/dist/csr/PlayCircle';
+import { Plus as PhosphorPlus } from '@phosphor-icons/react/dist/csr/Plus';
+import { Prohibit as PhosphorProhibit } from '@phosphor-icons/react/dist/csr/Prohibit';
+import { Question as PhosphorQuestion } from '@phosphor-icons/react/dist/csr/Question';
+import { SealCheck as PhosphorSealCheck } from '@phosphor-icons/react/dist/csr/SealCheck';
+import { ShareNetwork as PhosphorShareNetwork } from '@phosphor-icons/react/dist/csr/ShareNetwork';
+import { Shield as PhosphorShield } from '@phosphor-icons/react/dist/csr/Shield';
+import { ShieldCheck as PhosphorShieldCheck } from '@phosphor-icons/react/dist/csr/ShieldCheck';
+import { ShieldSlash as PhosphorShieldSlash } from '@phosphor-icons/react/dist/csr/ShieldSlash';
+import { ShieldWarning as PhosphorShieldWarning } from '@phosphor-icons/react/dist/csr/ShieldWarning';
+import { SignIn as PhosphorSignIn } from '@phosphor-icons/react/dist/csr/SignIn';
+import { SignOut as PhosphorSignOut } from '@phosphor-icons/react/dist/csr/SignOut';
+import { SlidersHorizontal as PhosphorSlidersHorizontal } from '@phosphor-icons/react/dist/csr/SlidersHorizontal';
+import { Sparkle as PhosphorSparkle } from '@phosphor-icons/react/dist/csr/Sparkle';
+import { Spinner as PhosphorSpinner } from '@phosphor-icons/react/dist/csr/Spinner';
+import { SquaresFour as PhosphorSquaresFour } from '@phosphor-icons/react/dist/csr/SquaresFour';
+import { Star as PhosphorStar } from '@phosphor-icons/react/dist/csr/Star';
+import { Suitcase as PhosphorSuitcase } from '@phosphor-icons/react/dist/csr/Suitcase';
+import { Television as PhosphorTelevision } from '@phosphor-icons/react/dist/csr/Television';
+import { Trash as PhosphorTrash } from '@phosphor-icons/react/dist/csr/Trash';
+import { Tray as PhosphorTray } from '@phosphor-icons/react/dist/csr/Tray';
+import { UploadSimple as PhosphorUploadSimple } from '@phosphor-icons/react/dist/csr/UploadSimple';
+import { User as PhosphorUser } from '@phosphor-icons/react/dist/csr/User';
+import { UserCheck as PhosphorUserCheck } from '@phosphor-icons/react/dist/csr/UserCheck';
+import { UserCircle as PhosphorUserCircle } from '@phosphor-icons/react/dist/csr/UserCircle';
+import { UserPlus as PhosphorUserPlus } from '@phosphor-icons/react/dist/csr/UserPlus';
+import { Users as PhosphorUsers } from '@phosphor-icons/react/dist/csr/Users';
+import { UsersThree as PhosphorUsersThree } from '@phosphor-icons/react/dist/csr/UsersThree';
+import { Warning as PhosphorWarning } from '@phosphor-icons/react/dist/csr/Warning';
+import { WarningCircle as PhosphorWarningCircle } from '@phosphor-icons/react/dist/csr/WarningCircle';
+import { Waves as PhosphorWaves } from '@phosphor-icons/react/dist/csr/Waves';
+import { WifiHigh as PhosphorWifiHigh } from '@phosphor-icons/react/dist/csr/WifiHigh';
+import { Wind as PhosphorWind } from '@phosphor-icons/react/dist/csr/Wind';
+import { X as PhosphorX } from '@phosphor-icons/react/dist/csr/X';
+import { XCircle as PhosphorXCircle } from '@phosphor-icons/react/dist/csr/XCircle';
 
 type AppIconProps = Omit<SVGAttributes<SVGSVGElement>, 'color'> &
   Omit<IconProps, 'size'> & { size?: number; strokeWidth?: number };

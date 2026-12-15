@@ -141,10 +141,10 @@ export const AllStaysPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="fs-no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2">
             <Link
               to="/stays"
-              className={`rounded-full border px-3.5 py-1.5 text-caption font-medium shadow-sm transition-colors ${
+              className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-micro font-medium shadow-sm transition-colors sm:px-3.5 sm:py-1.5 sm:text-caption ${
                 !selectedPlace
                   ? 'border-olive bg-olive text-on-brand'
                   : 'border-earth/25 bg-surface-card text-earth hover:border-earth'

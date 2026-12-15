@@ -313,24 +313,24 @@ export const AdminReviewsPage: React.FC = () => {
   });
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-body-2 text-earth/70">
-          Review owner verifications and submitted listings before publication. Every decision is audited and notifies the owner.
+    <div className="w-full min-w-0 space-y-4 sm:space-y-5">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-caption text-earth/70 sm:text-body-2">
+          Review owner verifications and submitted listings before publication.
         </p>
 
         <button
           type="button"
           onClick={() => void loadQueue(true)}
-          className="inline-flex min-h-touch items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth hover:bg-surface-hover"
+          className="inline-flex w-fit shrink-0 items-center justify-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth hover:bg-surface-hover"
         >
-          <RefreshCw className="h-4 w-4 text-olive" aria-hidden="true" />
-          Refresh Queue
+          <RefreshCw className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
+          Refresh
         </button>
       </div>
 
       {/* Kind Filters */}
-      <div className="flex flex-wrap gap-2" aria-label="Filter by submission type">
+      <div className="flex flex-wrap gap-1.5 sm:gap-2" aria-label="Filter by submission type">
         {KIND_FILTERS.map((f) => {
           const active = kindFilter === f.key;
           return (
@@ -339,7 +339,7 @@ export const AdminReviewsPage: React.FC = () => {
               type="button"
               aria-pressed={active}
               onClick={() => setKindFilter(f.key)}
-              className={`min-h-touch rounded-xl border px-3 py-1.5 text-caption font-semibold transition-colors ${
+              className={`rounded-full border px-3 py-1 text-micro font-semibold transition-colors sm:py-1.5 sm:text-caption ${
                 active
                   ? 'border-earth bg-earth text-on-brand'
                   : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'

@@ -162,7 +162,7 @@ export const AuthShell: React.FC<AuthShellProps> = ({
   belowCard,
   children,
 }) => (
-  <div className="fs-auth-backdrop relative flex min-h-screen flex-col items-center justify-between overflow-hidden bg-canvas px-5 py-5 text-earth sm:px-10 sm:py-7">
+  <div className="fs-auth-backdrop relative flex min-h-screen flex-col items-center justify-between overflow-x-clip bg-canvas px-3.5 py-4 text-earth sm:px-10 sm:py-7">
     {/* Desktop circular photo constellations flanking the centered form */}
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 hidden md:block">
       {BACKDROP_BUBBLES.map((bubble) => (
@@ -203,15 +203,15 @@ export const AuthShell: React.FC<AuthShellProps> = ({
     </header>
 
     {/* Centered auth form sitting crisply on pure white */}
-    <main className="fs-auth-card relative z-raised my-auto w-full max-w-md overflow-hidden rounded-3xl bg-surface-card px-2 py-6 text-center sm:px-8 sm:py-7">
+    <main className="fs-auth-card relative z-raised my-auto w-full max-w-md overflow-hidden rounded-2xl bg-surface-card px-1 py-4 text-center sm:rounded-3xl sm:px-8 sm:py-7">
       {/* Compact circular preview row on narrow mobile screens */}
-      <div aria-hidden="true" className="mb-5 flex items-center justify-center -space-x-2 md:hidden">
+      <div aria-hidden="true" className="mb-3.5 flex items-center justify-center -space-x-2 md:hidden">
         {MOBILE_FEATURED_BUBBLES.map((bubble) => (
           <img
             key={bubble.pos}
             src={bubble.src}
             alt=""
-            className={`h-10 w-10 rounded-full border-2 border-on-brand object-cover shadow-sm ${bubble.mobileRing} ${
+            className={`h-8 w-8 rounded-full border-2 border-on-brand object-cover shadow-sm sm:h-10 sm:w-10 ${bubble.mobileRing} ${
               bubble.portrait ? 'object-top' : 'object-center'
             }`}
           />

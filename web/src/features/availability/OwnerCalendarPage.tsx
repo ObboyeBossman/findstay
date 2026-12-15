@@ -524,34 +524,34 @@ export const OwnerCalendarPage: React.FC = () => {
               </div>
 
               {/* Accessible Legend */}
-              <div className="mt-4 flex flex-wrap items-center gap-4 border-b border-border-subtle/75 pb-3 text-caption">
-                <span className="inline-flex items-center gap-1.5 text-earth">
-                  <CheckCircle2 className="h-4 w-4 text-status-success-fg" aria-hidden="true" />
+              <div className="mt-3 flex flex-wrap items-center gap-2.5 border-b border-border-subtle/75 pb-2.5 text-micro sm:mt-4 sm:gap-4 sm:pb-3 sm:text-caption">
+                <span className="inline-flex items-center gap-1 text-earth">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-status-success-fg sm:h-4 sm:w-4" aria-hidden="true" />
                   Available
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-earth">
-                  <Lock className="h-4 w-4 text-terracotta-dark" aria-hidden="true" />
-                  Owner Blocked
+                <span className="inline-flex items-center gap-1 text-earth">
+                  <Lock className="h-3.5 w-3.5 text-terracotta-dark sm:h-4 sm:w-4" aria-hidden="true" />
+                  Blocked
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-earth">
-                  <AlertTriangle className="h-4 w-4 text-olive" aria-hidden="true" />
-                  Selected to Block
+                <span className="inline-flex items-center gap-1 text-earth">
+                  <AlertTriangle className="h-3.5 w-3.5 text-olive sm:h-4 sm:w-4" aria-hidden="true" />
+                  Selected
                 </span>
               </div>
 
               {loadingCalendar ? (
-                <div className="mt-4 grid grid-cols-7 gap-2" aria-busy="true" aria-label="Loading month grid">
+                <div className="mt-3 grid grid-cols-7 gap-1 sm:mt-4 sm:gap-2" aria-busy="true" aria-label="Loading month grid">
                   {Array.from({ length: 28 }, (_, idx) => (
-                    <ShimmerBox key={idx} className="h-14 w-full rounded-xl" />
+                    <ShimmerBox key={idx} className="h-11 w-full rounded-lg sm:h-14 sm:rounded-xl" />
                   ))}
                 </div>
               ) : (
-                <div className="mt-4">
-                  <div className="grid grid-cols-7 gap-1.5 text-center">
+                <div className="mt-3 sm:mt-4">
+                  <div className="grid grid-cols-7 gap-1 text-center sm:gap-1.5">
                     {WEEKDAY_HEADERS.map((wd) => (
                       <div
                         key={wd}
-                        className="py-1 text-micro font-bold uppercase tracking-wide text-earth/60"
+                        className="py-1 text-nano font-bold uppercase tracking-wide text-earth/60 sm:text-micro"
                       >
                         {wd}
                       </div>
@@ -584,19 +584,19 @@ export const OwnerCalendarPage: React.FC = () => {
                           type="button"
                           onClick={() => handleDayClick(cell.date, cell.state, cell.blockId)}
                           aria-label={`${cell.date} ${isBlocked ? 'Owner Blocked' : 'Available'}`}
-                          className={`flex min-h-touch flex-col items-center justify-center rounded-xl border p-1.5 text-center transition-colors ${tileStyle}`}
+                          className={`flex min-h-touch flex-col items-center justify-center rounded-lg border p-1 text-center transition-colors sm:rounded-xl sm:p-1.5 ${tileStyle}`}
                         >
-                          <span className="text-body-2 font-bold leading-none">{dayNumber}</span>
-                          <span className="mt-1 inline-flex items-center gap-0.5 text-nano font-semibold">
+                          <span className="text-caption font-bold leading-none sm:text-body-2">{dayNumber}</span>
+                          <span className="mt-0.5 inline-flex items-center gap-0.5 text-nano font-semibold sm:mt-1">
                             {isBlocked ? (
                               <>
-                                <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-                                <span>Blocked</span>
+                                <Lock className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                                <span className="hidden sm:inline">Blocked</span>
                               </>
                             ) : isSelected ? (
-                              <span>Picked</span>
+                              <span className="hidden sm:inline">Picked</span>
                             ) : (
-                              <span>Open</span>
+                              <span className="hidden sm:inline">Open</span>
                             )}
                           </span>
                         </button>
@@ -616,11 +616,11 @@ export const OwnerCalendarPage: React.FC = () => {
                   : 'pointer-events-none hidden lg:ml-0 lg:block lg:w-0 lg:translate-x-4 lg:opacity-0'
               }`}
             >
-              <aside className="w-full space-y-5 lg:w-64">
+              <aside className="w-full space-y-4 lg:w-64 lg:space-y-5">
               {canWrite ? (
                 <form
                   onSubmit={(e) => void handleCreateBlock(e)}
-                  className="rounded-3xl border border-border-subtle bg-surface-card p-5 shadow-sm sm:p-6"
+                  className="rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:rounded-3xl sm:p-5"
                 >
                   <h2 className="font-display text-body-1 font-bold text-earth">
                     Block Unavailable Dates

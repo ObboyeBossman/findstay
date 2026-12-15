@@ -71,17 +71,17 @@ export const OwnerOverviewAside: React.FC<OwnerOverviewAsideProps> = ({
     >
       <aside
         aria-label={ariaLabel}
-        className="w-full rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:rounded-3xl sm:p-5 lg:w-64"
+        className="w-full rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-4 lg:w-64"
       >
         <div className="text-center">
-          <h2 className="font-ui text-body-2 font-semibold text-earth">{title}</h2>
+          <h2 className="font-ui text-caption font-semibold text-earth sm:text-body-2">{title}</h2>
           {subtitle ? (
             <p className="mt-0.5 truncate text-nano font-medium text-earth/55">{subtitle}</p>
           ) : null}
         </div>
 
         {/* Circular Donut Progress Ring */}
-        <div className="relative mx-auto mt-3 flex h-24 w-24 items-center justify-center sm:mt-4 sm:h-28 sm:w-28">
+        <div className="relative mx-auto mt-2.5 flex h-20 w-20 items-center justify-center sm:h-24 sm:w-24">
           <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" aria-hidden="true">
             <circle
               cx="60"
@@ -106,7 +106,7 @@ export const OwnerOverviewAside: React.FC<OwnerOverviewAsideProps> = ({
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="font-display text-heading-4 font-bold text-earth">{percent}%</span>
+            <span className="font-display text-body-1 font-bold text-earth sm:text-heading-5">{percent}%</span>
             <span className="text-nano font-medium text-earth/55">
               {completedCount}/{steps.length} done
             </span>
@@ -114,26 +114,26 @@ export const OwnerOverviewAside: React.FC<OwnerOverviewAsideProps> = ({
         </div>
 
         {/* Compact Compiled Stats Block */}
-        <div className="mt-4 rounded-2xl bg-ivory/80 px-2.5 py-2.5">
+        <div className="mt-3 rounded-xl bg-ivory/80 px-2 py-2">
           <div className="grid grid-cols-3 divide-x divide-border-subtle/75 text-center">
             {stats.slice(0, 3).map((item) => (
               <div key={item.label} className="px-1">
-                <p className="font-display text-body-1 font-bold text-earth">{item.value}</p>
+                <p className="font-display text-body-2 font-bold text-earth">{item.value}</p>
                 <p className="text-nano font-medium text-earth/60">{item.label}</p>
               </div>
             ))}
           </div>
 
           {statusBadge ? (
-            <div className="mt-2.5 flex items-center justify-between border-t border-border-subtle/75 pt-2.5 text-nano">
-              <span className="font-medium text-earth/65">{statusCaption ?? 'Account status'}</span>
+            <div className="mt-2 flex items-center justify-between border-t border-border-subtle/75 pt-2 text-nano">
+              <span className="font-medium text-earth/65">{statusCaption ?? 'Status'}</span>
               <StatusBadge variant={statusBadge.variant} label={statusBadge.label} />
             </div>
           ) : null}
         </div>
 
         {/* Milestone Rows */}
-        <ul className="mt-4 space-y-1.5 border-t border-border-subtle/75 pt-4">
+        <ul className="mt-3 space-y-1 border-t border-border-subtle/75 pt-2.5">
           {steps.map((step, idx) => {
             const weight = weights[idx] ?? 0;
             const rowInner = (

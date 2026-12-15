@@ -616,9 +616,9 @@ export const PropertyEditorPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
       {/* Executive Dark Header Banner */}
-      <header className="space-y-4 rounded-2xl bg-earth p-5 text-on-brand shadow-md sm:p-6">
+      <header className="space-y-3 rounded-2xl bg-earth p-3.5 text-on-brand shadow-md sm:space-y-4 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <Link
@@ -626,27 +626,27 @@ export const PropertyEditorPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 text-micro font-semibold text-on-brand/75 transition-colors hover:text-on-brand"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Back to My Properties</span>
+              <span>Properties</span>
             </Link>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
-              <h1 className="break-words font-display text-subtitle font-bold uppercase tracking-wide text-on-brand sm:text-heading-5">
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <h1 className="break-words font-display text-body-1 font-bold uppercase tracking-wide text-on-brand sm:text-heading-5">
                 {property.name}
               </h1>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-micro font-bold ${statusMeta.badgeClass}`}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-nano font-bold ${statusMeta.badgeClass}`}
               >
                 {renderStatusIcon()}
                 <span>{statusMeta.label}</span>
               </span>
             </div>
-            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-caption text-on-brand/80">
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-nano text-on-brand/80 sm:text-caption">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-on-brand/75" aria-hidden="true" />
               <span>
                 {areaName ? `${areaName}, ` : ''}
                 {town}
               </span>
               {property.fromPricePesewas ? (
-                <span> · From {formatGhsPesewas(property.fromPricePesewas)} / night</span>
+                <span> · From {formatGhsPesewas(property.fromPricePesewas)}/night</span>
               ) : null}
               <span>
                 {' '}
@@ -655,12 +655,12 @@ export const PropertyEditorPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <Link
               to={`/owner/listings/${property.id}/calendar`}
-              className="inline-flex min-h-touch items-center gap-2 rounded-xl border border-on-brand/25 bg-on-brand/10 px-3.5 py-2 text-caption font-semibold text-on-brand backdrop-blur transition-colors hover:bg-on-brand/20"
+              className="inline-flex items-center gap-1.5 rounded-full border border-on-brand/25 bg-on-brand/10 px-3 py-1.5 text-micro font-semibold text-on-brand backdrop-blur transition-colors hover:bg-on-brand/20 sm:text-caption"
             >
-              <Calendar className="h-4 w-4" aria-hidden="true" />
+              <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Calendar</span>
             </Link>
 
@@ -668,14 +668,14 @@ export const PropertyEditorPage: React.FC = () => {
               type="button"
               aria-pressed={showPreview}
               onClick={() => setShowPreview((prev) => !prev)}
-              className={`inline-flex min-h-touch items-center gap-2 rounded-xl border px-3.5 py-2 text-caption font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-micro font-semibold transition-colors sm:text-caption ${
                 showPreview
                   ? 'border-on-brand bg-on-brand text-earth'
                   : 'border-on-brand/25 bg-on-brand/10 text-on-brand backdrop-blur hover:bg-on-brand/20'
               }`}
             >
-              <Eye className="h-4 w-4" aria-hidden="true" />
-              <span>{showPreview ? 'Hide Preview' : 'Guest Preview'}</span>
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{showPreview ? 'Hide' : 'Preview'}</span>
             </button>
 
             {canWrite && property.status === 'DRAFT' ? (
@@ -686,16 +686,16 @@ export const PropertyEditorPage: React.FC = () => {
                     disabled={deletingDraft}
                     aria-busy={deletingDraft}
                     onClick={() => void handleDeleteDraft()}
-                    className="inline-flex min-h-touch items-center gap-1.5 rounded-xl border border-status-error-border bg-status-error-bg px-3 py-2 text-caption font-semibold text-status-error-fg transition-colors hover:bg-surface-hover disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-full border border-status-error-border bg-status-error-bg px-3 py-1.5 text-micro font-semibold text-status-error-fg transition-colors hover:bg-surface-hover disabled:opacity-50"
                   >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    <span>{deletingDraft ? 'Deleting…' : 'Confirm delete'}</span>
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{deletingDraft ? 'Deleting…' : 'Confirm'}</span>
                   </button>
                   <button
                     type="button"
                     disabled={deletingDraft}
                     onClick={() => setConfirmDeleteDraft(false)}
-                    className="inline-flex min-h-touch items-center rounded-xl border border-on-brand/25 bg-on-brand/10 px-3 py-2 text-caption font-medium text-on-brand transition-colors hover:bg-on-brand/20"
+                    className="inline-flex items-center rounded-full border border-on-brand/25 bg-on-brand/10 px-3 py-1.5 text-micro font-medium text-on-brand transition-colors hover:bg-on-brand/20"
                   >
                     Cancel
                   </button>
@@ -704,10 +704,10 @@ export const PropertyEditorPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteDraft(true)}
-                  className="inline-flex min-h-touch items-center gap-2 rounded-xl border border-on-brand/25 bg-on-brand/10 px-3.5 py-2 text-caption font-semibold text-on-brand backdrop-blur transition-colors hover:bg-status-error-bg hover:text-status-error-fg"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-on-brand/25 bg-on-brand/10 px-3 py-1.5 text-micro font-semibold text-on-brand backdrop-blur transition-colors hover:bg-status-error-bg hover:text-status-error-fg sm:text-caption"
                 >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  <span>Delete Draft</span>
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Delete</span>
                 </button>
               )
             ) : null}
@@ -718,17 +718,17 @@ export const PropertyEditorPage: React.FC = () => {
                 disabled={togglingPause}
                 aria-busy={togglingPause}
                 onClick={() => void handlePauseResume()}
-                className="inline-flex min-h-touch items-center gap-2 rounded-xl border border-on-brand/25 bg-on-brand/10 px-3.5 py-2 text-caption font-semibold text-on-brand backdrop-blur transition-colors hover:bg-on-brand/20 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-full border border-on-brand/25 bg-on-brand/10 px-3 py-1.5 text-micro font-semibold text-on-brand backdrop-blur transition-colors hover:bg-on-brand/20 disabled:opacity-50 sm:text-caption"
               >
                 {property.status === 'ACTIVE' ? (
                   <>
-                    <PauseCircle className="h-4 w-4" aria-hidden="true" />
-                    <span>Pause Listing</span>
+                    <PauseCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Pause</span>
                   </>
                 ) : (
                   <>
-                    <PlayCircle className="h-4 w-4" aria-hidden="true" />
-                    <span>Resume Listing</span>
+                    <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Resume</span>
                   </>
                 )}
               </button>
@@ -739,31 +739,31 @@ export const PropertyEditorPage: React.FC = () => {
         {/* Section Jump Navigation */}
         <nav
           aria-label="Editor sections"
-          className="flex flex-wrap gap-2 border-t border-on-brand/15 pt-3"
+          className="fs-no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-on-brand/15 pt-2.5 sm:flex-wrap sm:gap-2 sm:pt-3"
         >
           <a
             href="#section-details"
-            className="inline-flex items-center rounded-full border border-on-brand/25 bg-on-brand/10 px-3 py-1 text-micro font-semibold text-on-brand transition-colors hover:bg-on-brand/20"
+            className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-on-brand/25 bg-on-brand/10 px-2.5 py-1 text-nano font-semibold text-on-brand transition-colors hover:bg-on-brand/20 sm:px-3 sm:text-micro"
           >
-            1. Details &amp; Amenities
+            1. Details
           </a>
           <a
             href="#section-units"
-            className="inline-flex items-center rounded-full border border-on-brand/25 bg-on-brand/10 px-3 py-1 text-micro font-semibold text-on-brand transition-colors hover:bg-on-brand/20"
+            className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-on-brand/25 bg-on-brand/10 px-2.5 py-1 text-nano font-semibold text-on-brand transition-colors hover:bg-on-brand/20 sm:px-3 sm:text-micro"
           >
-            2. Rooms &amp; Prices ({property.units.length})
+            2. Rooms ({property.units.length})
           </a>
           <a
             href="#section-photos"
-            className="inline-flex items-center rounded-full border border-on-brand/25 bg-on-brand/10 px-3 py-1 text-micro font-semibold text-on-brand transition-colors hover:bg-on-brand/20"
+            className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-on-brand/25 bg-on-brand/10 px-2.5 py-1 text-nano font-semibold text-on-brand transition-colors hover:bg-on-brand/20 sm:px-3 sm:text-micro"
           >
             3. Photos ({managedPhotos.length}/10)
           </a>
           <a
             href="#section-submit"
-            className="inline-flex items-center rounded-full border border-on-brand/25 bg-on-brand/10 px-3 py-1 text-micro font-semibold text-on-brand transition-colors hover:bg-on-brand/20"
+            className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-on-brand/25 bg-on-brand/10 px-2.5 py-1 text-nano font-semibold text-on-brand transition-colors hover:bg-on-brand/20 sm:px-3 sm:text-micro"
           >
-            4. Readiness ({completedChecklistCount}/{checklist.length})
+            4. Ready ({completedChecklistCount}/{checklist.length})
           </a>
         </nav>
       </header>

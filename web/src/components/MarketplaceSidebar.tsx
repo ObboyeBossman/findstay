@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useAuth, useBecomeHost } from '../features/identity';
+import { useAuth } from '../features/identity/AuthContext';
+import { useBecomeHost } from '../features/identity/useBecomeHost';
 import {
   Bell,
   Heart,

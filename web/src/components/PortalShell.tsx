@@ -5,10 +5,6 @@ import {
   useNavigate,
   useOutlet,
 } from 'react-router-dom';
-import ownerBeaverBellUrl from '../assets/owner-beaver-bell.png';
-import ownerBeaverCalendarUrl from '../assets/owner-beaver-calendar.png';
-import ownerBeaverHouseUrl from '../assets/owner-beaver-house.png';
-import ownerSleepingBeaverUrl from '../assets/owner-sleeping-beaver.png';
 import {
   Compass,
   LogOut,
@@ -20,8 +16,10 @@ import {
   X,
   type LucideIcon,
 } from './icons';
-import { filterNavItems, useAuth, type AccessRequirement } from '../features/identity';
-import { useOwnerWorkspaceState } from '../features/listing';
+import { useAuth } from '../features/identity/AuthContext';
+import { filterNavItems } from '../features/identity/permissions';
+import type { AccessRequirement } from '../features/identity/types';
+import { useOwnerWorkspaceState } from '../features/listing/useOwnerWorkspaceState';
 import { BrandMark } from './BrandMark';
 import { ScopedRouteLoader } from './FullScreenLoader';
 import { usePortalRightPanel } from './portalPanelStore';
@@ -93,6 +91,9 @@ export const PortalShell: React.FC<PortalShellProps> = ({
     isOwnerPortal &&
     (normalizedPath === '/owner/listings/setup' ||
       normalizedPath === '/owner/listings/new');
+  const showHeaderSearch =
+    !isFocusedSetupRoute &&
+    !(normalizedPath.startsWith('/owner/listings/') && normalizedPath.endsWith('/edit'));
   const activeSubnav =
     subnavState && subnavState.path === normalizedPath && subnavState.items.length > 0
       ? subnavState
@@ -170,6 +171,12 @@ export const PortalShell: React.FC<PortalShellProps> = ({
     );
     if (exact) return exact.label;
     if (normalizedPath === settingsRoute) return 'Settings';
+    if (
+      normalizedPath === '/owner/listings/setup' ||
+      normalizedPath === '/owner/listings/new'
+    ) {
+      return 'Add Property';
+    }
     if (normalizedPath.startsWith('/owner/listings/') && normalizedPath.endsWith('/edit')) {
       return 'Property Editor';
     }
@@ -202,24 +209,6 @@ export const PortalShell: React.FC<PortalShellProps> = ({
     path: normalizedPath,
     node: liveContent,
   });
-
-  // Pre-decode Owner mascot illustrations so first-time tab transitions never paint half-loaded images
-  useEffect(() => {
-    if (!isOwnerPortal) return;
-    const urls = [
-      ownerSleepingBeaverUrl,
-      ownerBeaverHouseUrl,
-      ownerBeaverCalendarUrl,
-      ownerBeaverBellUrl,
-    ];
-    urls.forEach((src) => {
-      const img = new Image();
-      img.src = src;
-      if (typeof img.decode === 'function') {
-        void img.decode().catch(() => {});
-      }
-    });
-  }, [isOwnerPortal]);
 
   // Capture outgoing view synchronously before paint to cross-dissolve without a 1-frame route flash
   useLayoutEffect(() => {
@@ -490,20 +479,13 @@ export const PortalShell: React.FC<PortalShellProps> = ({
         </nav>
       </aside>
 
-      {/* Right Workspace Column: Focused Slide-in Setup OR Sticky Topbar + Optional Second Sidebar + Content */}
+      {/* Right Workspace Column: Sticky Topbar + Focused Setup OR Optional Second Sidebar + Content */}
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        {isFocusedSetupRoute ? (
-          <main className="fs-wizard-slide-in relative flex min-h-screen min-w-0 flex-1 flex-col bg-surface-card">
-            <ScopedRouteLoader />
-            {liveContent}
-          </main>
-        ) : (
-          <>
-            <header
-              className={`sticky top-0 z-sticky flex h-topbar w-full shrink-0 items-center justify-between gap-2 bg-surface-card px-3 sm:gap-5 sm:px-6 md:h-navbar lg:px-8 ${
-                searchOpen ? 'shadow-sheet' : ''
-              }`}
-            >
+        <header
+          className={`sticky top-0 z-sticky flex h-topbar w-full shrink-0 items-center justify-between gap-2 bg-surface-card px-3 sm:gap-5 sm:px-6 md:h-navbar lg:px-8 ${
+            searchOpen ? 'shadow-sheet' : ''
+          }`}
+        >
               {/* Left Slot: Brand on mobile, Active Page Title on md+ */}
               <div className="flex min-w-0 items-center gap-2 md:w-44 md:shrink-0 lg:w-48">
                 <div className="flex min-w-0 items-center gap-2 md:hidden">
@@ -517,7 +499,8 @@ export const PortalShell: React.FC<PortalShellProps> = ({
             </h1>
           </div>
 
-          {/* Center Slot: Quick jump search (inline on sm+, full-width popover triggered from header icon on mobile) */}
+          {/* Center Slot: Quick jump search (hidden on focused property setup/edit forms) */}
+          {showHeaderSearch ? (
           <div ref={searchRef} className="sm:relative sm:flex sm:min-w-0 sm:flex-1 sm:justify-center">
             <form
               onSubmit={handleSearchSubmit}
@@ -642,22 +625,25 @@ export const PortalShell: React.FC<PortalShellProps> = ({
               </div>
             ) : null}
           </div>
+          ) : null}
 
           {/* Right Slot: Mobile Search trigger + New listing + Profile + Right-panel toggle + Mobile Menu */}
           <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 md:w-44 lg:w-56">
-            <button
-              type="button"
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={() => {
-                setMenuOpen(false);
-                setSearchOpen((prev) => !prev);
-              }}
-              aria-label={`Search ${portalName}`}
-              aria-expanded={searchOpen}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-earth/25 bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/50 hover:bg-surface-hover sm:hidden"
-            >
-              <Search className="h-4 w-4" aria-hidden="true" />
-            </button>
+            {showHeaderSearch ? (
+              <button
+                type="button"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setSearchOpen((prev) => !prev);
+                }}
+                aria-label={`Search ${portalName}`}
+                aria-expanded={searchOpen}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-earth/25 bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/50 hover:bg-surface-hover sm:hidden"
+              >
+                <Search className="h-4 w-4" aria-hidden="true" />
+              </button>
+            ) : null}
             {showNewListingButton ? (
               <button
                 type="button"
@@ -835,7 +821,13 @@ export const PortalShell: React.FC<PortalShellProps> = ({
           </div>
         </header>
 
-        {/* Workspace Split Body: Optional Second Sidebar + Main Content */}
+        {/* Workspace Split Body: Focused Setup OR Optional Second Sidebar + Main Content */}
+        {isFocusedSetupRoute ? (
+          <main className="fs-wizard-slide-in relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface-card">
+            <ScopedRouteLoader />
+            {liveContent}
+          </main>
+        ) : (
         <div className="flex min-h-0 flex-1 items-stretch">
           {activeSubnav ? (
             <aside
@@ -967,7 +959,6 @@ export const PortalShell: React.FC<PortalShellProps> = ({
             </div>
           </main>
         </div>
-          </>
         )}
       </div>
 

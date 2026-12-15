@@ -11,7 +11,7 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router-dom';
-import { useAuth } from '../features/identity';
+import { useAuth } from '../features/identity/AuthContext';
 import { scrollPageToTop } from '../lib/scroll';
 import { ScopedRouteLoader } from './FullScreenLoader';
 import { MarketplaceNavbar } from './MarketplaceNavbar';

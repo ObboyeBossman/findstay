@@ -14,6 +14,50 @@ import {
 } from './permissions';
 import type { PlatformRole, SessionContext } from './types';
 
+const SESSION_CONTEXT_STORAGE_KEY = 'findstay:session-context:v1';
+
+interface StoredSessionContext {
+  userId: string;
+  context: SessionContext;
+  savedAt: number;
+}
+
+function readStoredSessionContext(userId: string): SessionContext | null {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return null;
+    const raw = window.sessionStorage.getItem(SESSION_CONTEXT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredSessionContext;
+    if (!parsed || parsed.userId !== userId || !parsed.context) return null;
+    return parsed.context;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSessionContext(userId: string, context: SessionContext): void {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    const payload: StoredSessionContext = {
+      userId,
+      context,
+      savedAt: Date.now(),
+    };
+    window.sessionStorage.setItem(SESSION_CONTEXT_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
+function clearStoredSessionContext(): void {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    window.sessionStorage.removeItem(SESSION_CONTEXT_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 type AuthContextValue = {
   session: Session | null;
   sessionContext: SessionContext | null;
@@ -43,61 +87,79 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState<boolean>(Boolean(supabase));
   const [sessionExpired, setSessionExpired] = useState<boolean>(false);
   const [contextError, setContextError] = useState<string | null>(null);
+  const activeUserIdRef = useRef<string | null>(null);
+  const lastLoadedTokenRef = useRef<string | null>(null);
   const inFlightProvisionRef = useRef<{
     token: string;
     promise: Promise<SessionContext>;
   } | null>(null);
 
-  const loadMe = useCallback(async (accessToken: string): Promise<SessionContext> => {
-    if (inFlightProvisionRef.current?.token === accessToken) {
-      return inFlightProvisionRef.current.promise;
+  const commitSessionContext = useCallback((ctx: SessionContext, userId?: string | null) => {
+    setSessionContext(ctx);
+    setContextError(null);
+    const resolvedUserId = userId ?? activeUserIdRef.current;
+    if (resolvedUserId) {
+      writeStoredSessionContext(resolvedUserId, ctx);
     }
-    const promise = (async () => {
-      try {
-        const ctx = await apiFetch<SessionContext>('/me', { accessToken });
-        setSessionContext(ctx);
-        setContextError(null);
-        return ctx;
-      } catch (err) {
-        if (err instanceof ApiClientError && err.status === 403) {
-          setSessionContext(null);
-          setContextError(err.message || 'Your account does not have access to FindStay.');
-        } else {
-          setContextError('Unable to verify your permissions right now. Please try again.');
-        }
-        throw err;
-      } finally {
-        if (inFlightProvisionRef.current?.token === accessToken) {
-          inFlightProvisionRef.current = null;
-        }
-      }
-    })();
-    inFlightProvisionRef.current = { token: accessToken, promise };
-    return promise;
   }, []);
 
-  const provisionAccount = useCallback(async (accessToken: string): Promise<SessionContext> => {
-    if (inFlightProvisionRef.current?.token === accessToken) {
-      return inFlightProvisionRef.current.promise;
-    }
-    const promise = (async () => {
-      try {
-        const ctx = await apiFetch<SessionContext>('/auth/provision', {
-          method: 'POST',
-          accessToken,
-        });
-        setSessionContext(ctx);
-        setContextError(null);
-        return ctx;
-      } finally {
-        if (inFlightProvisionRef.current?.token === accessToken) {
-          inFlightProvisionRef.current = null;
-        }
+  const loadMe = useCallback(
+    async (accessToken: string, userId?: string | null): Promise<SessionContext> => {
+      if (inFlightProvisionRef.current?.token === accessToken) {
+        return inFlightProvisionRef.current.promise;
       }
-    })();
-    inFlightProvisionRef.current = { token: accessToken, promise };
-    return promise;
-  }, []);
+      const promise = (async () => {
+        try {
+          const ctx = await apiFetch<SessionContext>('/me', { accessToken });
+          lastLoadedTokenRef.current = accessToken;
+          commitSessionContext(ctx, userId);
+          return ctx;
+        } catch (err) {
+          if (err instanceof ApiClientError && err.status === 403) {
+            clearStoredSessionContext();
+            setSessionContext(null);
+            setContextError(err.message || 'Your account does not have access to FindStay.');
+          } else {
+            setContextError('Unable to verify your permissions right now. Please try again.');
+          }
+          throw err;
+        } finally {
+          if (inFlightProvisionRef.current?.token === accessToken) {
+            inFlightProvisionRef.current = null;
+          }
+        }
+      })();
+      inFlightProvisionRef.current = { token: accessToken, promise };
+      return promise;
+    },
+    [commitSessionContext],
+  );
+
+  const provisionAccount = useCallback(
+    async (accessToken: string): Promise<SessionContext> => {
+      if (inFlightProvisionRef.current?.token === accessToken) {
+        return inFlightProvisionRef.current.promise;
+      }
+      const promise = (async () => {
+        try {
+          const ctx = await apiFetch<SessionContext>('/auth/provision', {
+            method: 'POST',
+            accessToken,
+          });
+          lastLoadedTokenRef.current = accessToken;
+          commitSessionContext(ctx);
+          return ctx;
+        } finally {
+          if (inFlightProvisionRef.current?.token === accessToken) {
+            inFlightProvisionRef.current = null;
+          }
+        }
+      })();
+      inFlightProvisionRef.current = { token: accessToken, promise };
+      return promise;
+    },
+    [commitSessionContext],
+  );
 
   const becomeOwner = useCallback(
     async (explicitToken?: string): Promise<SessionContext> => {
@@ -109,20 +171,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         method: 'POST',
         accessToken: token,
       });
-      setSessionContext(ctx);
-      setContextError(null);
+      lastLoadedTokenRef.current = token;
+      commitSessionContext(ctx, session?.user.id);
       return ctx;
     },
-    [session?.access_token],
+    [commitSessionContext, session?.access_token, session?.user.id],
   );
 
   const refreshSessionContext = useCallback(
     async (explicitToken?: string): Promise<SessionContext | null> => {
       const token = explicitToken ?? session?.access_token;
       if (!token) return null;
-      return loadMe(token);
+      return loadMe(token, session?.user.id);
     },
-    [loadMe, session?.access_token],
+    [loadMe, session?.access_token, session?.user.id],
   );
 
   const signOut = useCallback(async () => {
@@ -130,6 +192,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await supabase.auth.signOut();
     }
     clearAllCache();
+    clearStoredSessionContext();
+    activeUserIdRef.current = null;
+    lastLoadedTokenRef.current = null;
     setSession(null);
     setSessionContext(null);
     setSessionExpired(false);
@@ -142,6 +207,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      clearStoredSessionContext();
+      lastLoadedTokenRef.current = null;
       setSessionExpired(true);
       setSessionContext(null);
     });
@@ -160,29 +227,68 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .getSession()
       .then(async ({ data }) => {
         if (!mounted) return;
-        setSession(data.session);
-        if (data.session?.access_token) {
-          try {
-            await loadMe(data.session.access_token);
-          } catch {
+        const nextSession = data.session;
+        activeUserIdRef.current = nextSession?.user.id ?? null;
+        setSession(nextSession);
+
+        if (!nextSession?.access_token) {
+          clearStoredSessionContext();
+          setSessionContext(null);
+          setLoading(false);
+          return;
+        }
+
+        const cachedCtx = readStoredSessionContext(nextSession.user.id);
+        if (cachedCtx) {
+          // Hydrate instantly from sessionStorage and refresh /me silently in background
+          setSessionContext(cachedCtx);
+          setContextError(null);
+          setLoading(false);
+          loadMe(nextSession.access_token, nextSession.user.id).catch(() => {
             // Handled via unauthorizedHandler or contextError state
-          }
+          });
+          return;
+        }
+
+        try {
+          await loadMe(nextSession.access_token, nextSession.user.id);
+        } catch {
+          // Handled via unauthorizedHandler or contextError state
+        } finally {
+          if (mounted) setLoading(false);
         }
       })
-      .finally(() => {
+      .catch(() => {
         if (mounted) setLoading(false);
       });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
+      // getSession() above already resolves the initial session; avoid duplicate /me call
+      if (event === 'INITIAL_SESSION') return;
+
+      activeUserIdRef.current = nextSession?.user.id ?? null;
       setSession(nextSession);
+
       if (!nextSession) {
+        clearStoredSessionContext();
+        lastLoadedTokenRef.current = null;
         setSessionContext(null);
         setContextError(null);
-      } else if (nextSession.access_token) {
-        loadMe(nextSession.access_token).catch(() => {
+        return;
+      }
+
+      if (
+        nextSession.access_token &&
+        nextSession.access_token !== lastLoadedTokenRef.current
+      ) {
+        const cachedCtx = readStoredSessionContext(nextSession.user.id);
+        if (cachedCtx) {
+          setSessionContext((prev) => prev ?? cachedCtx);
+        }
+        loadMe(nextSession.access_token, nextSession.user.id).catch(() => {
           // Handled via unauthorizedHandler or contextError state
         });
       }

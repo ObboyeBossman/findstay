@@ -236,10 +236,10 @@ export const AdminUsersPage: React.FC = () => {
   });
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-body-2 text-earth/70">
-          Search platform accounts, provision new users, and suspend or restore access with full audit trails.
+    <div className="w-full min-w-0 space-y-4 sm:space-y-5">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-caption text-earth/70 sm:text-body-2">
+          Search accounts, provision users, and manage access with full audit trails.
         </p>
 
         {canManage ? (
@@ -249,10 +249,10 @@ export const AdminUsersPage: React.FC = () => {
               setModalError(null);
               setShowCreateForm((prev) => !prev);
             }}
-            className="inline-flex min-h-touch items-center justify-center gap-2 rounded-xl bg-olive px-5 py-2.5 text-body-2 font-semibold text-on-brand hover:bg-olive-hover"
+            className="inline-flex w-fit shrink-0 items-center justify-center gap-1.5 rounded-full bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand hover:bg-olive-hover"
           >
-            <UserPlus className="h-4 w-4" aria-hidden="true" />
-            {showCreateForm ? 'Close Create Form' : 'Create User'}
+            <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+            {showCreateForm ? 'Close' : 'Create User'}
           </button>
         ) : null}
       </div>

@@ -1,7 +1,3 @@
-export { OwnerListingsPage } from './OwnerListingsPage';
-export { PropertyDetailPage } from './PropertyDetailPage';
-export { PropertyEditorPage } from './PropertyEditorPage';
-export { PropertySetupJourneyPage } from './PropertySetupJourneyPage';
 export {
   useOwnerWorkspaceState,
   type OwnerSetupStep,
