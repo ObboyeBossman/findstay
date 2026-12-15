@@ -67,6 +67,11 @@ export default {
         'info-fg': color('status-info-fg'),
         'info-border': color('status-info-border'),
       },
+      roadmap: {
+        surface: color('roadmap-surface'),
+        hook: color('roadmap-hook'),
+        ring: color('roadmap-ring'),
+      },
     },
 
     // A bare `border` uses the palette's hairline colour, never an off-palette grey.
@@ -161,6 +166,7 @@ export default {
       xl: 'var(--shadow-xl)',
       '2xl': 'var(--shadow-2xl)',
       sheet: 'var(--shadow-sheet)',
+      roadmap: 'var(--shadow-roadmap)',
       inner: 'var(--shadow-inner)',
       none: 'none',
     },

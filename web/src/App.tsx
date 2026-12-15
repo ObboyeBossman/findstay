@@ -24,7 +24,12 @@ import {
 import { AdminAuditLogPage } from './features/audit';
 import { OwnerCalendarPage } from './features/availability';
 import { NotificationsPage } from './features/notification';
-import { OwnerListingsPage, PropertyDetailPage, PropertyEditorPage } from './features/listing';
+import {
+  OwnerListingsPage,
+  PropertyDetailPage,
+  PropertyEditorPage,
+  PropertySetupJourneyPage,
+} from './features/listing';
 import { InviteAcceptancePage, OwnerOrganizationPage } from './features/organization';
 import { OwnerVerificationPage, PrivacyNoticePage } from './features/verification';
 import { AdminLayout } from './layouts/AdminLayout';
@@ -125,6 +130,28 @@ export const App: React.FC = () => (
                   areaName="Owner Listings"
                 >
                   <OwnerListingsPage />
+                </RequireAccess>
+              }
+            />
+            <Route
+              path="listings/setup"
+              element={
+                <RequireAccess
+                  requiredPermissions={['listing.write']}
+                  areaName="Property Setup"
+                >
+                  <PropertySetupJourneyPage />
+                </RequireAccess>
+              }
+            />
+            <Route
+              path="listings/new"
+              element={
+                <RequireAccess
+                  requiredPermissions={['listing.write']}
+                  areaName="Property Setup"
+                >
+                  <PropertySetupJourneyPage />
                 </RequireAccess>
               }
             />

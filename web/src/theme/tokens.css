@@ -47,6 +47,9 @@
   --color-status-info-bg-ch: 239 246 255;    /* #eff6ff */
   --color-status-info-fg-ch: 30 64 175;      /* #1e40af */
   --color-status-info-border-ch: 96 165 250; /* #60a5fa */
+  --color-roadmap-surface-ch: 224 236 253;   /* #e0ecfd — pastel sky panel behind roadmap */
+  --color-roadmap-hook-ch: 188 211 247;      /* #bcd3f7 — muted blue roadmap line/hook */
+  --color-roadmap-ring-ch: 201 220 250;      /* #c9dcfa — active roadmap dot outer halo */
 
   --color-olive: rgb(var(--color-olive-ch));
   --color-olive-hover: rgb(var(--color-olive-hover-ch));
@@ -80,6 +83,9 @@
   --color-status-info-bg: rgb(var(--color-status-info-bg-ch));
   --color-status-info-fg: rgb(var(--color-status-info-fg-ch));
   --color-status-info-border: rgb(var(--color-status-info-border-ch));
+  --color-roadmap-surface: rgb(var(--color-roadmap-surface-ch));
+  --color-roadmap-hook: rgb(var(--color-roadmap-hook-ch));
+  --color-roadmap-ring: rgb(var(--color-roadmap-ring-ch));
 
   --shadow-rgb: 0 0 0;
 
@@ -187,6 +193,7 @@
   --size-search-popover-max-h: calc(100dvh - 6.5rem); /* spacious Pinterest-style dropdown cap */
   --size-search-popover-min-h: 32rem; /* 512px minimum desktop height for search/filter popover */
   --size-screen-hero: 100dvh; /* full-viewport landing hero */
+  --size-roadmap-card-h: min(35rem, calc(100dvh - 10rem)); /* fixed-height roadmap card */
   --stack-viewport-h: 100dvh;
 
   --max-w-xs: 20rem;
@@ -234,6 +241,8 @@
   --shadow-xl: 0 20px 25px -5px rgb(var(--shadow-rgb) / 0.1), 0 8px 10px -6px rgb(var(--shadow-rgb) / 0.1);
   --shadow-2xl: 0 25px 50px -12px rgb(var(--shadow-rgb) / 0.25);
   --shadow-sheet: 0 18px 44px rgb(var(--shadow-rgb) / 0.09);
+  --shadow-roadmap: 0 30px 50px -22px rgb(var(--color-status-info-fg-ch) / 0.35);
+  --shadow-roadmap-dot-halo: 0 0 0 5px var(--color-roadmap-ring);
   --shadow-inner: inset 0 2px 4px 0 rgb(var(--shadow-rgb) / 0.05);
   --blur: 8px; /* backdrop-blur default */
 

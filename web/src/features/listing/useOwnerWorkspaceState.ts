@@ -14,6 +14,11 @@ import {
   type OwnerVerificationStatusResponse,
 } from '../verification';
 import { fetchOwnerProperties } from './api';
+import {
+  hasLocalDraftContent,
+  useLocalPropertyDraft,
+  type LocalPropertySetupDraft,
+} from './propertySetupDraft';
 import type { PropertyListItemResponse } from './types';
 
 export interface OwnerSetupStep {
@@ -33,6 +38,8 @@ export interface OwnerWorkspaceState {
   isVerified: boolean;
   properties: PropertyListItemResponse[];
   draftProperty: PropertyListItemResponse | null;
+  localDraft: LocalPropertySetupDraft | null;
+  hasOngoingPropertySetup: boolean;
   activeCount: number;
   reviewCount: number;
   totalUnits: number;
@@ -59,6 +66,7 @@ export function useOwnerWorkspaceState(enabled = true): OwnerWorkspaceState {
   const accessToken = session?.access_token ?? '';
   const userId = session?.user.id ?? 'anon';
   const cacheKey = `owner:workspace:${userId}`;
+  const localDraft = useLocalPropertyDraft(session?.user.id);
 
   const canManageOrg = hasPermission('org.staff.manage');
   const canVerify = hasPermission('verification.read');
@@ -191,13 +199,14 @@ export function useOwnerWorkspaceState(enabled = true): OwnerWorkspaceState {
         description: 'Add rooms, nightly GH₵ rates & photos.',
         icon: Home,
         done: properties.some((p) => p.status !== 'DRAFT' || p.readyToSubmit),
-        to: draftProperty ? `/owner/listings/${draftProperty.id}/edit` : '/owner/listings?create=1',
+        to: '/owner/listings/setup',
         visible: true,
-        cta: draftProperty
-          ? 'Continue draft'
-          : properties.length > 0
-            ? 'View stay'
-            : 'Add property',
+        cta:
+          Boolean(draftProperty) || hasLocalDraftContent(localDraft)
+            ? 'Complete setup'
+            : properties.length > 0
+              ? 'View stay'
+              : 'Add property',
       },
       {
         label: 'Booking Calendar',
@@ -216,10 +225,14 @@ export function useOwnerWorkspaceState(enabled = true): OwnerWorkspaceState {
     canVerify,
     draftProperty,
     isVerified,
+    localDraft,
     org?.displayName,
     properties,
     verificationStatus,
   ]);
+
+  const hasOngoingPropertySetup =
+    Boolean(draftProperty) || hasLocalDraftContent(localDraft);
 
   const completedSteps = useMemo(
     () => checklist.filter((step) => step.done).length,
@@ -228,13 +241,13 @@ export function useOwnerWorkspaceState(enabled = true): OwnerWorkspaceState {
   const totalSteps = checklist.length;
 
   const completeListingHref = useMemo(() => {
-    if (draftProperty) return `/owner/listings/${draftProperty.id}/edit`;
+    if (hasOngoingPropertySetup) return '/owner/listings/setup';
     const nextIncomplete = checklist.find((step) => !step.done);
     return nextIncomplete?.to ?? '/owner/listings';
-  }, [checklist, draftProperty]);
+  }, [checklist, hasOngoingPropertySetup]);
 
   const hasIncompleteListingOrSetup =
-    draftProperty !== null || completedSteps < totalSteps || activeCount === 0;
+    hasOngoingPropertySetup || completedSteps < totalSteps || activeCount === 0;
 
   return {
     loading,
@@ -244,6 +257,8 @@ export function useOwnerWorkspaceState(enabled = true): OwnerWorkspaceState {
     isVerified,
     properties,
     draftProperty,
+    localDraft,
+    hasOngoingPropertySetup,
     activeCount,
     reviewCount,
     totalUnits,

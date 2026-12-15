@@ -18,7 +18,6 @@ import {
   Search,
   Sparkles,
   Trash2,
-  X,
   XCircle,
 } from '../../components/icons';
 import { OwnerOverviewAside } from '../../components/OwnerOverviewAside';
@@ -39,6 +38,11 @@ import {
   resumeOwnerProperty,
 } from './api';
 import { formatGhsPesewas, getPropertyStatusMeta } from './pricing';
+import {
+  clearLocalPropertyDraft,
+  hasLocalDraftContent,
+  useLocalPropertyDraft,
+} from './propertySetupDraft';
 import type {
   CatalogReferenceResponse,
   PropertyListItemResponse,
@@ -164,19 +168,24 @@ export const OwnerListingsPage: React.FC = () => {
   const canWrite = hasPermission('listing.write');
   const canViewCalendar = hasPermission('availability.read');
   const isVerifiedOwner = verificationStatus === 'APPROVED';
+  const localDraft = useLocalPropertyDraft(session?.user.id);
   const ongoingDraft = useMemo(
     () => properties.find((p) => p.status === 'DRAFT') ?? null,
     [properties],
   );
-  const effectiveShowCreateForm = showCreateForm && canWrite && !ongoingDraft;
+  const hasLocalOngoing = hasLocalDraftContent(localDraft);
+  const hasOngoingSetup = Boolean(ongoingDraft) || hasLocalOngoing;
+  const effectiveShowCreateForm = showCreateForm && canWrite && !hasOngoingSetup;
 
   useEffect(() => {
-    if (ongoingDraft && showCreateForm) {
-      setShowCreateForm(false);
-    } else if (!ongoingDraft && searchParams.get('create') === '1') {
-      setShowCreateForm(true);
+    if (searchParams.get('create') === '1' && canWrite) {
+      navigate('/owner/listings/setup', { replace: true });
+      return;
     }
-  }, [ongoingDraft, searchParams, showCreateForm]);
+    if (hasOngoingSetup && showCreateForm) {
+      setShowCreateForm(false);
+    }
+  }, [canWrite, hasOngoingSetup, navigate, searchParams, showCreateForm]);
 
   useRouteLoadingGate(loading);
 
@@ -290,6 +299,7 @@ export const OwnerListingsPage: React.FC = () => {
     setDeletingId(item.id);
     try {
       await deleteOwnerPropertyDraft(token, item.id);
+      clearLocalPropertyDraft(session?.user.id);
       setProperties((prev) => {
         const nextProps = prev.filter((p) => p.id !== item.id);
         const cached = readCache<CachedOwnerListings>(cacheKey);
@@ -303,8 +313,8 @@ export const OwnerListingsPage: React.FC = () => {
       setConfirmDeleteId(null);
       showToast({
         variant: 'success',
-        title: 'Draft deleted',
-        message: `${item.name} was removed. You can start a fresh listing whenever ready.`,
+        title: 'Property setup discarded',
+        message: `${item.name} was removed. You can add a new property anytime.`,
       });
     } catch (err) {
       showToast({
@@ -440,98 +450,54 @@ export const OwnerListingsPage: React.FC = () => {
                   />
                 </div>
               ) : null}
-              {canWrite && ongoingDraft ? (
+              {canWrite && hasOngoingSetup ? (
                 <Link
-                  to={`/owner/listings/${ongoingDraft.id}/edit`}
+                  to="/owner/listings/setup"
                   className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-earth px-4 py-2 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark"
                 >
-                  <span>Continue setup</span>
+                  <span>Complete property setup</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               ) : canWrite ? (
-                <button
-                  type="button"
-                  aria-expanded={effectiveShowCreateForm}
-                  onClick={() => setShowCreateForm((prev) => !prev)}
+                <Link
+                  to="/owner/listings/setup"
                   className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-status-info-border px-4 py-2 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand"
                 >
-                  {effectiveShowCreateForm ? (
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>{effectiveShowCreateForm ? 'Close form' : 'Add property'}</span>
-                </button>
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Add property</span>
+                </Link>
               ) : null}
             </div>
           ) : null}
 
-          {/* Ongoing Draft Guidance Banner (one draft at a time until finished or deleted) */}
-          {!loading && ongoingDraft ? (
+          {/* Ongoing Setup Guidance Banner (when remote draft or cached browser edits exist) */}
+          {!loading && properties.length > 0 && hasOngoingSetup ? (
             <section
-              aria-label="Ongoing property draft"
+              aria-label="Ongoing property setup"
               className="flex flex-col gap-3 rounded-2xl border border-status-info-border bg-surface-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1 rounded-full border border-status-info-border bg-status-info-bg px-2.5 py-0.5 text-nano font-bold text-status-info-fg">
                     <FileEdit className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>Ongoing draft</span>
+                    <span>{ongoingDraft ? 'Saved draft' : 'Saved in browser'}</span>
                   </span>
                   <h2 className="truncate font-display text-body-1 font-bold text-earth">
-                    {ongoingDraft.name}
+                    {ongoingDraft?.name || localDraft?.name?.trim() || 'Property setup in progress'}
                   </h2>
                 </div>
                 <p className="text-caption text-earth/75">
-                  Finish or delete this draft before starting another listing.{' '}
-                  {!isVerifiedOwner
-                    ? 'You can complete details, rooms, and photos now — owner verification is checked when you publish live.'
-                    : ongoingDraft.readyToSubmit
-                      ? 'All property checks are ready to submit for review.'
-                      : 'Complete remaining details, rooms, or photos to submit for review.'}
+                  Complete or discard this property setup before adding another stay.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  to={`/owner/listings/${ongoingDraft.id}/edit`}
+                  to="/owner/listings/setup"
                   className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-earth px-4 py-2 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark"
                 >
-                  <span>Continue setup</span>
+                  <span>Complete property setup</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
-                {canWrite ? (
-                  confirmDeleteId === ongoingDraft.id ? (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={deletingId === ongoingDraft.id}
-                        aria-busy={deletingId === ongoingDraft.id}
-                        onClick={() => void handleDeleteDraft(ongoingDraft)}
-                        className="inline-flex min-h-touch items-center gap-1 rounded-full border border-status-error-border bg-status-error-bg px-3.5 py-2 text-caption font-semibold text-status-error-fg transition-colors hover:bg-surface-hover disabled:opacity-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{deletingId === ongoingDraft.id ? 'Deleting…' : 'Confirm delete'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deletingId === ongoingDraft.id}
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="inline-flex min-h-touch items-center rounded-full border border-border-subtle bg-canvas px-3 py-2 text-caption font-medium text-earth hover:bg-surface-hover"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteId(ongoingDraft.id)}
-                      className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3.5 py-2 text-caption font-semibold text-earth/80 transition-colors hover:border-status-error-border hover:bg-status-error-bg hover:text-status-error-fg"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Delete draft</span>
-                    </button>
-                  )
-                ) : null}
               </div>
             </section>
           ) : null}
@@ -666,18 +632,31 @@ export const OwnerListingsPage: React.FC = () => {
               />
 
               <h1 className="mt-4 font-ui text-heading-5 font-medium tracking-tight text-earth sm:text-heading-4">
-                No properties added yet
+                {hasOngoingSetup
+                  ? localDraft?.name.trim()
+                    ? `Resume ${localDraft.name.trim()}`
+                    : 'Property setup in progress'
+                  : 'No properties added yet'}
               </h1>
 
               {canWrite ? (
-                <button
-                  type="button"
-                  onClick={() => setShowCreateForm(true)}
-                  className="mt-6 inline-flex min-h-touch items-center gap-2 rounded-full border border-earth/20 bg-surface-card px-5 py-2.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>Add a property</span>
-                </button>
+                hasOngoingSetup ? (
+                  <Link
+                    to="/owner/listings/setup"
+                    className="mt-6 inline-flex min-h-touch items-center gap-2 rounded-full bg-earth px-5 py-2.5 text-body-2 font-medium text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark"
+                  >
+                    <span>Complete property setup</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                ) : (
+                  <Link
+                    to="/owner/listings/setup"
+                    className="mt-6 inline-flex min-h-touch items-center gap-2 rounded-full border border-earth/20 bg-surface-card px-5 py-2.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>Add a property</span>
+                  </Link>
+                )
               ) : null}
             </section>
           ) : filteredProperties.length === 0 && properties.length > 0 ? (
@@ -802,11 +781,19 @@ export const OwnerListingsPage: React.FC = () => {
 
                       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
                         <Link
-                          to={`/owner/listings/${property.id}/edit`}
+                          to={
+                            property.status === 'DRAFT'
+                              ? '/owner/listings/setup'
+                              : `/owner/listings/${property.id}/edit`
+                          }
                           className="inline-flex min-h-touch flex-1 items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-card px-3 py-1.5 text-micro font-bold text-earth transition-colors hover:bg-surface-hover"
                         >
                           <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{property.status === 'DRAFT' ? 'Continue draft' : 'Edit Property'}</span>
+                          <span>
+                            {property.status === 'DRAFT'
+                              ? 'Complete setup'
+                              : 'Edit Property'}
+                          </span>
                         </Link>
 
                         {canWrite && property.status === 'DRAFT' ? (
@@ -911,20 +898,18 @@ export const OwnerListingsPage: React.FC = () => {
               to: '/owner/org?tab=verification',
             },
             {
-              label: ongoingDraft ? 'Continue Property Draft' : 'Add a Property',
+              label: hasOngoingSetup ? 'Complete Property Setup' : 'Add a Property',
               done: properties.some((p) => p.status !== 'DRAFT' || p.readyToSubmit),
-              onClick:
-                !ongoingDraft && canWrite ? () => setShowCreateForm(true) : undefined,
-              to: ongoingDraft ? `/owner/listings/${ongoingDraft.id}/edit` : '/owner/listings',
+              to: '/owner/listings/setup',
             },
             {
               label: 'Publish Live',
               done: portfolioStats.activeCount > 0,
-              to: ongoingDraft
-                ? `/owner/listings/${ongoingDraft.id}/edit`
+              to: hasOngoingSetup
+                ? '/owner/listings/setup'
                 : properties.length > 0
                   ? `/owner/listings/${properties[0].id}/edit`
-                  : '/owner/listings',
+                  : '/owner/listings/setup',
             },
           ]}
         />

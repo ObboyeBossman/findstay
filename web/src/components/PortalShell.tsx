@@ -89,6 +89,10 @@ export const PortalShell: React.FC<PortalShellProps> = ({
   const subnavState = usePortalSubnavValue();
 
   const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+  const isFocusedSetupRoute =
+    isOwnerPortal &&
+    (normalizedPath === '/owner/listings/setup' ||
+      normalizedPath === '/owner/listings/new');
   const activeSubnav =
     subnavState && subnavState.path === normalizedPath && subnavState.items.length > 0
       ? subnavState
@@ -224,6 +228,18 @@ export const PortalShell: React.FC<PortalShellProps> = ({
       return;
     }
 
+    const wasFocused =
+      displayPath === '/owner/listings/setup' || displayPath === '/owner/listings/new';
+    const isNowFocused =
+      normalizedPath === '/owner/listings/setup' || normalizedPath === '/owner/listings/new';
+
+    if (wasFocused || isNowFocused) {
+      setExitingLayer(null);
+      setDisplayPath(normalizedPath);
+      lastRenderedRef.current = { path: normalizedPath, node: liveContent };
+      return;
+    }
+
     const outgoing = lastRenderedRef.current;
     transitionSeqRef.current += 1;
     setExitingLayer({
@@ -355,13 +371,23 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                       }`
                     }
                   >
-                    <Icon className="h-4 w-4 shrink-0 text-earth/80" weight="duotone" aria-hidden="true" />
-                    <span className="truncate">{item.label}</span>
-                    {typeof item.badgeCount === 'number' && item.badgeCount > 0 ? (
-                      <span className="ml-auto rounded-full bg-terracotta-dark px-1.5 py-0.5 text-nano font-bold text-on-brand">
-                        {item.badgeCount > 99 ? '99+' : item.badgeCount}
-                      </span>
-                    ) : null}
+                    {({ isActive }) => (
+                      <>
+                        <Icon
+                          className={`h-5 w-5 shrink-0 transition-colors ${
+                            isActive ? 'text-status-info-fg' : 'text-earth/80'
+                          }`}
+                          weight="bold"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{item.label}</span>
+                        {typeof item.badgeCount === 'number' && item.badgeCount > 0 ? (
+                          <span className="ml-auto rounded-full bg-terracotta-dark px-1.5 py-0.5 text-nano font-bold text-on-brand">
+                            {item.badgeCount > 99 ? '99+' : item.badgeCount}
+                          </span>
+                        ) : null}
+                      </>
+                    )}
                   </NavLink>
                 );
               })}
@@ -389,8 +415,18 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                         }`
                       }
                     >
-                      <Icon className="h-4 w-4 shrink-0 text-earth/80" weight="duotone" aria-hidden="true" />
-                      <span className="truncate">{item.label}</span>
+                      {({ isActive }) => (
+                        <>
+                          <Icon
+                            className={`h-5 w-5 shrink-0 transition-colors ${
+                              isActive ? 'text-status-info-fg' : 'text-earth/80'
+                            }`}
+                            weight="bold"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </>
+                      )}
                     </NavLink>
                   );
                 })}
@@ -406,8 +442,18 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                       }`
                     }
                   >
-                    <Settings className="h-4 w-4 shrink-0 text-earth/80" weight="duotone" aria-hidden="true" />
-                    <span className="truncate">Settings</span>
+                    {({ isActive }) => (
+                      <>
+                        <Settings
+                          className={`h-5 w-5 shrink-0 transition-colors ${
+                            isActive ? 'text-status-info-fg' : 'text-earth/80'
+                          }`}
+                          weight="bold"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">Settings</span>
+                      </>
+                    )}
                   </NavLink>
                 ) : null}
               </div>
@@ -424,7 +470,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
               onClick={() => navigate('/')}
               className="flex w-full items-center gap-3 rounded-full bg-status-info-border px-3.5 py-2 text-left text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand"
             >
-              <Compass className="h-4 w-4 shrink-0" weight="duotone" aria-hidden="true" />
+              <Compass className="h-5 w-5 shrink-0" weight="bold" aria-hidden="true" />
               <span className="truncate">{switchLabel}</span>
             </button>
 
@@ -435,7 +481,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                   onClick={() => void handleSignOut()}
                   className="flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-left text-body-2 font-semibold text-status-error-fg transition-colors hover:bg-status-error-bg/60"
                 >
-                  <LogOut className="h-4 w-4 shrink-0" weight="duotone" aria-hidden="true" />
+                  <LogOut className="h-5 w-5 shrink-0" weight="bold" aria-hidden="true" />
                   <span>Log out</span>
                 </button>
               </div>
@@ -444,13 +490,20 @@ export const PortalShell: React.FC<PortalShellProps> = ({
         </nav>
       </aside>
 
-      {/* Right Workspace Column: Sticky Topbar + Optional Second Sidebar + Content */}
+      {/* Right Workspace Column: Focused Slide-in Setup OR Sticky Topbar + Optional Second Sidebar + Content */}
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <header
-          className={`sticky top-0 z-sticky flex h-topbar w-full shrink-0 items-center justify-between gap-3 bg-surface-card px-4 sm:gap-6 sm:px-6 md:h-navbar lg:px-8 ${
-            searchOpen ? 'shadow-sheet' : ''
-          }`}
-        >
+        {isFocusedSetupRoute ? (
+          <main className="fs-wizard-slide-in relative flex min-h-screen min-w-0 flex-1 flex-col bg-surface-card">
+            <ScopedRouteLoader />
+            {liveContent}
+          </main>
+        ) : (
+          <>
+            <header
+              className={`sticky top-0 z-sticky flex h-topbar w-full shrink-0 items-center justify-between gap-3 bg-surface-card px-4 sm:gap-6 sm:px-6 md:h-navbar lg:px-8 ${
+                searchOpen ? 'shadow-sheet' : ''
+              }`}
+            >
           {/* Left Slot: Active Page Title at the position of "Settings" in the reference shell */}
           <div className="flex min-w-0 shrink-0 items-center gap-2.5 md:w-44 lg:w-48">
             <div className="flex items-center gap-2 md:hidden">
@@ -567,7 +620,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
             {showNewListingButton ? (
               <button
                 type="button"
-                onClick={() => navigate('/owner/listings?create=1')}
+                onClick={() => navigate('/owner/listings/setup')}
                 className="hidden h-9 items-center gap-1.5 rounded-full border border-earth/20 bg-surface-card px-3.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover sm:inline-flex"
               >
                 <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -767,8 +820,10 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                       >
                         {Icon ? (
                           <Icon
-                            className={`h-4 w-4 shrink-0 ${active ? 'text-earth' : 'text-earth/65'}`}
-                            weight={active ? 'duotone' : 'regular'}
+                            className={`h-5 w-5 shrink-0 transition-colors ${
+                              active ? 'text-status-info-fg' : 'text-earth/65'
+                            }`}
+                            weight="bold"
                             aria-hidden="true"
                           />
                         ) : null}
@@ -871,10 +926,12 @@ export const PortalShell: React.FC<PortalShellProps> = ({
             </div>
           </main>
         </div>
+          </>
+        )}
       </div>
 
       {/* Floating Raised Mobile Bottom Navigation Pill (< sm) */}
-      {mobileBottomItems.length > 0 ? (
+      {!isFocusedSetupRoute && mobileBottomItems.length > 0 ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-3 z-sticky flex justify-center px-4 sm:hidden">
           <nav
             aria-label={`${portalName} mobile navigation`}
@@ -890,13 +947,23 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                   className={({ isActive }) =>
                     `relative flex flex-col items-center justify-center gap-0.5 whitespace-nowrap px-2 py-1 text-nano font-medium transition-colors ${
                       isActive
-                        ? 'font-semibold text-terracotta-dark'
+                        ? 'font-semibold text-earth'
                         : 'text-earth/65 hover:text-earth'
                     }`
                   }
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" weight="duotone" aria-hidden="true" />
-                  <span>{item.mobileLabel ?? item.shortLabel ?? item.label}</span>
+                  {({ isActive }) => (
+                    <>
+                      <Icon
+                        className={`h-4 w-4 shrink-0 transition-colors ${
+                          isActive ? 'text-status-info-fg' : 'text-earth/65'
+                        }`}
+                        weight="bold"
+                        aria-hidden="true"
+                      />
+                      <span>{item.mobileLabel ?? item.shortLabel ?? item.label}</span>
+                    </>
+                  )}
                 </NavLink>
               );
             })}

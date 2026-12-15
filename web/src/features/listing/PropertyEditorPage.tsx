@@ -51,6 +51,7 @@ import {
   parseCedisToPesewas,
   pesewasToCedisInput,
 } from './pricing';
+import { clearLocalPropertyDraft } from './propertySetupDraft';
 import type {
   CatalogReferenceResponse,
   PropertyDetailResponse,
@@ -490,6 +491,7 @@ export const PropertyEditorPage: React.FC = () => {
     setSubmitError(null);
     try {
       const updated = await submitOwnerProperty(token, propertyId);
+      clearLocalPropertyDraft(session?.user.id);
       hydrateFromDetail(updated);
       invalidateListingCaches();
       showToast({
@@ -510,6 +512,7 @@ export const PropertyEditorPage: React.FC = () => {
     setDeletingDraft(true);
     try {
       await deleteOwnerPropertyDraft(token, propertyId);
+      clearLocalPropertyDraft(session?.user.id);
       invalidateListingCaches();
       showToast({
         variant: 'success',

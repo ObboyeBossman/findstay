@@ -418,6 +418,198 @@
     animation: fsModalPanelIn var(--duration-base) var(--ease-out-expo) both;
   }
 
+  .fs-wizard-slide-in {
+    animation: fsAuthPanelForward var(--duration-sheet) var(--ease-out-expo) both;
+  }
+
+  /* Property Setup Roadmap (Atlys-inspired curved hook & live summary card) */
+  .fs-roadmap-panel {
+    background-color: var(--color-roadmap-surface);
+  }
+
+  .fs-roadmap-card {
+    border-radius: var(--radius-4xl);
+    height: var(--size-roadmap-card-h);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fs-roadmap-scroll {
+    flex: 1 1 auto;
+    min-height: var(--space-0);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  .fs-roadmap-scroll.is-scrolling {
+    scrollbar-color: var(--color-sand) transparent;
+  }
+
+  .fs-roadmap-scroll::-webkit-scrollbar {
+    width: var(--space-1);
+  }
+
+  .fs-roadmap-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .fs-roadmap-scroll::-webkit-scrollbar-thumb {
+    border-radius: var(--radius-full);
+    background-color: transparent;
+    transition: background-color var(--duration-slow) var(--ease-default);
+  }
+
+  .fs-roadmap-scroll.is-scrolling::-webkit-scrollbar-thumb,
+  .fs-roadmap-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-sand);
+  }
+
+  .fs-roadmap-body {
+    animation: fsHeroTextUp var(--duration-auth-enter) var(--ease-out-expo) both;
+  }
+
+  .fs-rm-hd {
+    display: grid;
+    grid-template-columns: var(--space-16) minmax(0, 1fr);
+  }
+
+  .fs-rm-hdtext {
+    margin-left: calc(var(--space-2) * -1);
+  }
+
+  .fs-rm-hook {
+    display: block;
+    overflow: visible;
+    width: var(--space-16);
+    height: calc(var(--space-16) + var(--space-1));
+  }
+
+  .fs-rm-hook.is-tail {
+    height: calc(var(--space-12) + var(--space-1));
+  }
+
+  .fs-rm-hook path {
+    fill: none;
+    stroke: var(--color-roadmap-hook);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke var(--duration-base) var(--ease-default);
+  }
+
+  .fs-rm-step.is-current .fs-rm-hook path,
+  .fs-rm-step.is-complete .fs-rm-hook path {
+    stroke: var(--color-status-info-fg);
+  }
+
+  .fs-rm-subs {
+    list-style: none;
+    margin: var(--space-0);
+    padding: var(--space-0);
+  }
+
+  .fs-rm-subs > li {
+    position: relative;
+    padding-bottom: var(--space-4);
+  }
+
+  .fs-rm-subs > li::before {
+    content: "";
+    position: absolute;
+    left: calc(var(--space-8) - var(--space-0-5));
+    top: var(--space-0);
+    bottom: var(--space-0);
+    width: calc(var(--space-0-5) + var(--space-px));
+    background-color: var(--color-roadmap-hook);
+    transition: background-color var(--duration-base) var(--ease-default);
+  }
+
+  .fs-rm-subs > li.is-done::before {
+    background-color: var(--color-status-info-fg);
+  }
+
+  .fs-rm-step:last-child .fs-rm-subs > li:last-child {
+    padding-bottom: var(--space-0);
+  }
+
+  .fs-rm-step:last-child .fs-rm-subs > li:last-child::before {
+    display: none;
+  }
+
+  .fs-rm-sub {
+    display: grid;
+    grid-template-columns: var(--space-16) minmax(0, 1fr);
+    align-items: start;
+    width: 100%;
+    text-align: left;
+  }
+
+  .fs-rm-dot {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: center;
+    position: relative;
+    z-index: var(--z-raised);
+    width: calc(var(--space-6) + var(--space-0-5));
+    height: calc(var(--space-6) + var(--space-0-5));
+    border-radius: var(--radius-full);
+    border: calc(var(--border-width-2) + var(--space-px)) solid var(--color-sand);
+    background-color: var(--color-surface-card);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-on-brand);
+    transition:
+      background-color var(--duration-base) var(--ease-default),
+      border-color var(--duration-base) var(--ease-default);
+  }
+
+  .fs-rm-sub.is-done .fs-rm-dot {
+    background-color: var(--color-status-info-fg);
+    border-color: var(--color-status-info-fg);
+  }
+
+  .fs-rm-sub.is-current .fs-rm-dot {
+    border-color: var(--color-status-info-fg);
+  }
+
+  .fs-rm-sub.is-current:not(.is-done) .fs-rm-dot::after {
+    content: "";
+    width: var(--space-2);
+    height: var(--space-2);
+    border-radius: var(--radius-full);
+    background-color: var(--color-status-info-fg);
+  }
+
+  .fs-rm-row {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: var(--space-2-5);
+    min-height: calc(var(--space-6) + var(--space-0-5));
+    margin-left: calc(var(--space-2) * -1);
+  }
+
+  .fs-rm-val {
+    grid-column: 2;
+    grid-row: 2;
+    display: block;
+    margin: var(--space-1-5) var(--space-0) var(--space-0) calc(var(--space-2) * -1);
+    padding-left: var(--space-3);
+    border-left: calc(var(--border-width-2) + var(--space-px)) solid var(--color-roadmap-hook);
+    word-break: break-word;
+  }
+
+  .fs-rm-val-bullet::before {
+    content: "•";
+    color: var(--color-status-info-fg);
+    margin-right: var(--space-1-5);
+  }
+
   .fs-beaver-float {
     animation: fsBeaverFloat var(--duration-auth-float) var(--ease-default) infinite;
     will-change: transform;
@@ -471,6 +663,8 @@
   .fs-route-fade-in,
   .fs-route-fade-out,
   .fs-popover-in,
+  .fs-wizard-slide-in,
+  .fs-roadmap-body,
   .fs-beaver-float,
   .fs-right-panel-shell,
   .fs-fullscreen-loader,

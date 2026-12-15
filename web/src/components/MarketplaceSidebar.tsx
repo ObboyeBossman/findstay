@@ -151,7 +151,13 @@ export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface 
                         : 'font-medium text-earth/90 hover:bg-surface-card/80 hover:text-earth'
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0 text-earth/80" weight="duotone" aria-hidden="true" />
+                    <Icon
+                      className={`h-5 w-5 shrink-0 transition-colors ${
+                        active ? 'text-status-info-fg' : 'text-earth/80'
+                      }`}
+                      weight="bold"
+                      aria-hidden="true"
+                    />
                     <span className="truncate">{item.label}</span>
                   </button>
                 );
