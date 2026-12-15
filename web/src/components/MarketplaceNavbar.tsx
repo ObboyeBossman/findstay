@@ -1362,7 +1362,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                         className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-bold text-earth transition-colors hover:bg-surface-hover"
                       >
                         <LogIn className="h-4 w-4 shrink-0 text-earth/80" aria-hidden="true" />
-                        <span>Log in or sign up</span>
+                        <span>Get started</span>
                       </Link>
                       <Link
                         to="/auth/sign-up?role=owner"

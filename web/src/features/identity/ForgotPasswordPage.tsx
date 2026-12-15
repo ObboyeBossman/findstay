@@ -187,7 +187,7 @@ export const ForgotPasswordPage: React.FC = () => {
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex min-h-touch w-full items-center justify-center rounded-full bg-status-info-border px-6 py-3 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-touch w-full items-center justify-center rounded-full bg-status-info-fg px-6 py-3 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? <Loader className="h-5 w-5 animate-spin" /> : 'Continue'}
           </button>
@@ -247,7 +247,7 @@ export const ForgotPasswordPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={submitting || otp.length !== 6}
-                className="inline-flex min-h-touch w-full items-center justify-center rounded-full bg-status-info-border px-6 py-3 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-touch w-full items-center justify-center rounded-full bg-status-info-fg px-6 py-3 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting ? 'Verifying...' : 'Verify Code'}
               </button>
@@ -352,7 +352,7 @@ export const ForgotPasswordPage: React.FC = () => {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex min-h-touch w-full items-center justify-center rounded-full bg-status-info-border px-6 py-3 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-touch w-full items-center justify-center rounded-full bg-status-info-fg px-6 py-3 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? <Loader className="h-5 w-5 animate-spin" /> : 'Reset password'}
             </button>

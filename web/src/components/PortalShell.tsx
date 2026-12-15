@@ -619,7 +619,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
             <button
               type="button"
               onClick={() => navigate('/')}
-              className="flex w-full items-center gap-3 rounded-full bg-status-info-border px-3.5 py-2 text-left text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand"
+              className="flex w-full items-center gap-3 rounded-full bg-status-info-fg px-3.5 py-2 text-left text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90"
             >
               <Compass className="h-5 w-5 shrink-0" weight="bold" aria-hidden="true" />
               <span className="truncate">{switchLabel}</span>
@@ -1031,7 +1031,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                           setMenuOpen(false);
                           navigate('/');
                         }}
-                        className="flex w-full items-center gap-3 rounded-full bg-status-info-border px-3.5 py-2 text-left text-caption font-semibold text-earth transition-colors hover:bg-status-info-fg hover:text-on-brand"
+                        className="flex w-full items-center gap-3 rounded-full bg-status-info-fg px-3.5 py-2 text-left text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90"
                       >
                         <Compass className="h-4 w-4 shrink-0" weight="duotone" aria-hidden="true" />
                         <span>{switchLabel}</span>

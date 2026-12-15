@@ -129,7 +129,7 @@ export const SetupChecklistPopover: React.FC<SetupChecklistPopoverProps> = ({
           <Link
             to={primaryHref}
             onClick={close}
-            className="inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-full bg-status-info-border px-4 py-2 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand"
+            className="inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-full bg-status-info-fg px-4 py-2 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90"
           >
             <span>{primaryCtaLabel}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />

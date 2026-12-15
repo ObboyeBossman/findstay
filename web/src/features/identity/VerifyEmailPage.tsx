@@ -152,7 +152,7 @@ export const VerifyEmailPage: React.FC = () => {
           <button
             type="button"
             onClick={handleContinue}
-            className="min-h-touch w-full rounded-full bg-status-info-border px-6 py-3 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand"
+            className="min-h-touch w-full rounded-full bg-status-info-fg px-6 py-3 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90"
           >
             Continue to home
           </button>
@@ -243,7 +243,7 @@ export const VerifyEmailPage: React.FC = () => {
           type="submit"
           disabled={verifying || otp.length !== 6}
           aria-busy={verifying}
-          className="min-h-touch w-full rounded-full bg-status-info-border px-6 py-3 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-touch w-full rounded-full bg-status-info-fg px-6 py-3 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {verifying ? 'Verifying...' : 'Verify Account'}
         </button>

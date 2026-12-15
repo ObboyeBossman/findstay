@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Check, X } from './icons';
 
@@ -9,6 +10,7 @@ const ROLE_CLOSE_DELAY_MS = 350;
 interface RoleSelectModalProps {
   open: boolean;
   isSignedIn: boolean;
+  initialRole?: FindStayRoleChoice;
   onClose: () => void;
   onContinue: (role: FindStayRoleChoice) => void;
 }
@@ -171,10 +173,11 @@ const HostPropertyIllustration: React.FC<{ active: boolean }> = ({ active }) => 
 export const RoleSelectModal: React.FC<RoleSelectModalProps> = ({
   open,
   isSignedIn,
+  initialRole = 'guest',
   onClose,
   onContinue,
 }) => {
-  const [selectedRole, setSelectedRole] = useState<FindStayRoleChoice>('guest');
+  const [selectedRole, setSelectedRole] = useState<FindStayRoleChoice>(initialRole);
   const [isClosing, setIsClosing] = useState(false);
   const closeTimerRef = useRef<number | null>(null);
 
@@ -184,6 +187,7 @@ export const RoleSelectModal: React.FC<RoleSelectModalProps> = ({
         window.clearTimeout(closeTimerRef.current);
         closeTimerRef.current = null;
       }
+      setSelectedRole(initialRole);
       setIsClosing(false);
     }
     return () => {
@@ -191,9 +195,26 @@ export const RoleSelectModal: React.FC<RoleSelectModalProps> = ({
         window.clearTimeout(closeTimerRef.current);
       }
     };
-  }, [open]);
+  }, [initialRole, open]);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (!isClosing) {
+          setIsClosing(true);
+          closeTimerRef.current = window.setTimeout(() => {
+            closeTimerRef.current = null;
+            onClose();
+          }, ROLE_CLOSE_DELAY_MS);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isClosing, onClose, open]);
+
+  if (!open || typeof document === 'undefined') return null;
 
   const scheduleTransition = (callback: () => void) => {
     if (isClosing) return;
@@ -224,7 +245,7 @@ export const RoleSelectModal: React.FC<RoleSelectModalProps> = ({
     },
   ];
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -317,7 +338,7 @@ export const RoleSelectModal: React.FC<RoleSelectModalProps> = ({
             type="button"
             disabled={isClosing}
             onClick={() => scheduleTransition(() => onContinue(selectedRole))}
-            className="inline-flex min-h-touch w-full items-center justify-center rounded-full bg-status-info-border px-8 py-2.5 font-sans text-body-2 font-semibold text-earth shadow-sm transition-all hover:bg-status-info-fg hover:text-on-brand disabled:opacity-75 sm:w-auto"
+            className="inline-flex min-h-touch w-full items-center justify-center rounded-full bg-status-info-fg px-8 py-2.5 font-sans text-body-2 font-semibold text-on-brand shadow-sm transition-all hover:bg-status-info-fg/90 disabled:opacity-75 sm:w-auto"
           >
             Continue {selectedRole === 'guest' ? 'as a guest' : 'as an owner'}
           </button>
@@ -332,6 +353,7 @@ export const RoleSelectModal: React.FC<RoleSelectModalProps> = ({
           ) : null}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

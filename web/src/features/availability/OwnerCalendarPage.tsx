@@ -691,7 +691,7 @@ export const OwnerCalendarPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={savingBlock || !selectedUnitId}
-                    className="mt-5 inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-full bg-status-info-border px-4 py-2.5 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:opacity-50"
+                    className="mt-5 inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-full bg-status-info-fg px-4 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90 disabled:opacity-50"
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     <span>{savingBlock ? 'Blocking…' : 'Block Dates'}</span>

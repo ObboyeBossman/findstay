@@ -1,17 +1,13 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../features/identity/AuthContext';
-import { useBecomeHost } from '../features/identity/useBecomeHost';
 import {
   Bell,
   Heart,
-  HouseLine,
-  LayoutDashboard,
   LogIn,
   LogOut,
   MessageCircle,
   Settings,
-  ShieldCheck,
   type LucideIcon,
 } from './icons';
 import { useToast } from './ui';
@@ -30,18 +26,11 @@ interface SidebarNavRow {
 
 /**
  * Compact sticky left navigation sidebar (`md+`):
- * - Core items (`Wishlists`, `Messages`, `Notifications`, `Settings`)
- * - Compact sky-blue `List your property` pill directly above the footer divider & `Log out`
+ * - Primary nav groups (`Accommodation`, `Account`)
+ * - Footer-pinned session action (`Log in or sign up` / `Log out`)
  */
 export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface = 'warm' }) => {
-  const {
-    session,
-    canAccessOwnerPortal,
-    canAccessAdminPortal,
-    hasPermission,
-    signOut,
-  } = useAuth();
-  const { becomingHost, startHosting } = useBecomeHost();
+  const { session, hasPermission, signOut } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -108,20 +97,6 @@ export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface 
     navigate('/auth/sign-in');
   };
 
-  const HostIcon = canAccessOwnerPortal
-    ? LayoutDashboard
-    : canAccessAdminPortal
-      ? ShieldCheck
-      : HouseLine;
-
-  const hostLabel = canAccessOwnerPortal
-    ? 'Become an owner'
-    : canAccessAdminPortal
-      ? 'Admin Portal'
-      : becomingHost
-        ? 'Activating…'
-        : 'List your property';
-
   return (
     <aside
       aria-label="Account and navigation menu"
@@ -167,43 +142,31 @@ export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface 
           ))}
         </div>
 
-        {/* Spacer separating primary navigation from bottom owner & session actions */}
+        {/* Spacer separating primary navigation from bottom session action */}
         <div className="min-h-4 flex-1" aria-hidden="true" />
 
-        {/* Bottom-pinned List your property & Logout group */}
-        <div className="shrink-0 space-y-2 pt-3">
-          <button
-            type="button"
-            disabled={becomingHost}
-            aria-busy={becomingHost}
-            onClick={() => void startHosting()}
-            className="flex w-full items-center gap-3 rounded-full bg-status-info-border px-3.5 py-2 text-left text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:opacity-60"
-          >
-            <HostIcon className="h-4 w-4 shrink-0" weight="duotone" aria-hidden="true" />
-            <span className="truncate">{hostLabel}</span>
-          </button>
-
-          <div>
-            {session ? (
-              <button
-                type="button"
-                onClick={() => void handleSignOut()}
-                className="flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-left text-body-2 font-semibold text-status-error-fg transition-colors hover:bg-status-error-bg/60"
-              >
-                <LogOut className="h-4 w-4 shrink-0" weight="duotone" aria-hidden="true" />
-                <span>Log out</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate('/auth/sign-in')}
-                className="flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-left text-body-2 font-semibold text-earth transition-colors hover:bg-surface-card"
-              >
-                <LogIn className="h-4 w-4 shrink-0 text-earth/85" weight="duotone" aria-hidden="true" />
-                <span>Log in or sign up</span>
-              </button>
-            )}
-          </div>
+        {/* Bottom-pinned session action */}
+        <div className="shrink-0 pt-3">
+          {session ? (
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              className="flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-left text-body-2 font-semibold text-status-error-fg transition-colors hover:bg-status-error-bg/60"
+            >
+              <LogOut className="h-4 w-4 shrink-0" weight="duotone" aria-hidden="true" />
+              <span>Log out</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => navigate('/auth/sign-in')}
+              aria-label="Get started — sign in or create an account"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-status-info-fg px-4 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90"
+            >
+              <LogIn className="h-4 w-4 shrink-0" weight="bold" aria-hidden="true" />
+              <span>Get started</span>
+            </button>
+          )}
         </div>
       </nav>
     </aside>
