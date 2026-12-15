@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
-import { Clock, Flag, Info, Save, Settings } from 'lucide-react';
-import { InlineError, SkeletonCard, useToast } from '../../components/ui';
+import { Clock, Flag, Info, Save, Settings } from '../../components/icons';
+import { AdminListSkeleton } from '../../components/PortalShimmers';
+import { useRouteLoadingGate } from '../../components/routeLoaderStore';
+import { InlineError, useToast } from '../../components/ui';
+import { invalidateCache, readCache, writeCache } from '../../lib/resourceCache';
 import { formatAuditGhanaTime } from '../audit';
 import { useAuth } from '../identity';
 import { fetchPlatformSettings, updatePlatformSetting } from './api';
@@ -16,33 +19,65 @@ export const AdminSettingsPage: React.FC = () => {
   const { showToast } = useToast();
   const errorId = useId();
 
-  const [loading, setLoading] = useState(true);
+  const settingsCacheKey = 'admin:settings';
+  const initialSettingsCached = readCache<PlatformSettingItem[]>(settingsCacheKey);
+
+  const [loading, setLoading] = useState(!initialSettingsCached && Boolean(session?.access_token));
   const [error, setError] = useState<string | null>(null);
-  const [settings, setSettings] = useState<PlatformSettingItem[]>([]);
-  const [draftValues, setDraftValues] = useState<Record<string, string>>({});
+  const [settings, setSettings] = useState<PlatformSettingItem[]>(
+    () => initialSettingsCached ?? [],
+  );
+  const [draftValues, setDraftValues] = useState<Record<string, string>>(() => {
+    const drafts: Record<string, string> = {};
+    for (const item of initialSettingsCached ?? []) {
+      drafts[item.key] = item.value;
+    }
+    return drafts;
+  });
   const [savingKey, setSavingKey] = useState<string | null>(null);
 
   const canWrite = hasPermission('admin.setting.write');
+  useRouteLoadingGate(loading);
 
-  const loadSettings = useCallback(async () => {
-    const token = session?.access_token;
-    if (!token) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const list = await fetchPlatformSettings(token);
-      setSettings(list);
-      const initialDrafts: Record<string, string> = {};
-      for (const item of list) {
-        initialDrafts[item.key] = item.value;
+  const loadSettings = useCallback(
+    async (force = false) => {
+      const token = session?.access_token;
+      if (!token) {
+        setLoading(false);
+        return;
       }
-      setDraftValues(initialDrafts);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load platform settings.');
-    } finally {
-      setLoading(false);
-    }
-  }, [session?.access_token]);
+      if (!force) {
+        const cached = readCache<PlatformSettingItem[]>(settingsCacheKey);
+        if (cached) {
+          setSettings(cached);
+          const initialDrafts: Record<string, string> = {};
+          for (const item of cached) {
+            initialDrafts[item.key] = item.value;
+          }
+          setDraftValues(initialDrafts);
+          setLoading(false);
+          return;
+        }
+      }
+      setLoading(true);
+      setError(null);
+      try {
+        const list = await fetchPlatformSettings(token);
+        writeCache(settingsCacheKey, list);
+        setSettings(list);
+        const initialDrafts: Record<string, string> = {};
+        for (const item of list) {
+          initialDrafts[item.key] = item.value;
+        }
+        setDraftValues(initialDrafts);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to load platform settings.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [session?.access_token],
+  );
 
   useEffect(() => {
     void loadSettings();
@@ -62,7 +97,12 @@ export const AdminSettingsPage: React.FC = () => {
     setError(null);
     try {
       const updated = await updatePlatformSetting(token, item.key, nextValue.trim());
-      setSettings((prev) => prev.map((s) => (s.key === updated.key ? updated : s)));
+      setSettings((prev) => {
+        const nextList = prev.map((s) => (s.key === updated.key ? updated : s));
+        writeCache(settingsCacheKey, nextList);
+        return nextList;
+      });
+      invalidateCache('admin:audit:');
       setDraftValues((prev) => ({ ...prev, [updated.key]: updated.value }));
       showToast({
         variant: 'success',
@@ -103,10 +143,7 @@ export const AdminSettingsPage: React.FC = () => {
       {error ? <InlineError id={errorId} message={error} /> : null}
 
       {loading ? (
-        <div className="space-y-3">
-          <SkeletonCard />
-          <SkeletonCard />
-        </div>
+        <AdminListSkeleton rows={4} />
       ) : (
         <>
           {/* Section 1: Compliance & Platform Parameters */}

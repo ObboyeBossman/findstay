@@ -1,22 +1,31 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Link,
   NavLink,
-  Outlet,
   useLocation,
   useNavigate,
+  useOutlet,
 } from 'react-router-dom';
+import ownerBeaverBellUrl from '../assets/owner-beaver-bell.png';
+import ownerBeaverCalendarUrl from '../assets/owner-beaver-calendar.png';
+import ownerBeaverHouseUrl from '../assets/owner-beaver-house.png';
+import ownerSleepingBeaverUrl from '../assets/owner-sleeping-beaver.png';
 import {
   Compass,
-  HelpCircle,
   LogOut,
-  Menu,
+  MenuTwoLine,
+  PanelRight,
+  Plus,
+  Search,
   Settings,
-  UserCircle,
+  X,
   type LucideIcon,
-} from 'lucide-react';
+} from './icons';
 import { filterNavItems, useAuth, type AccessRequirement } from '../features/identity';
+import { useOwnerWorkspaceState } from '../features/listing';
 import { BrandMark } from './BrandMark';
+import { ScopedRouteLoader } from './FullScreenLoader';
+import { usePortalRightPanel } from './portalPanelStore';
+import { PortalExitingContext, usePortalSubnavValue } from './portalSubnavStore';
 import { useToast } from './ui';
 
 export interface PortalNavItem extends AccessRequirement {
@@ -45,65 +54,77 @@ export interface PortalShellProps {
   children?: React.ReactNode;
 }
 
-function getFirstInitial(nameOrEmail: string): string {
-  const trimmed = nameOrEmail.trim();
-  return trimmed ? trimmed.charAt(0).toUpperCase() : 'A';
-}
-
 /**
- * Calm, FindStay-native Hosting / Admin Portal Shell:
- * - Left: FindStay BrandMark + subtle portal pill (`Host` / `Admin`).
- * - Center (`md+`): Clean, breathable horizontal text tabs with a warm
- *   terracotta bottom underline (`Overview`, `Listings`, `Calendar`,
- *   `Verification`, `Team`).
- * - Right: `Browse stays`, soft circular initial avatar (`A`), and circular
- *   `☰` button opening the grouped account & workspace dropdown.
- * - Mobile (`< sm`): Compact raised floating bottom navigation pill.
+ * Unified FindStay Owner / Admin Portal Shell:
+ * - Seamless warm canvas (`fs-warm-section`) with borderless sticky topbar
+ *   (`fs-navbar-sheet is-warm`) so scrolled content glides smoothly underneath.
+ * - Full-height sticky left navigation sidebar (`fs-sidebar-panel`) matching
+ *   `MarketplaceSidebar`, keeping Notifications and Settings inside the current
+ *   portal so clicking them never bounces the user back to the guest portal.
+ * - Bottom-pinned `Switch to guest` / `Browse stays` pill and `Log out` action.
  */
 export const PortalShell: React.FC<PortalShellProps> = ({
   portalName,
+  portalBadge,
+  contextLabel,
+  primarySectionLabel,
+  secondarySectionLabel,
   navItems,
   secondaryItems,
+  pageTitle,
   children,
 }) => {
   const { showToast } = useToast();
-  const { session, sessionContext, signOut } = useAuth();
+  const { session, sessionContext, hasPermission, signOut } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
+  const isOwnerPortal = portalName === 'Owner Portal';
+  const ownerWorkspace = useOwnerWorkspaceState(isOwnerPortal && Boolean(session));
 
-  const [cachedAvatar, setCachedAvatar] = useState<string>(() => {
-    return localStorage.getItem('findstay_profile_avatar') || '';
-  });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const { rightPanelOpen, toggleRightPanel } = usePortalRightPanel();
+  const subnavState = usePortalSubnavValue();
+
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+  const activeSubnav =
+    subnavState && subnavState.path === normalizedPath && subnavState.items.length > 0
+      ? subnavState
+      : null;
+  const hasRightPanel =
+    isOwnerPortal &&
+    (normalizedPath === '/owner' ||
+      normalizedPath === '/owner/listings' ||
+      normalizedPath === '/owner/calendar' ||
+      (normalizedPath.startsWith('/owner/listings/') && normalizedPath.endsWith('/calendar')));
+
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const searchRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setMenuOpen(false);
+    setSearchOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    const handleAvatarChange = () => {
-      setCachedAvatar(
-        localStorage.getItem('findstay_profile_avatar') ||
-          sessionContext?.profile.avatarUrl ||
-          '',
-      );
-    };
-    window.addEventListener('findstay-avatar-changed', handleAvatarChange);
-    return () =>
-      window.removeEventListener('findstay-avatar-changed', handleAvatarChange);
-  }, [sessionContext]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !searchOpen) return;
     const handlePointerDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (menuOpen && menuRef.current && !menuRef.current.contains(target)) {
         setMenuOpen(false);
+      }
+      if (searchOpen && searchRef.current && !searchRef.current.contains(target)) {
+        setSearchOpen(false);
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        setSearchOpen(false);
+      }
     };
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
@@ -111,7 +132,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [menuOpen]);
+  }, [menuOpen, searchOpen]);
 
   const filterByAuthAndPermissions = (items: readonly PortalNavItem[]): PortalNavItem[] =>
     filterNavItems(items, sessionContext).filter((item) => {
@@ -120,15 +141,175 @@ export const PortalShell: React.FC<PortalShellProps> = ({
       return true;
     });
 
-  const visibleNavItems = filterByAuthAndPermissions(navItems);
-  const visibleSecondaryItems = filterByAuthAndPermissions(secondaryItems);
+  const visibleNavItems = useMemo(
+    () => filterByAuthAndPermissions(navItems),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [navItems, session, sessionContext],
+  );
+  const portalSecondaryItems = useMemo(
+    () =>
+      filterByAuthAndPermissions(secondaryItems).filter(
+        (item) => item.to !== '/' && item.to !== '/wishlists',
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [secondaryItems, session, sessionContext],
+  );
 
-  const displayName =
+  const switchLabel = isOwnerPortal ? 'Switch to guest' : 'Browse stays';
+  const settingsRoute = isOwnerPortal ? '/owner/settings' : '/admin/account';
+
+  const activePageTitle = useMemo(() => {
+    if (pageTitle) return pageTitle;
+    const allItems = [...visibleNavItems, ...portalSecondaryItems];
+    const exact = allItems.find(
+      (item) => (item.to.replace(/\/+$/, '') || '/') === normalizedPath,
+    );
+    if (exact) return exact.label;
+    if (normalizedPath === settingsRoute) return 'Settings';
+    if (normalizedPath.startsWith('/owner/listings/') && normalizedPath.endsWith('/edit')) {
+      return 'Property Editor';
+    }
+    if (normalizedPath.startsWith('/owner/listings/') && normalizedPath.endsWith('/calendar')) {
+      return 'Calendar';
+    }
+    const prefix = allItems
+      .filter((item) => !item.end)
+      .find((item) => normalizedPath.startsWith(`${item.to.replace(/\/+$/, '')}/`));
+    return prefix?.label ?? portalName;
+  }, [
+    normalizedPath,
+    pageTitle,
+    portalName,
+    portalSecondaryItems,
+    settingsRoute,
+    visibleNavItems,
+  ]);
+
+  const currentOutlet = useOutlet(isOwnerPortal ? ownerWorkspace : undefined);
+  const liveContent = children ?? currentOutlet;
+
+  const [displayPath, setDisplayPath] = useState(normalizedPath);
+  const [exitingLayer, setExitingLayer] = useState<{
+    key: string;
+    node: React.ReactNode;
+  } | null>(null);
+  const transitionSeqRef = useRef(0);
+  const lastRenderedRef = useRef<{ path: string; node: React.ReactNode }>({
+    path: normalizedPath,
+    node: liveContent,
+  });
+
+  // Pre-decode Owner mascot illustrations so first-time tab transitions never paint half-loaded images
+  useEffect(() => {
+    if (!isOwnerPortal) return;
+    const urls = [
+      ownerSleepingBeaverUrl,
+      ownerBeaverHouseUrl,
+      ownerBeaverCalendarUrl,
+      ownerBeaverBellUrl,
+    ];
+    urls.forEach((src) => {
+      const img = new Image();
+      img.src = src;
+      if (typeof img.decode === 'function') {
+        void img.decode().catch(() => {});
+      }
+    });
+  }, [isOwnerPortal]);
+
+  // Capture outgoing view synchronously before paint to cross-dissolve without a 1-frame route flash
+  useLayoutEffect(() => {
+    if (normalizedPath === displayPath) {
+      lastRenderedRef.current = { path: normalizedPath, node: liveContent };
+      return;
+    }
+
+    const outgoing = lastRenderedRef.current;
+    transitionSeqRef.current += 1;
+    setExitingLayer({
+      key: `${outgoing.path}-${transitionSeqRef.current}`,
+      node: outgoing.node,
+    });
+    setDisplayPath(normalizedPath);
+    lastRenderedRef.current = { path: normalizedPath, node: liveContent };
+  }, [displayPath, liveContent, normalizedPath]);
+
+  useEffect(() => {
+    if (!exitingLayer) return;
+    const timer = window.setTimeout(() => {
+      setExitingLayer(null);
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [exitingLayer]);
+  const canCreateListing = isOwnerPortal && hasPermission('listing.write');
+  const showNewListingButton =
+    isOwnerPortal &&
+    !ownerWorkspace.loading &&
+    !ownerWorkspace.hasIncompleteListingOrSetup &&
+    canCreateListing;
+
+  const fullName =
     sessionContext?.profile.fullName ||
     session?.user.email?.split('@')[0] ||
     'Account';
+  const shortName = fullName.trim().split(/\s+/)[0] || 'Account';
+  const avatarInitial = fullName.trim().charAt(0).toUpperCase() || 'A';
+  const [cachedAvatar, setCachedAvatar] = useState<string>(
+    () => (typeof window !== 'undefined' ? window.localStorage.getItem('findstay_profile_avatar') || '' : ''),
+  );
+  useEffect(() => {
+    const syncAvatar = () => {
+      setCachedAvatar(
+        window.localStorage.getItem('findstay_profile_avatar') ||
+          sessionContext?.profile.avatarUrl ||
+          '',
+      );
+    };
+    window.addEventListener('findstay-avatar-changed', syncAvatar);
+    return () => window.removeEventListener('findstay-avatar-changed', syncAvatar);
+  }, [sessionContext]);
   const avatarSrc = cachedAvatar || sessionContext?.profile.avatarUrl || '';
-  const initial = getFirstInitial(displayName);
+
+  const searchableItems = useMemo(() => {
+    const items: Array<{ to: string; label: string; group: string; icon: LucideIcon }> = [
+      ...visibleNavItems.map((item) => ({
+        to: item.to,
+        label: item.label,
+        group: portalBadge,
+        icon: item.icon,
+      })),
+      ...portalSecondaryItems.map((item) => ({
+        to: item.to,
+        label: item.label,
+        group: 'Workspace',
+        icon: item.icon,
+      })),
+      { to: settingsRoute, label: 'Settings', group: 'Account', icon: Settings },
+      { to: '/', label: switchLabel, group: 'Marketplace', icon: Compass },
+    ];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) || item.group.toLowerCase().includes(q),
+    );
+  }, [
+    portalBadge,
+    portalSecondaryItems,
+    searchQuery,
+    settingsRoute,
+    switchLabel,
+    visibleNavItems,
+  ]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const firstMatch = searchableItems[0];
+    if (firstMatch) {
+      navigate(firstMatch.to);
+      setSearchOpen(false);
+    }
+  };
 
   const handleSignOut = async () => {
     setMenuOpen(false);
@@ -140,89 +321,333 @@ export const PortalShell: React.FC<PortalShellProps> = ({
   const mobileBottomItems = visibleNavItems.slice(0, 4);
 
   return (
-    <div className="flex min-h-screen w-full flex-col overflow-x-clip bg-canvas text-earth">
-      {/* Calm Centered-Tab Hosting Top Navigation Bar */}
-      <header className="sticky top-0 z-sticky border-b border-border-subtle bg-surface-card/95 backdrop-blur">
-        <div className="mx-auto flex h-12 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-6">
-          {/* Left: FindStay Brand */}
-          <div className="shrink-0">
-            <BrandMark />
+    <div className="relative flex min-h-screen w-full overflow-x-clip bg-canvas text-earth">
+      {/* Full-Height Sticky Left Sidebar Rail (`md+`), keeping FindStay warm surface */}
+      <aside
+        aria-label={`${portalName} sidebar`}
+        className="fs-warm-section fs-portal-rail sticky top-0 z-raised hidden w-52 shrink-0 flex-col md:flex"
+      >
+        {/* Top Brand Slot aligned beside the Workspace Header */}
+        <div className="flex h-navbar shrink-0 items-center px-4">
+          <BrandMark />
+        </div>
+
+        <nav aria-label={`${portalName} navigation`} className="flex min-h-0 flex-1 flex-col px-3 pb-5 pt-3">
+          <div className="min-h-0 overflow-y-auto pr-1">
+            <div className="space-y-1">
+              {primarySectionLabel ? (
+                <p className="px-3.5 pb-1 text-nano font-bold uppercase tracking-wider text-earth/45">
+                  {primarySectionLabel}
+                </p>
+              ) : null}
+              {visibleNavItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) =>
+                      `flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-left text-body-2 transition-colors ${
+                        isActive
+                          ? 'bg-surface-card font-semibold text-earth shadow-sm'
+                          : 'font-medium text-earth/90 hover:bg-surface-card/80 hover:text-earth'
+                      }`
+                    }
+                  >
+                    <Icon className="h-4 w-4 shrink-0 text-earth/80" weight="duotone" aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
+                    {typeof item.badgeCount === 'number' && item.badgeCount > 0 ? (
+                      <span className="ml-auto rounded-full bg-terracotta-dark px-1.5 py-0.5 text-nano font-bold text-on-brand">
+                        {item.badgeCount > 99 ? '99+' : item.badgeCount}
+                      </span>
+                    ) : null}
+                  </NavLink>
+                );
+              })}
+            </div>
+
+            {portalSecondaryItems.length > 0 || session ? (
+              <div className="mt-4 space-y-1 pt-1">
+                {secondarySectionLabel ? (
+                  <p className="px-3.5 pb-1 text-nano font-bold uppercase tracking-wider text-earth/45">
+                    {secondarySectionLabel}
+                  </p>
+                ) : null}
+                {portalSecondaryItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      className={({ isActive }) =>
+                        `flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-left text-body-2 transition-colors ${
+                          isActive
+                            ? 'bg-surface-card font-semibold text-earth shadow-sm'
+                            : 'font-medium text-earth/90 hover:bg-surface-card/80 hover:text-earth'
+                        }`
+                      }
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-earth/80" weight="duotone" aria-hidden="true" />
+                      <span className="truncate">{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+
+                {session ? (
+                  <NavLink
+                    to={settingsRoute}
+                    className={({ isActive }) =>
+                      `flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-left text-body-2 transition-colors ${
+                        isActive
+                          ? 'bg-surface-card font-semibold text-earth shadow-sm'
+                          : 'font-medium text-earth/90 hover:bg-surface-card/80 hover:text-earth'
+                      }`
+                    }
+                  >
+                    <Settings className="h-4 w-4 shrink-0 text-earth/80" weight="duotone" aria-hidden="true" />
+                    <span className="truncate">Settings</span>
+                  </NavLink>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
-          {/* Center: Clean Horizontal Navigation Tabs (md+) */}
-          <nav
-            aria-label={`${portalName} navigation`}
-            className="hidden h-full items-center gap-6 md:flex lg:gap-8"
-          >
-            {visibleNavItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  `relative inline-flex h-full items-center border-b-2 px-1 text-caption transition-colors ${
-                    isActive
-                      ? 'border-terracotta-dark font-bold text-earth'
-                      : 'border-transparent font-medium text-earth/60 hover:text-earth'
-                  }`
-                }
-              >
-                <span className="whitespace-nowrap">{item.shortLabel ?? item.label}</span>
-                {typeof item.badgeCount === 'number' && item.badgeCount > 0 ? (
-                  <span className="ml-1.5 rounded-full bg-terracotta-dark px-1.5 py-0.5 text-nano font-bold text-on-brand">
-                    {item.badgeCount > 99 ? '99+' : item.badgeCount}
-                  </span>
-                ) : null}
-              </NavLink>
-            ))}
-          </nav>
+          {/* Spacer separating primary navigation from bottom switch & session actions */}
+          <div className="min-h-4 flex-1" aria-hidden="true" />
 
-          {/* Right: Browse Stays + Circular Avatar + Circular Menu Dropdown */}
-          {session ? (
-            <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-              <Link
-                to="/"
-                className="hidden rounded-full px-3.5 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover sm:inline-flex"
-              >
-                Browse stays
-              </Link>
+          {/* Bottom-pinned Switch to guest CTA & Log out */}
+          <div className="shrink-0 space-y-2 pt-3">
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="flex w-full items-center gap-3 rounded-full bg-status-info-border px-3.5 py-2 text-left text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand"
+            >
+              <Compass className="h-4 w-4 shrink-0" weight="duotone" aria-hidden="true" />
+              <span className="truncate">{switchLabel}</span>
+            </button>
 
-              <Link
-                to="/profile"
-                aria-label={`Open profile (${displayName})`}
-                className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-status-success-bg font-display text-caption font-bold text-status-success-fg transition-opacity hover:opacity-90 sm:h-9 sm:w-9"
-              >
-                {avatarSrc ? (
-                  <img
-                    src={avatarSrc}
-                    alt={displayName}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  initial
-                )}
-              </Link>
-
-              <div ref={menuRef} className="relative">
+            {session ? (
+              <div>
                 <button
                   type="button"
-                  onClick={() => setMenuOpen((prev) => !prev)}
+                  onClick={() => void handleSignOut()}
+                  className="flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-left text-body-2 font-semibold text-status-error-fg transition-colors hover:bg-status-error-bg/60"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" weight="duotone" aria-hidden="true" />
+                  <span>Log out</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </nav>
+      </aside>
+
+      {/* Right Workspace Column: Sticky Topbar + Optional Second Sidebar + Content */}
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+        <header
+          className={`sticky top-0 z-sticky flex h-topbar w-full shrink-0 items-center justify-between gap-3 bg-surface-card px-4 sm:gap-6 sm:px-6 md:h-navbar lg:px-8 ${
+            searchOpen ? 'shadow-sheet' : ''
+          }`}
+        >
+          {/* Left Slot: Active Page Title at the position of "Settings" in the reference shell */}
+          <div className="flex min-w-0 shrink-0 items-center gap-2.5 md:w-44 lg:w-48">
+            <div className="flex items-center gap-2 md:hidden">
+              <BrandMark />
+              <span className="truncate font-ui text-body-2 font-semibold text-earth">
+                {activePageTitle}
+              </span>
+            </div>
+            <h1 className="hidden truncate font-ui text-ui-title font-semibold text-earth md:block">
+              {activePageTitle}
+            </h1>
+          </div>
+
+          {/* Center Slot: Quick jump search */}
+          <div ref={searchRef} className="relative flex min-w-0 flex-1 justify-center">
+            <form
+              onSubmit={handleSearchSubmit}
+              role="search"
+              aria-label={`Search ${portalName}`}
+              className={`flex h-9 w-full max-w-md items-center gap-2.5 rounded-full border pl-3.5 pr-3 transition-all lg:max-w-lg ${
+                searchOpen
+                  ? 'border-earth bg-surface-card text-earth shadow-md'
+                  : 'border-earth/25 bg-canvas/80 text-earth shadow-sm hover:border-earth/45 hover:bg-surface-card'
+              }`}
+            >
+              <Search className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                inputMode="search"
+                value={searchQuery}
+                onFocus={() => {
+                  setMenuOpen(false);
+                  setSearchOpen(true);
+                }}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setSearchOpen(true);
+                }}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setSearchOpen(true);
+                }}
+                placeholder={`Jump to ${portalBadge.toLowerCase()} section...`}
+                aria-label={`Jump to ${portalBadge.toLowerCase()} section`}
+                aria-expanded={searchOpen}
+                className="w-full min-w-0 bg-transparent text-body-2 font-medium text-earth placeholder:text-earth/65 focus:outline-none"
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    searchInputRef.current?.focus();
+                  }}
+                  aria-label="Clear search text"
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-earth/60 hover:bg-surface-hover hover:text-earth"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              ) : null}
+            </form>
+
+            {searchOpen ? (
+              <div
+                role="region"
+                aria-label={`${portalName} quick navigation`}
+                className="fs-popover-in absolute inset-x-0 top-full z-top mx-auto mt-2.5 w-full max-w-lg overflow-hidden rounded-3xl border border-border-subtle bg-surface-card p-3 text-earth shadow-2xl"
+              >
+                <div className="mb-1.5 flex items-center justify-between px-3 py-1">
+                  <span className="font-display text-caption font-bold text-earth">
+                    Quick jump
+                  </span>
+                  {contextLabel ? (
+                    <span className="truncate text-micro font-medium text-earth/60">
+                      {contextLabel}
+                    </span>
+                  ) : null}
+                </div>
+                {searchableItems.length === 0 ? (
+                  <p className="px-3 py-4 text-center text-caption text-earth/65">
+                    No matching workspace sections.
+                  </p>
+                ) : (
+                  <div className="space-y-0.5">
+                    {searchableItems.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={`${item.to}-${item.label}`}
+                          type="button"
+                          onClick={() => {
+                            navigate(item.to);
+                            setSearchOpen(false);
+                          }}
+                          className="flex w-full items-center justify-between gap-3 rounded-full px-3.5 py-2 text-left text-body-2 font-medium text-earth transition-colors hover:bg-surface-hover"
+                        >
+                          <span className="flex items-center gap-2.5 truncate">
+                            <Icon className="h-4 w-4 shrink-0 text-earth/75" weight="duotone" aria-hidden="true" />
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          <span className="shrink-0 text-micro text-earth/55">{item.group}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </div>
+
+          {/* Right Slot: New listing + Profile + Right-panel toggle */}
+          <div className="flex shrink-0 items-center justify-end gap-2 md:w-44 lg:w-56">
+            {showNewListingButton ? (
+              <button
+                type="button"
+                onClick={() => navigate('/owner/listings?create=1')}
+                className="hidden h-9 items-center gap-1.5 rounded-full border border-earth/20 bg-surface-card px-3.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover sm:inline-flex"
+              >
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="hidden lg:inline">Add property</span>
+              </button>
+            ) : null}
+
+            {session ? (
+              <div className="flex items-center">
+                <button
+                  type="button"
+                  onClick={() => navigate(settingsRoute)}
+                  aria-label={`Account settings (${fullName})`}
+                  className="hidden h-9 items-center gap-2 rounded-full border border-earth/20 bg-surface-card pl-1 pr-3 text-caption font-semibold text-earth shadow-sm transition-all duration-base hover:border-earth/45 hover:bg-surface-hover active:scale-95 md:inline-flex"
+                >
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-olive text-nano font-bold text-on-brand">
+                    {avatarSrc ? (
+                      <img src={avatarSrc} alt={fullName} className="h-full w-full object-cover" />
+                    ) : (
+                      avatarInitial
+                    )}
+                  </span>
+                  <span className="max-w-28 truncate">{shortName}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleRightPanel}
+                  disabled={!hasRightPanel}
+                  tabIndex={hasRightPanel ? 0 : -1}
+                  aria-hidden={!hasRightPanel}
+                  aria-pressed={rightPanelOpen}
+                  aria-label={rightPanelOpen ? 'Close side panel' : 'Open side panel'}
+                  title={rightPanelOpen ? 'Close side panel' : 'Open side panel'}
+                  className={`fs-right-panel-shell hidden h-9 shrink-0 items-center justify-center overflow-hidden rounded-xl active:scale-95 lg:inline-flex ${
+                    hasRightPanel
+                      ? rightPanelOpen
+                        ? 'ml-2 w-9 border border-earth/20 bg-surface-card text-earth opacity-100 shadow-sm hover:bg-surface-hover'
+                        : 'ml-2 w-9 border border-transparent text-earth/65 opacity-100 hover:bg-surface-card/80 hover:text-earth'
+                      : 'pointer-events-none ml-0 w-0 border-0 opacity-0'
+                  }`}
+                >
+                  <PanelRight
+                    className="h-4 w-4 shrink-0"
+                    weight={rightPanelOpen ? 'duotone' : 'regular'}
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            ) : null}
+
+            {/* Mobile Hamburger Menu Button (< md where sidebar is hidden) */}
+            {session ? (
+              <div ref={menuRef} className="relative md:hidden">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchOpen(false);
+                    setMenuOpen((prev) => !prev);
+                  }}
                   aria-label={`${portalName} menu`}
                   aria-expanded={menuOpen}
                   aria-haspopup="menu"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-surface-muted text-earth transition-colors hover:bg-surface-hover sm:h-9 sm:w-9"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-earth/25 bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/50 hover:bg-surface-hover"
                 >
-                  <Menu className="h-4 w-4" aria-hidden="true" />
+                  <MenuTwoLine className="h-5 w-5" aria-hidden="true" />
                 </button>
 
                 {menuOpen ? (
                   <div
                     role="menu"
                     aria-label={`${portalName} menu options`}
-                    className="absolute right-0 top-full z-top mt-2.5 max-h-96 w-64 overflow-y-auto rounded-2xl border border-border-subtle bg-surface-card py-2 shadow-xl"
+                    className="fs-popover-in absolute right-0 top-full z-top mt-2.5 max-h-96 w-64 overflow-y-auto rounded-2xl border border-border-subtle bg-surface-card py-2 text-earth shadow-xl"
                   >
-                    {/* Group 1: Portal Primary Routes */}
                     <div className="space-y-0.5 px-1.5">
+                      {primarySectionLabel ? (
+                        <p className="px-3 pb-1 pt-0.5 text-nano font-bold uppercase tracking-wider text-earth/45">
+                          {primarySectionLabel}
+                        </p>
+                      ) : null}
                       {visibleNavItems.map((item) => {
                         const Icon = item.icon;
                         return (
@@ -233,132 +658,220 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                             role="menuitem"
                             onClick={() => setMenuOpen(false)}
                             className={({ isActive }) =>
-                              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption transition-colors ${
+                              `flex items-center gap-3 rounded-xl px-3 py-2 text-caption transition-colors ${
                                 isActive
                                   ? 'bg-ivory font-bold text-earth'
                                   : 'font-semibold text-earth hover:bg-surface-hover'
                               }`
                             }
                           >
-                            <Icon className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+                            <Icon className="h-4 w-4 shrink-0 text-earth/75" weight="duotone" aria-hidden="true" />
                             <span className="truncate">{item.label}</span>
                           </NavLink>
                         );
                       })}
                     </div>
 
-                    {/* Group 2: Marketplace & Alerts */}
-                    {visibleSecondaryItems.length > 0 ? (
-                      <>
-                        <div className="my-1.5 border-t border-border-subtle" />
-                        <div className="space-y-0.5 px-1.5">
-                          {visibleSecondaryItems.map((item) => {
-                            const Icon = item.icon;
-                            return (
-                              <NavLink
-                                key={item.to}
-                                to={item.to}
-                                end={item.end}
-                                role="menuitem"
-                                onClick={() => setMenuOpen(false)}
-                                className={({ isActive }) =>
-                                  `flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption transition-colors ${
-                                    isActive
-                                      ? 'bg-ivory font-bold text-earth'
-                                      : 'font-semibold text-earth hover:bg-surface-hover'
-                                  }`
-                                }
-                              >
-                                <Icon
-                                  className="h-4 w-4 shrink-0 text-earth/75"
-                                  aria-hidden="true"
-                                />
-                                <span className="truncate">{item.label}</span>
-                              </NavLink>
-                            );
-                          })}
-                        </div>
-                      </>
-                    ) : null}
-
-                    {/* Group 3: Account & Settings */}
-                    <div className="my-1.5 border-t border-border-subtle" />
-                    <div className="space-y-0.5 px-1.5">
-                      <Link
-                        to="/profile"
+                    <div className="mt-2 space-y-0.5 px-1.5">
+                      {secondarySectionLabel ? (
+                        <p className="px-3 pb-1 pt-0.5 text-nano font-bold uppercase tracking-wider text-earth/45">
+                          {secondarySectionLabel}
+                        </p>
+                      ) : null}
+                      {portalSecondaryItems.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <NavLink
+                            key={item.to}
+                            to={item.to}
+                            end={item.end}
+                            role="menuitem"
+                            onClick={() => setMenuOpen(false)}
+                            className={({ isActive }) =>
+                              `flex items-center gap-3 rounded-xl px-3 py-2 text-caption transition-colors ${
+                                isActive
+                                  ? 'bg-ivory font-bold text-earth'
+                                  : 'font-semibold text-earth hover:bg-surface-hover'
+                              }`
+                            }
+                          >
+                            <Icon className="h-4 w-4 shrink-0 text-earth/75" weight="duotone" aria-hidden="true" />
+                            <span className="truncate">{item.label}</span>
+                          </NavLink>
+                        );
+                      })}
+                      <NavLink
+                        to={settingsRoute}
                         role="menuitem"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                        className="flex items-center gap-3 rounded-xl px-3 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
                       >
-                        <UserCircle className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
-                        <span>Profile</span>
-                      </Link>
-                      <Link
-                        to="/profile"
-                        role="menuitem"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
-                      >
-                        <Settings className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
-                        <span>Account settings</span>
-                      </Link>
-                      <Link
-                        to="/privacy"
-                        role="menuitem"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
-                      >
-                        <HelpCircle className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
-                        <span>Privacy &amp; Help</span>
-                      </Link>
+                        <Settings className="h-4 w-4 shrink-0 text-earth/75" weight="duotone" aria-hidden="true" />
+                        <span>Settings</span>
+                      </NavLink>
                     </div>
 
-                    {/* Group 4: Browse Stays Promo Card */}
-                    <div className="my-1.5 border-t border-border-subtle" />
-                    <div className="px-1.5">
-                      <Link
-                        to="/"
+                    <div className="mt-2 space-y-1.5 px-2 pt-1">
+                      <button
+                        type="button"
                         role="menuitem"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-hover"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          navigate('/');
+                        }}
+                        className="flex w-full items-center gap-3 rounded-full bg-status-info-border px-3.5 py-2 text-left text-caption font-semibold text-earth transition-colors hover:bg-status-info-fg hover:text-on-brand"
                       >
-                        <div className="min-w-0">
-                          <p className="text-caption font-bold text-earth">Browse stays</p>
-                          <p className="text-nano text-earth/65">
-                            Explore verified stays across Ghana.
-                          </p>
-                        </div>
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-ivory text-terracotta-dark">
-                          <Compass className="h-4 w-4" aria-hidden="true" />
-                        </span>
-                      </Link>
-                    </div>
-
-                    {/* Group 5: Log Out */}
-                    <div className="my-1.5 border-t border-border-subtle" />
-                    <div className="px-1.5">
+                        <Compass className="h-4 w-4 shrink-0" weight="duotone" aria-hidden="true" />
+                        <span>{switchLabel}</span>
+                      </button>
                       <button
                         type="button"
                         role="menuitem"
                         onClick={() => void handleSignOut()}
-                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-caption font-semibold text-status-error-fg transition-colors hover:bg-status-error-bg/40"
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-caption font-semibold text-status-error-fg transition-colors hover:bg-status-error-bg/40"
                       >
-                        <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <LogOut className="h-4 w-4 shrink-0" weight="duotone" aria-hidden="true" />
                         <span>Log out</span>
                       </button>
                     </div>
                   </div>
                 ) : null}
               </div>
-            </div>
-          ) : null}
-        </div>
-      </header>
+            ) : null}
+          </div>
+        </header>
 
-      {/* Full-Width Portal Content */}
-      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 py-3.5 pb-20 sm:px-6 sm:py-7 sm:pb-10">
-        {children ?? <Outlet />}
-      </main>
+        {/* Workspace Split Body: Optional Second Sidebar + Main Content */}
+        <div className="flex min-h-0 flex-1 items-stretch">
+          {activeSubnav ? (
+            <aside
+              aria-label={activeSubnav.ariaLabel}
+              className="fs-sidebar-panel sticky top-navbar z-raised hidden w-48 shrink-0 flex-col bg-ivory/45 px-3 py-5 md:flex lg:w-52"
+            >
+              <nav aria-label={activeSubnav.ariaLabel} className="flex min-h-0 flex-1 flex-col">
+                <div className="min-h-0 space-y-1 overflow-y-auto pr-0.5">
+                  {activeSubnav.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = activeSubnav.activeId === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => activeSubnav.onSelect(item.id)}
+                        className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-body-2 transition-all ${
+                          active
+                            ? 'border-border-subtle/75 bg-surface-card font-semibold text-earth shadow-sm'
+                            : 'border-transparent font-medium text-earth/75 hover:bg-surface-card/70 hover:text-earth'
+                        }`}
+                      >
+                        {Icon ? (
+                          <Icon
+                            className={`h-4 w-4 shrink-0 ${active ? 'text-earth' : 'text-earth/65'}`}
+                            weight={active ? 'duotone' : 'regular'}
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                        <span className="truncate">{item.label}</span>
+                        {item.badge !== undefined ? (
+                          <span
+                            className={`ml-auto rounded-full px-2 py-0.5 text-nano font-bold ${
+                              active
+                                ? 'bg-ivory text-earth'
+                                : 'bg-surface-muted text-earth/70'
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activeSubnav.footerAction ? (
+                  <div className="mt-auto shrink-0 pt-3">
+                    <button
+                      type="button"
+                      disabled={activeSubnav.footerAction.disabled}
+                      onClick={activeSubnav.footerAction.onClick}
+                      className="flex w-full items-center justify-center rounded-xl border border-border-subtle bg-surface-card px-3 py-2 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {activeSubnav.footerAction.label}
+                    </button>
+                  </div>
+                ) : null}
+              </nav>
+            </aside>
+          ) : null}
+
+          <main className="relative min-w-0 flex-1 px-4 py-5 pb-24 sm:px-6 sm:py-6 sm:pb-10 lg:px-8">
+            <ScopedRouteLoader />
+            {activeSubnav ? (
+              <div
+                aria-label={activeSubnav.ariaLabel}
+                className="mb-4 flex items-center gap-1.5 overflow-x-auto pb-1 md:hidden"
+              >
+                {activeSubnav.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeSubnav.activeId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => activeSubnav.onSelect(item.id)}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-caption font-semibold transition-colors ${
+                        active
+                          ? 'border-earth bg-earth text-on-brand'
+                          : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
+                      }`}
+                    >
+                      {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : null}
+                      <span>{item.label}</span>
+                      {item.badge !== undefined ? (
+                        <span className="rounded-full bg-ivory/25 px-1.5 py-0.5 text-nano font-bold">
+                          {item.badge}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+                {activeSubnav.footerAction ? (
+                  <button
+                    type="button"
+                    disabled={activeSubnav.footerAction.disabled}
+                    onClick={activeSubnav.footerAction.onClick}
+                    className="ml-auto inline-flex shrink-0 items-center rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {activeSubnav.footerAction.label}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="relative min-w-0">
+              {exitingLayer ? (
+                <div
+                  key={exitingLayer.key}
+                  aria-hidden="true"
+                  className="fs-route-fade-out pointer-events-none absolute inset-x-0 top-0"
+                >
+                  <PortalExitingContext.Provider value={true}>
+                    {exitingLayer.node}
+                  </PortalExitingContext.Provider>
+                </div>
+              ) : null}
+              <div
+                key={normalizedPath}
+                className={`fs-route-fade-in relative z-raised ${exitingLayer ? 'has-exit' : ''}`}
+              >
+                {liveContent}
+              </div>
+            </div>
+          </main>
+        </div>
+      </div>
 
       {/* Floating Raised Mobile Bottom Navigation Pill (< sm) */}
       {mobileBottomItems.length > 0 ? (
@@ -376,11 +889,13 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                   end={item.end}
                   className={({ isActive }) =>
                     `relative flex flex-col items-center justify-center gap-0.5 whitespace-nowrap px-2 py-1 text-nano font-medium transition-colors ${
-                      isActive ? 'font-semibold text-terracotta-dark' : 'text-earth/65 hover:text-earth'
+                      isActive
+                        ? 'font-semibold text-terracotta-dark'
+                        : 'text-earth/65 hover:text-earth'
                     }`
                   }
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <Icon className="h-3.5 w-3.5 shrink-0" weight="duotone" aria-hidden="true" />
                   <span>{item.mobileLabel ?? item.shortLabel ?? item.label}</span>
                 </NavLink>
               );

@@ -12,8 +12,12 @@ import {
   ShieldAlert,
   ShieldCheck,
   XCircle,
-} from 'lucide-react';
-import { EmptyState, InlineError, SkeletonCard, useToast } from '../../components/ui';
+} from '../../components/icons';
+import { AdminListSkeleton } from '../../components/PortalShimmers';
+import { usePortalSubnav } from '../../components/portalSubnavStore';
+import { useRouteLoadingGate } from '../../components/routeLoaderStore';
+import { EmptyState, InlineError, useToast } from '../../components/ui';
+import { invalidateCache, readCache, writeCache } from '../../lib/resourceCache';
 import { useAuth } from '../identity';
 import { formatGhsPesewas } from '../listing';
 import { fetchPrivateSignedUrl } from '../media';
@@ -81,13 +85,20 @@ export const AdminReviewsPage: React.FC = () => {
 
   const [statusTab, setStatusTab] = useState<ReviewQueueStatusTab>('PENDING');
   const [kindFilter, setKindFilter] = useState<'ALL' | ReviewEntityKind>('ALL');
+  const queueCacheKey = `admin:reviews:${kindFilter}:${statusTab}`;
+  const initialQueueCached = readCache<ReviewQueueItem[]>(queueCacheKey);
 
-  const [loadingQueue, setLoadingQueue] = useState(true);
+  const [loadingQueue, setLoadingQueue] = useState(
+    !initialQueueCached && Boolean(session?.access_token),
+  );
   const [queueError, setQueueError] = useState<string | null>(null);
-  const [queue, setQueue] = useState<ReviewQueueItem[]>([]);
+  const [queue, setQueue] = useState<ReviewQueueItem[]>(() => initialQueueCached ?? []);
 
   const [selectedKey, setSelectedKey] = useState<{ kind: ReviewEntityKind; id: string } | null>(
-    null,
+    () =>
+      initialQueueCached && initialQueueCached.length > 0
+        ? { kind: initialQueueCached[0].kind, id: initialQueueCached[0].id }
+        : null,
   );
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [detail, setDetail] = useState<ReviewDetailResponse | null>(null);
@@ -103,29 +114,52 @@ export const AdminReviewsPage: React.FC = () => {
   const canDecide = hasPermission('admin.review.decide');
   const canModerate = hasPermission('admin.listing.moderate');
 
-  const loadQueue = useCallback(async () => {
-    const token = session?.access_token;
-    if (!token) return;
-    setLoadingQueue(true);
-    setQueueError(null);
-    try {
-      const items = await fetchAdminReviewQueue(token, {
-        kind: kindFilter,
-        status: statusTab,
-      });
-      setQueue(items);
-      setSelectedKey((prev) => {
-        if (prev && items.some((i) => i.id === prev.id && i.kind === prev.kind)) {
-          return prev;
+  useRouteLoadingGate(loadingQueue);
+
+  const loadQueue = useCallback(
+    async (force = false) => {
+      const token = session?.access_token;
+      if (!token) {
+        setLoadingQueue(false);
+        return;
+      }
+      if (!force) {
+        const cached = readCache<ReviewQueueItem[]>(queueCacheKey);
+        if (cached) {
+          setQueue(cached);
+          setSelectedKey((prev) => {
+            if (prev && cached.some((i) => i.id === prev.id && i.kind === prev.kind)) {
+              return prev;
+            }
+            return cached.length > 0 ? { kind: cached[0].kind, id: cached[0].id } : null;
+          });
+          setLoadingQueue(false);
+          return;
         }
-        return items.length > 0 ? { kind: items[0].kind, id: items[0].id } : null;
-      });
-    } catch (err) {
-      setQueueError(err instanceof Error ? err.message : 'Unable to load review queue.');
-    } finally {
-      setLoadingQueue(false);
-    }
-  }, [session?.access_token, kindFilter, statusTab]);
+      }
+      setLoadingQueue(true);
+      setQueueError(null);
+      try {
+        const items = await fetchAdminReviewQueue(token, {
+          kind: kindFilter,
+          status: statusTab,
+        });
+        writeCache(queueCacheKey, items);
+        setQueue(items);
+        setSelectedKey((prev) => {
+          if (prev && items.some((i) => i.id === prev.id && i.kind === prev.kind)) {
+            return prev;
+          }
+          return items.length > 0 ? { kind: items[0].kind, id: items[0].id } : null;
+        });
+      } catch (err) {
+        setQueueError(err instanceof Error ? err.message : 'Unable to load review queue.');
+      } finally {
+        setLoadingQueue(false);
+      }
+    },
+    [queueCacheKey, session?.access_token, kindFilter, statusTab],
+  );
 
   useEffect(() => {
     void loadQueue();
@@ -213,7 +247,10 @@ export const AdminReviewsPage: React.FC = () => {
         title: 'Decision recorded',
         message: `Updated status to ${updated.status}. Owner notified and audit log updated.`,
       });
-      await loadQueue();
+      invalidateCache('admin:reviews:');
+      invalidateCache('admin:dashboard:');
+      invalidateCache('admin:audit:');
+      await loadQueue(true);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to submit review decision.');
     } finally {
@@ -248,7 +285,10 @@ export const AdminReviewsPage: React.FC = () => {
             ? 'Listing removed from public guest search, audited, and owner notified.'
             : 'Listing restored to public guest search, audited, and owner notified.',
       });
-      await loadQueue();
+      invalidateCache('admin:reviews:');
+      invalidateCache('admin:dashboard:');
+      invalidateCache('admin:audit:');
+      await loadQueue(true);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to moderate listing.');
     } finally {
@@ -265,21 +305,23 @@ export const AdminReviewsPage: React.FC = () => {
   const canRestoreListing =
     canModerate && detail?.kind === 'LISTING' && detail.status === 'SUSPENDED';
 
+  usePortalSubnav({
+    ariaLabel: 'Review queue status',
+    items: STATUS_TABS.map((tab) => ({ id: tab.key, label: tab.label })),
+    activeId: statusTab,
+    onSelect: (id) => setStatusTab(id as ReviewQueueStatusTab),
+  });
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-heading-2 font-bold text-earth">
-            Admin Approval Queue
-          </h1>
-          <p className="mt-1 text-body-2 text-earth/75">
-            Review owner verifications and submitted listings before publication. Every decision is audited and notifies the owner.
-          </p>
-        </div>
+        <p className="text-body-2 text-earth/70">
+          Review owner verifications and submitted listings before publication. Every decision is audited and notifies the owner.
+        </p>
 
         <button
           type="button"
-          onClick={() => void loadQueue()}
+          onClick={() => void loadQueue(true)}
           className="inline-flex min-h-touch items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth hover:bg-surface-hover"
         >
           <RefreshCw className="h-4 w-4 text-olive" aria-hidden="true" />
@@ -287,61 +329,32 @@ export const AdminReviewsPage: React.FC = () => {
         </button>
       </div>
 
-      {/* Status & Kind Filters */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Review queue status">
-          {STATUS_TABS.map((tab) => {
-            const active = statusTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setStatusTab(tab.key)}
-                className={`min-h-touch rounded-full border px-4 py-1.5 text-caption font-semibold transition-colors ${
-                  active
-                    ? 'border-olive bg-olive text-on-brand'
-                    : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap gap-2" aria-label="Filter by submission type">
-          {KIND_FILTERS.map((f) => {
-            const active = kindFilter === f.key;
-            return (
-              <button
-                key={f.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setKindFilter(f.key)}
-                className={`min-h-touch rounded-xl border px-3 py-1.5 text-caption font-semibold transition-colors ${
-                  active
-                    ? 'border-earth bg-earth text-on-brand'
-                    : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
-                }`}
-              >
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
+      {/* Kind Filters */}
+      <div className="flex flex-wrap gap-2" aria-label="Filter by submission type">
+        {KIND_FILTERS.map((f) => {
+          const active = kindFilter === f.key;
+          return (
+            <button
+              key={f.key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setKindFilter(f.key)}
+              className={`min-h-touch rounded-xl border px-3 py-1.5 text-caption font-semibold transition-colors ${
+                active
+                  ? 'border-earth bg-earth text-on-brand'
+                  : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
+              }`}
+            >
+              {f.label}
+            </button>
+          );
+        })}
       </div>
 
       {queueError ? <InlineError id={queueErrorId} message={queueError} /> : null}
 
       {loadingQueue ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <SkeletonCard />
-          <div className="lg:col-span-2">
-            <SkeletonCard />
-          </div>
-        </div>
+        <AdminListSkeleton rows={4} />
       ) : queue.length === 0 ? (
         <EmptyState
           icon={ShieldCheck}
@@ -400,7 +413,7 @@ export const AdminReviewsPage: React.FC = () => {
           {/* Detailed Inspector */}
           <section className="space-y-5 lg:col-span-2">
             {loadingDetail ? (
-              <SkeletonCard />
+              <AdminListSkeleton rows={2} />
             ) : !detail ? (
               <EmptyState
                 icon={FileCheck2}

@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2 } from '../../components/icons';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiClientError } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { resolveHomeRoute, useAuth } from './AuthContext';
+import { canAccessAdminPortal, canAccessOwnerPortal } from './permissions';
 
 type CallbackState = 'verifying' | 'success' | 'error';
 
 export const AuthCallbackPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { provisionAccount } = useAuth();
+  const { becomeOwner, provisionAccount } = useAuth();
   const [state, setState] = useState<CallbackState>('verifying');
   const [errorMessage, setErrorMessage] = useState<string>(
     'This verification link has expired or is invalid.',
@@ -60,9 +61,17 @@ export const AuthCallbackPage: React.FC = () => {
           throw new Error('This verification link has expired or has already been used.');
         }
 
+        const roleIntent = searchParams.get('role')?.trim().toLowerCase();
         let homeRoute = '/';
         try {
-          const ctx = await provisionAccount(accessToken);
+          let ctx = await provisionAccount(accessToken);
+          if (
+            roleIntent === 'owner' &&
+            !canAccessOwnerPortal(ctx) &&
+            !canAccessAdminPortal(ctx)
+          ) {
+            ctx = await becomeOwner(accessToken);
+          }
           homeRoute = resolveHomeRoute(ctx);
         } catch (apiErr) {
           if (apiErr instanceof ApiClientError && apiErr.status === 403) {
@@ -93,7 +102,7 @@ export const AuthCallbackPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [navigate, provisionAccount, searchParams]);
+  }, [becomeOwner, navigate, provisionAccount, searchParams]);
 
   return (
     <div className="mx-auto w-full max-w-md">

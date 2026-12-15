@@ -1,16 +1,16 @@
 import {
   Bell,
   Building2,
-  CalendarDays,
+  CalendarCheck2,
   ClipboardCheck,
   FileSearch,
   Heart,
+  HouseLine,
   LayoutDashboard,
   Search,
   Settings,
-  ShieldCheck,
-  Users,
-} from 'lucide-react';
+  UsersThree,
+} from '../components/icons';
 import type { PortalNavItem } from '../components/PortalShell';
 import type { PlatformRole, SessionContext } from '../features/identity';
 
@@ -45,7 +45,7 @@ export function buildUnifiedPortalConfig(params: {
       portalBadge: 'Admin',
       contextLabel: 'Platform Governance',
       primarySectionLabel: 'Administration',
-      secondarySectionLabel: 'Marketplace',
+      secondarySectionLabel: 'Account',
       navItems: [
         {
           to: '/admin',
@@ -66,7 +66,7 @@ export function buildUnifiedPortalConfig(params: {
           to: '/admin/users',
           label: 'Users',
           shortLabel: 'Users',
-          icon: Users,
+          icon: UsersThree,
           requiredPermissions: ['admin.user.read'],
         },
         {
@@ -93,7 +93,7 @@ export function buildUnifiedPortalConfig(params: {
           end: true,
         },
         {
-          to: '/notifications',
+          to: '/admin/notifications',
           label: 'Notifications',
           shortLabel: 'Alerts',
           icon: Bell,
@@ -108,8 +108,8 @@ export function buildUnifiedPortalConfig(params: {
       portalName: 'Owner Portal',
       portalBadge: role === 'STAFF' ? 'Staff' : 'Owner',
       contextLabel: orgName ?? 'Owner Workspace',
-      primarySectionLabel: 'Main',
-      secondarySectionLabel: 'Marketplace',
+      primarySectionLabel: 'Property Management',
+      secondarySectionLabel: 'Account & Team',
       navItems: [
         {
           to: '/owner',
@@ -122,27 +122,19 @@ export function buildUnifiedPortalConfig(params: {
         },
         {
           to: '/owner/listings',
-          label: 'My Listings',
-          shortLabel: 'Listings',
-          mobileLabel: 'Stays',
-          icon: Building2,
+          label: 'My Properties',
+          shortLabel: 'Properties',
+          mobileLabel: 'Properties',
+          icon: HouseLine,
           requiredPermissions: ['listing.read'],
         },
         {
           to: '/owner/calendar',
-          label: 'Availability',
+          label: 'Calendar',
           shortLabel: 'Calendar',
-          mobileLabel: 'Dates',
-          icon: CalendarDays,
+          mobileLabel: 'Calendar',
+          icon: CalendarCheck2,
           requiredPermissions: ['availability.read'],
-        },
-        {
-          to: '/owner/verification',
-          label: 'Verification',
-          shortLabel: 'Verification',
-          mobileLabel: 'Verify',
-          icon: ShieldCheck,
-          requiredPermissions: ['verification.read'],
         },
       ],
       secondaryItems: [
@@ -150,7 +142,7 @@ export function buildUnifiedPortalConfig(params: {
           to: '/owner/org',
           label: 'Team & Org',
           shortLabel: 'Team',
-          icon: Users,
+          icon: UsersThree,
           requiredPermissions: ['org.staff.manage'],
         },
         {
@@ -167,7 +159,7 @@ export function buildUnifiedPortalConfig(params: {
           icon: Heart,
         },
         {
-          to: '/notifications',
+          to: '/owner/notifications',
           label: 'Notifications',
           shortLabel: 'Alerts',
           icon: Bell,
@@ -181,8 +173,8 @@ export function buildUnifiedPortalConfig(params: {
     portalName: 'Guest Portal',
     portalBadge: 'Guest',
     contextLabel: 'Personal Account',
-    primarySectionLabel: 'Main',
-    secondarySectionLabel: 'Hosting',
+    primarySectionLabel: 'Accommodation',
+    secondarySectionLabel: 'Account',
     navItems: [
       {
         to: '/',
@@ -209,7 +201,7 @@ export function buildUnifiedPortalConfig(params: {
       {
         to: '/profile?tab=organisation',
         label: 'List Your Property',
-        shortLabel: 'Host',
+        shortLabel: 'Owner',
         icon: Building2,
       },
     ],

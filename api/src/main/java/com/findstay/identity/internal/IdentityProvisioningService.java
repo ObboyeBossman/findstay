@@ -15,7 +15,9 @@ import com.findstay.shared.security.OrgMembership;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -47,6 +49,7 @@ class IdentityProvisioningService {
     private final SupabaseAuthLookupClient supabaseAuthLookup;
     private final OrganizationAccessApi organizationAccess;
     private final Clock clock;
+    private final TransactionTemplate txTemplate;
 
     IdentityProvisioningService(
             UserAccountRepository accounts,
@@ -55,7 +58,8 @@ class IdentityProvisioningService {
             DomainEventPublisher events,
             SupabaseAuthLookupClient supabaseAuthLookup,
             OrganizationAccessApi organizationAccess,
-            Clock clock) {
+            Clock clock,
+            PlatformTransactionManager transactionManager) {
         this.accounts = accounts;
         this.profiles = profiles;
         this.roles = roles;
@@ -63,6 +67,7 @@ class IdentityProvisioningService {
         this.supabaseAuthLookup = supabaseAuthLookup;
         this.organizationAccess = organizationAccess;
         this.clock = clock;
+        this.txTemplate = new TransactionTemplate(transactionManager);
     }
 
     @Transactional(readOnly = true)
@@ -80,10 +85,27 @@ class IdentityProvisioningService {
                 .orElseGet(() -> new AccountLookupResponse(false, null));
     }
 
-    @Transactional
     SessionContextResponse provisionOrGet(Jwt jwt) {
         UUID userId = parseSubject(jwt);
+        try {
+            return txTemplate.execute(status -> provisionOrGetInTx(userId, jwt));
+        } catch (DataIntegrityViolationException ex) {
+            return txTemplate.execute(status -> {
+                UserAccount raceAccount = accounts.findById(userId).orElse(null);
+                if (raceAccount != null) {
+                    ensureActive(raceAccount);
+                    UserProfile raceProfile = profiles.findById(userId)
+                            .orElseGet(() -> createDefaultProfile(
+                                    userId, jwt, raceAccount.getEmail(), clock.instant()));
+                    maybeAutoCreateOwnerOrg(raceAccount, raceProfile, jwt);
+                    return toSessionContext(raceAccount, raceProfile);
+                }
+                throw new AppException(ErrorCode.CONFLICT, "An account with this email already exists");
+            });
+        }
+    }
 
+    private SessionContextResponse provisionOrGetInTx(UUID userId, Jwt jwt) {
         UserAccount existing = accounts.findById(userId).orElse(null);
         if (existing != null) {
             ensureActive(existing);
@@ -188,20 +210,8 @@ class IdentityProvisioningService {
                 DEFAULT_LANGUAGE,
                 now);
 
-        try {
-            accounts.saveAndFlush(newAccount);
-            profiles.saveAndFlush(newProfile);
-        } catch (DataIntegrityViolationException ex) {
-            UserAccount raceAccount = accounts.findById(userId).orElse(null);
-            if (raceAccount != null) {
-                ensureActive(raceAccount);
-                UserProfile raceProfile = profiles.findById(userId)
-                        .orElseGet(() -> createDefaultProfile(userId, jwt, raceAccount.getEmail(), now));
-                maybeAutoCreateOwnerOrg(raceAccount, raceProfile, jwt);
-                return toSessionContext(raceAccount, raceProfile);
-            }
-            throw new AppException(ErrorCode.CONFLICT, "An account with this email already exists");
-        }
+        accounts.saveAndFlush(newAccount);
+        profiles.saveAndFlush(newProfile);
 
         events.publish(new UserRegisteredEvent(events.newMeta(), userId, email));
         maybeAutoCreateOwnerOrg(newAccount, newProfile, jwt);

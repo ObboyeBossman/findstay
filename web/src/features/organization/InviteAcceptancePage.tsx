@@ -7,7 +7,7 @@ import {
   RefreshCw,
   UserPlus,
   XCircle,
-} from 'lucide-react';
+} from '../../components/icons';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BrandMark } from '../../components/BrandMark';
 import { StatusBadge } from '../../components/StatusBadge';

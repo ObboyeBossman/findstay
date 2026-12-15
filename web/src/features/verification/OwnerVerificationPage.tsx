@@ -7,11 +7,13 @@ import {
   FileCheck2,
   Lock,
   RefreshCw,
-  ShieldCheck,
   Upload,
   XCircle,
-} from 'lucide-react';
-import { InlineError, SkeletonCard, useToast } from '../../components/ui';
+} from '../../components/icons';
+import { OwnerVerificationSkeleton } from '../../components/PortalShimmers';
+import { useRouteLoadingGate } from '../../components/routeLoaderStore';
+import { InlineError, useToast } from '../../components/ui';
+import { invalidateCache, readCache, writeCache } from '../../lib/resourceCache';
 import { useAuth } from '../identity';
 import {
   confirmMediaUpload,
@@ -123,20 +125,47 @@ export const OwnerVerificationPage: React.FC = () => {
   const fileInputRefs = useRef<Partial<Record<VerificationDocumentType, HTMLInputElement | null>>>({});
 
   const token = session?.access_token ?? '';
+  const cacheKey = `owner:verification:${session?.user.id ?? 'anon'}`;
+  const initialCached = readCache<OwnerVerificationStatusResponse>(cacheKey);
 
-  const loadStatus = useCallback(async () => {
-    if (!token) return;
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const data = await fetchOwnerVerificationStatus(token);
-      setStatusData(data);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Unable to load verification status.');
-    } finally {
+  useEffect(() => {
+    if (initialCached) {
+      setStatusData(initialCached);
       setLoading(false);
     }
-  }, [token]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useRouteLoadingGate(loading);
+
+  const loadStatus = useCallback(
+    async (force = false) => {
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+      if (!force) {
+        const cached = readCache<OwnerVerificationStatusResponse>(cacheKey);
+        if (cached) {
+          setStatusData(cached);
+          setLoading(false);
+          return;
+        }
+      }
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const data = await fetchOwnerVerificationStatus(token);
+        setStatusData(data);
+        writeCache(cacheKey, data);
+      } catch (err) {
+        setLoadError(err instanceof Error ? err.message : 'Unable to load verification status.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [cacheKey, token],
+  );
 
   useEffect(() => {
     void loadStatus();
@@ -276,7 +305,11 @@ export const OwnerVerificationPage: React.FC = () => {
           title: 'Verification submitted',
           message: 'Our review team will inspect your documents shortly.',
         });
-        await loadStatus();
+        invalidateCache('owner:verification:');
+        invalidateCache('owner:org:');
+        invalidateCache('owner:workspace:');
+        invalidateCache('owner:listings:');
+        await loadStatus(true);
       } catch (err) {
         setFormError(err instanceof Error ? err.message : 'Unable to submit verification.');
       } finally {
@@ -328,7 +361,11 @@ export const OwnerVerificationPage: React.FC = () => {
         title: 'Verification resubmitted',
         message: 'Your updated documents are back in the review queue.',
       });
-      await loadStatus();
+      invalidateCache('owner:verification:');
+      invalidateCache('owner:org:');
+      invalidateCache('owner:workspace:');
+      invalidateCache('owner:listings:');
+      await loadStatus(true);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unable to resubmit verification.');
     } finally {
@@ -337,34 +374,25 @@ export const OwnerVerificationPage: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <section className="space-y-4">
-        <SkeletonCard />
-        <SkeletonCard />
-      </section>
-    );
+    return <OwnerVerificationSkeleton />;
   }
 
   return (
-    <section className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-border-subtle bg-surface-card p-6 shadow-sm">
+    <section className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-sm sm:p-8">
+      {/* Clean Header Bar */}
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border-subtle/75 pb-6">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 text-caption font-semibold uppercase tracking-wider text-olive">
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-            Owner Identity &amp; Property Verification
-          </div>
-          <h1 className="font-display text-heading-2 font-bold text-earth">
-            Verification Centre
-          </h1>
-          <p className="max-w-2xl text-body-2 text-earth/80">
-            Verify your identity and property management credentials once to publish listings across
-            Takoradi and Ghana. Your Ghana Card number is AES-256 encrypted at rest under Ghana Data
-            Protection Act 843.
+          <h2 className="font-display text-heading-5 font-bold text-earth">
+            Owner Verification
+          </h2>
+          <p className="max-w-xl text-caption text-earth/65 sm:text-body-2">
+            Verify your identity and property ownership credentials once before publishing listings.
+            Ghana Card numbers are AES-256 encrypted at rest under Act 843.
           </p>
         </div>
 
         <span
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-label font-semibold ${statusBadgeStyle(
+          className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-caption font-semibold ${statusBadgeStyle(
             caseStatus,
           )}`}
         >
@@ -379,44 +407,48 @@ export const OwnerVerificationPage: React.FC = () => {
           ) : (
             <Lock className="h-4 w-4" aria-hidden="true" />
           )}
-          {statusDisplayLabel(caseStatus)}
+          <span>{statusDisplayLabel(caseStatus)}</span>
         </span>
       </header>
 
-      {loadError ? <InlineError id="verification-load-error" message={loadError} /> : null}
+      {loadError ? (
+        <div className="mt-6">
+          <InlineError id="verification-load-error" message={loadError} />
+        </div>
+      ) : null}
 
       {currentCase ? (
-        <div className="rounded-2xl border border-border-subtle bg-surface-card p-6 shadow-sm">
-          <h2 className="text-heading-4 font-semibold text-earth">Status Tracker</h2>
-          <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-xl bg-surface-muted/50 p-3">
-              <dt className="text-caption text-earth/70">Ghana Card (Masked)</dt>
-              <dd className="mt-1 font-mono text-body-1 font-semibold text-earth">
+        <div className="mt-6 rounded-2xl bg-ivory/80 p-5">
+          <h3 className="font-display text-body-2 font-bold text-earth">Status Tracker</h3>
+          <dl className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <dt className="text-micro font-medium text-earth/60">Ghana Card (Masked)</dt>
+              <dd className="mt-1 font-mono text-body-2 font-semibold text-earth">
                 {currentCase.maskedGhanaCardNumber}
               </dd>
             </div>
-            <div className="rounded-xl bg-surface-muted/50 p-3">
-              <dt className="text-caption text-earth/70">Submitted (Accra)</dt>
-              <dd className="mt-1 text-body-2 font-medium text-earth">
+            <div>
+              <dt className="text-micro font-medium text-earth/60">Submitted (Accra)</dt>
+              <dd className="mt-1 text-caption font-medium text-earth">
                 {formatAccraTimestamp(currentCase.submittedAt)}
               </dd>
             </div>
-            <div className="rounded-xl bg-surface-muted/50 p-3">
-              <dt className="text-caption text-earth/70">Last Decision (Accra)</dt>
-              <dd className="mt-1 text-body-2 font-medium text-earth">
+            <div>
+              <dt className="text-micro font-medium text-earth/60">Last Decision (Accra)</dt>
+              <dd className="mt-1 text-caption font-medium text-earth">
                 {formatAccraTimestamp(currentCase.decidedAt)}
               </dd>
             </div>
           </dl>
 
           {currentCase.decisions.length > 0 ? (
-            <div className="mt-4 rounded-xl border border-border-subtle bg-surface-muted/40 p-4">
-              <h3 className="text-label font-semibold text-earth">Latest Reviewer Notes</h3>
+            <div className="mt-4 border-t border-border-subtle/75 pt-4">
+              <h4 className="text-caption font-semibold text-earth">Latest Reviewer Notes</h4>
               {currentCase.decisions[0].reason ? (
-                <p className="mt-1 text-body-2 text-earth">{currentCase.decisions[0].reason}</p>
+                <p className="mt-1 text-caption text-earth/85">{currentCase.decisions[0].reason}</p>
               ) : null}
               {currentCase.decisions[0].corrections.length > 0 ? (
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-body-2 text-earth">
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-caption text-earth/85">
                   {currentCase.decisions[0].corrections.map((item, idx) => (
                     <li key={idx}>{item}</li>
                   ))}
@@ -427,21 +459,23 @@ export const OwnerVerificationPage: React.FC = () => {
         </div>
       ) : null}
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
+      <form onSubmit={(e) => void handleSubmit(e)} className="mt-7 space-y-8">
         {isEditable ? (
-          <div className="rounded-2xl border border-border-subtle bg-surface-card p-6 shadow-sm">
-            <h2 className="text-heading-4 font-semibold text-earth">
-              Step 1 — Ghana Card Number
-            </h2>
-            <p className="mt-1 text-caption text-earth/75">
-              {isResubmitMode
-                ? 'Leave blank to keep your encrypted Ghana Card number on file, or enter a corrected number.'
-                : 'Required format: GHA-XXXXXXXXX-X (encrypted immediately with AES-256-GCM; never returned in plaintext).'}
-            </p>
-            <div className="mt-4 max-w-md">
+          <div className="space-y-3">
+            <div>
+              <h3 className="font-display text-body-1 font-semibold text-earth">
+                Ghana Card Number
+              </h3>
+              <p className="mt-0.5 text-caption text-earth/65">
+                {isResubmitMode
+                  ? 'Leave blank to keep your encrypted Ghana Card number on file, or enter a corrected number.'
+                  : 'Required format: GHA-XXXXXXXXX-X (encrypted immediately; never stored in plaintext).'}
+              </p>
+            </div>
+            <div className="max-w-md">
               <label
                 htmlFor={cardInputId}
-                className="block text-label font-semibold text-earth"
+                className="mb-2 block text-caption font-semibold text-earth"
               >
                 Ghana Card Number {!isResubmitMode ? '*' : '(optional update)'}
               </label>
@@ -457,7 +491,7 @@ export const OwnerVerificationPage: React.FC = () => {
                 autoComplete="off"
                 aria-invalid={Boolean(cardError)}
                 aria-describedby={cardError ? cardErrorId : undefined}
-                className="mt-1 w-full rounded-xl border border-border-default bg-surface-card px-4 py-3 font-mono text-body-1 text-earth focus-visible:outline-offset-2"
+                className="min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-4 py-2.5 font-mono text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
               />
               {cardError ? (
                 <div className="mt-2">
@@ -468,10 +502,16 @@ export const OwnerVerificationPage: React.FC = () => {
           </div>
         ) : null}
 
-        <div className="space-y-4">
-          <h2 className="text-heading-4 font-semibold text-earth">
-            {isEditable ? 'Step 2 — Required Verification Documents' : 'Submitted Verification Documents'}
-          </h2>
+        <div className={isEditable ? 'space-y-4 border-t border-border-subtle/75 pt-7' : 'space-y-4'}>
+          <div>
+            <h3 className="font-display text-body-1 font-semibold text-earth">
+              {isEditable ? 'Verification Documents' : 'Submitted Verification Documents'}
+            </h3>
+            <p className="mt-0.5 text-caption text-earth/65">
+              Upload clear JPG, PNG, WebP, or PDF scans (max 5 MB each).
+            </p>
+          </div>
+
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             {REQUIRED_VERIFICATION_DOCS.map((docType) => {
               const existing = existingDocMap[docType];
@@ -484,27 +524,27 @@ export const OwnerVerificationPage: React.FC = () => {
               return (
                 <div
                   key={docType}
-                  className="flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface-card p-5 shadow-sm"
+                  className="flex flex-col justify-between rounded-2xl border border-border-subtle bg-ivory/50 p-5"
                 >
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-heading-5 font-semibold text-earth">
+                      <h4 className="font-display text-body-2 font-semibold text-earth">
                         {getDocumentLabel(docType)}
-                      </h3>
+                      </h4>
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-0.5 text-nano font-bold uppercase tracking-wider ${
                           draft
                             ? 'bg-olive/15 text-olive'
                             : existing
                               ? statusBadgeStyle(existing.status)
-                              : 'bg-surface-muted text-earth'
+                              : 'bg-surface-card text-earth/75'
                         }`}
                       >
                         {draft ? 'Ready' : existing ? existing.status : 'Required'}
                       </span>
                     </div>
 
-                    <p className="text-caption text-earth/75">
+                    <p className="text-caption leading-relaxed text-earth/65">
                       {getDocumentDescription(docType)}
                     </p>
 
@@ -516,7 +556,7 @@ export const OwnerVerificationPage: React.FC = () => {
                     ) : null}
 
                     {draft ? (
-                      <div className="flex items-center gap-2 rounded-xl bg-surface-muted/50 p-2.5 text-caption text-earth">
+                      <div className="flex items-center gap-2 rounded-xl bg-surface-card p-2.5 text-caption text-earth shadow-sm">
                         <FileCheck2 className="h-4 w-4 shrink-0 text-olive" aria-hidden="true" />
                         <span className="truncate">
                           {draft.filename} ({formatBytes(draft.sizeBytes)})
@@ -525,7 +565,7 @@ export const OwnerVerificationPage: React.FC = () => {
                     ) : null}
 
                     {isUploading ? (
-                      <div className="rounded-xl bg-surface-muted/40 p-3">
+                      <div className="rounded-xl bg-surface-card p-3">
                         <p className="text-caption font-medium text-earth">
                           Uploading privately… {uploadPercent}%
                         </p>
@@ -542,7 +582,7 @@ export const OwnerVerificationPage: React.FC = () => {
                     ) : null}
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <div className="mt-5 flex flex-wrap items-center gap-2">
                     <input
                       ref={(el) => {
                         fileInputRefs.current[docType] = el;
@@ -559,17 +599,17 @@ export const OwnerVerificationPage: React.FC = () => {
                         type="button"
                         disabled={isUploading}
                         onClick={() => fileInputRefs.current[docType]?.click()}
-                        className="inline-flex min-h-touch items-center justify-center rounded-xl border border-border-default bg-surface-card px-3 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover disabled:opacity-50"
+                        className="inline-flex min-h-touch items-center justify-center rounded-full border border-border-subtle bg-surface-card px-3.5 py-2 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-surface-hover disabled:opacity-50"
                       >
                         {draft || existing ? (
                           <>
-                            <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                            Replace file
+                            <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Replace file</span>
                           </>
                         ) : (
                           <>
-                            <Upload className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                            Upload (max 5 MB)
+                            <Upload className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Upload file</span>
                           </>
                         )}
                       </button>
@@ -580,10 +620,12 @@ export const OwnerVerificationPage: React.FC = () => {
                         type="button"
                         disabled={previewingAssetId === activeAssetId}
                         onClick={() => void handlePreviewAsset(activeAssetId)}
-                        className="inline-flex min-h-touch items-center justify-center rounded-xl px-3 py-2 text-caption font-semibold text-olive transition-colors hover:bg-surface-hover disabled:opacity-50"
+                        className="inline-flex min-h-touch items-center justify-center rounded-full px-3 py-2 text-caption font-semibold text-olive transition-colors hover:bg-surface-card disabled:opacity-50"
                       >
-                        <ExternalLink className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                        {previewingAssetId === activeAssetId ? 'Signing…' : 'Preview (5 min)'}
+                        <ExternalLink className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {previewingAssetId === activeAssetId ? 'Signing…' : 'Preview'}
+                        </span>
                       </button>
                     ) : null}
                   </div>
@@ -596,11 +638,11 @@ export const OwnerVerificationPage: React.FC = () => {
         {formError ? <InlineError id={formErrorId} message={formError} /> : null}
 
         {isEditable ? (
-          <div className="flex flex-wrap items-center justify-end gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border-subtle/75 pt-6">
             <button
               type="submit"
               disabled={submitting || Boolean(uploadingType)}
-              className="inline-flex min-h-touch items-center justify-center rounded-xl bg-olive px-6 py-3 text-body-2 font-semibold text-on-brand transition-colors hover:bg-olive/90 disabled:opacity-50"
+              className="inline-flex min-h-touch items-center justify-center rounded-full bg-status-info-border px-6 py-2.5 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:opacity-50"
             >
               {submitting
                 ? 'Submitting…'

@@ -24,7 +24,7 @@ import {
   Wind,
   X,
   Zap,
-} from 'lucide-react';
+} from '../../components/icons';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EmptyState, InlineError, SkeletonList, useToast } from '../../components/ui';
 import { useAuth } from '../identity';
@@ -201,7 +201,7 @@ export const PropertyDetailPage: React.FC = () => {
         <EmptyState
           icon={Building2}
           title="Stay unavailable"
-          description="This property may have been paused by the host or removed from public search."
+          description="This property may have been paused by the owner or removed from public search."
           actionLabel="Explore all stays"
           onAction={() => navigate('/')}
         />
@@ -259,7 +259,7 @@ export const PropertyDetailPage: React.FC = () => {
           {property.ownerVerified ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-status-success-bg px-3 py-1 text-micro font-semibold text-status-success-fg">
               <BadgeCheck className="h-4 w-4" aria-hidden="true" />
-              <span>Verified Host</span>
+              <span>Verified Owner</span>
             </span>
           ) : null}
           {property.accommodationTypeName ? (
@@ -292,6 +292,7 @@ export const PropertyDetailPage: React.FC = () => {
               <img
                 src={galleryPhotos[0].url}
                 alt={`${property.name} main view`}
+                referrerPolicy="no-referrer"
                 className="h-full w-full object-cover transition-transform duration-base group-hover:scale-105"
               />
             </button>
@@ -306,6 +307,7 @@ export const PropertyDetailPage: React.FC = () => {
                 <img
                   src={photo.url}
                   alt={`${property.name} view ${idx + 2}`}
+                  referrerPolicy="no-referrer"
                   className="h-full w-full object-cover transition-transform duration-base group-hover:scale-105"
                 />
               </button>
@@ -352,7 +354,7 @@ export const PropertyDetailPage: React.FC = () => {
                   : 'Listed on FindStay'}
               </h2>
               <p className="text-caption leading-relaxed text-earth/75">
-                Every verified host on FindStay completes identity verification and
+                Every verified owner on FindStay completes identity verification and
                 property documentation review before their listing goes live.
               </p>
             </div>
@@ -611,6 +613,7 @@ export const PropertyDetailPage: React.FC = () => {
             <img
               src={galleryPhotos[lightboxIndex].url}
               alt={`${property.name} full view ${lightboxIndex + 1}`}
+              referrerPolicy="no-referrer"
               className="max-h-96 w-full rounded-2xl object-contain sm:max-h-screen"
             />
 

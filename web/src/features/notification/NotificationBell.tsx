@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bell } from 'lucide-react';
+import { Bell } from '../../components/icons';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../identity';
 import {

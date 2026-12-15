@@ -125,6 +125,16 @@ class ListingController {
         return listingService.updateProperty(OrgScope.requireUserId(jwt), propertyId, request);
     }
 
+    @DeleteMapping("/owner/properties/{propertyId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @RequiresPermission("listing.write")
+    void deleteDraftProperty(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID propertyId
+    ) {
+        listingService.deleteDraftProperty(OrgScope.requireUserId(jwt), propertyId);
+    }
+
     @PostMapping("/owner/properties/{propertyId}/units")
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission("listing.write")

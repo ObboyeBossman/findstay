@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   Ban,
   BedDouble,
   Calendar,
@@ -23,13 +24,16 @@ import {
   Trash2,
   Users,
   XCircle,
-} from 'lucide-react';
+} from '../../components/icons';
 import { InlineError, SkeletonCard, useToast } from '../../components/ui';
+import { invalidateCache } from '../../lib/resourceCache';
 import { useAuth } from '../identity';
 import { PhotoUploader } from '../media';
 import type { ManagedPhotoItem } from '../media';
+import { fetchOwnerOrganization } from '../organization';
 import {
   addPropertyUnit,
+  deleteOwnerPropertyDraft,
   deletePropertyUnit,
   fetchCatalogReference,
   fetchOwnerPropertyDetail,
@@ -85,6 +89,7 @@ function toManagedPhotos(photos: PropertyPhotoResponse[]): ManagedPhotoItem[] {
  */
 export const PropertyEditorPage: React.FC = () => {
   const { propertyId } = useParams<{ propertyId: string }>();
+  const navigate = useNavigate();
   const { session, hasPermission } = useAuth();
   const { showToast } = useToast();
 
@@ -146,11 +151,21 @@ export const PropertyEditorPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [togglingPause, setTogglingPause] = useState(false);
+  const [verificationStatus, setVerificationStatus] = useState<string>('NOT_SUBMITTED');
+  const [confirmDeleteDraft, setConfirmDeleteDraft] = useState(false);
+  const [deletingDraft, setDeletingDraft] = useState(false);
 
   const canWrite = hasPermission('listing.write');
   const canSubmit = hasPermission('listing.submit');
+  const isOwnerVerified = verificationStatus === 'APPROVED';
   const isLockedUnderReview = property?.status === 'PENDING_REVIEW';
   const readOnly = !canWrite || isLockedUnderReview;
+
+  const invalidateListingCaches = useCallback(() => {
+    invalidateCache('owner:listings:');
+    invalidateCache('owner:workspace:');
+    invalidateCache('owner:calendar:');
+  }, []);
 
   const hydrateFromDetail = useCallback((detail: PropertyDetailResponse) => {
     setProperty(detail);
@@ -173,11 +188,13 @@ export const PropertyEditorPage: React.FC = () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const [detail, refData] = await Promise.all([
+      const [detail, refData, orgProfile] = await Promise.all([
         fetchOwnerPropertyDetail(token, propertyId),
         fetchCatalogReference(),
+        fetchOwnerOrganization(token).catch(() => null),
       ]);
       setReference(refData);
+      setVerificationStatus(orgProfile?.verificationStatus ?? 'NOT_SUBMITTED');
       hydrateFromDetail(detail);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Unable to load property.');
@@ -207,6 +224,24 @@ export const PropertyEditorPage: React.FC = () => {
 
   const allChecklistGreen = checklist.every((item) => item.complete);
   const completedChecklistCount = checklist.filter((item) => item.complete).length;
+  const nextGuidedStep = useMemo(() => {
+    const incompleteIds = new Set(checklist.filter((c) => !c.complete).map((c) => c.id));
+    if (
+      incompleteIds.has('area') ||
+      incompleteIds.has('address') ||
+      incompleteIds.has('description') ||
+      incompleteIds.has('rules')
+    ) {
+      return { label: 'Next: Complete property details & rules', href: '#section-details' };
+    }
+    if (incompleteIds.has('units')) {
+      return { label: 'Next: Add rooms & nightly GH₵ price', href: '#section-units' };
+    }
+    if (incompleteIds.has('photos')) {
+      return { label: 'Next: Upload property photos', href: '#section-photos' };
+    }
+    return null;
+  }, [checklist]);
 
   const hasUnsavedDetails = useMemo(() => {
     if (!property) return false;
@@ -294,6 +329,7 @@ export const PropertyEditorPage: React.FC = () => {
         amenityCodes: selectedAmenities,
       });
       hydrateFromDetail(updated);
+      invalidateListingCaches();
       showToast({
         variant: 'success',
         title: 'Property details saved',
@@ -374,6 +410,7 @@ export const PropertyEditorPage: React.FC = () => {
       }
       const refreshed = await fetchOwnerPropertyDetail(token, propertyId);
       hydrateFromDetail(refreshed);
+      invalidateListingCaches();
       resetUnitForm();
       showToast({
         variant: 'success',
@@ -394,6 +431,7 @@ export const PropertyEditorPage: React.FC = () => {
       await deletePropertyUnit(token, propertyId, unit.id);
       const refreshed = await fetchOwnerPropertyDetail(token, propertyId);
       hydrateFromDetail(refreshed);
+      invalidateListingCaches();
       if (editingUnitId === unit.id) {
         resetUnitForm();
       }
@@ -429,6 +467,7 @@ export const PropertyEditorPage: React.FC = () => {
       await syncPropertyPhotos(token, propertyId, payload);
       const refreshed = await fetchOwnerPropertyDetail(token, propertyId);
       setProperty(refreshed);
+      invalidateListingCaches();
     } catch (err) {
       showToast({
         variant: 'error',
@@ -443,11 +482,16 @@ export const PropertyEditorPage: React.FC = () => {
   const handleSubmitForReview = async () => {
     const token = session?.access_token;
     if (!token || !propertyId || !canSubmit) return;
+    if (!isOwnerVerified) {
+      setSubmitError('Complete owner verification before submitting this listing to go live.');
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
     try {
       const updated = await submitOwnerProperty(token, propertyId);
       hydrateFromDetail(updated);
+      invalidateListingCaches();
       showToast({
         variant: 'success',
         title: 'Listing submitted for review',
@@ -457,6 +501,30 @@ export const PropertyEditorPage: React.FC = () => {
       setSubmitError(err instanceof Error ? err.message : 'Unable to submit listing.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDeleteDraft = async () => {
+    const token = session?.access_token;
+    if (!token || !propertyId || !canWrite || property?.status !== 'DRAFT') return;
+    setDeletingDraft(true);
+    try {
+      await deleteOwnerPropertyDraft(token, propertyId);
+      invalidateListingCaches();
+      showToast({
+        variant: 'success',
+        title: 'Draft deleted',
+        message: `${property.name} has been deleted. You can start a new listing anytime.`,
+      });
+      navigate('/owner/listings');
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Could not delete draft',
+        message: err instanceof Error ? err.message : 'Unable to delete this draft.',
+      });
+    } finally {
+      setDeletingDraft(false);
     }
   };
 
@@ -470,6 +538,7 @@ export const PropertyEditorPage: React.FC = () => {
           ? await pauseOwnerProperty(token, propertyId)
           : await resumeOwnerProperty(token, propertyId);
       hydrateFromDetail(updated);
+      invalidateListingCaches();
       showToast({
         variant: 'success',
         title: updated.status === 'PAUSED' ? 'Listing paused' : 'Listing resumed',
@@ -506,7 +575,7 @@ export const PropertyEditorPage: React.FC = () => {
           className="inline-flex min-h-touch items-center gap-2 text-body-2 font-semibold text-olive hover:underline"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to My Listings
+          Back to My Properties
         </Link>
         <InlineError id={loadErrorId} message={loadError ?? 'Property not found.'} />
       </div>
@@ -554,7 +623,7 @@ export const PropertyEditorPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 text-micro font-semibold text-on-brand/75 transition-colors hover:text-on-brand"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Back to My Listings</span>
+              <span>Back to My Properties</span>
             </Link>
             <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
               <h1 className="break-words font-display text-subtitle font-bold uppercase tracking-wide text-on-brand sm:text-heading-5">
@@ -589,7 +658,7 @@ export const PropertyEditorPage: React.FC = () => {
               className="inline-flex min-h-touch items-center gap-2 rounded-xl border border-on-brand/25 bg-on-brand/10 px-3.5 py-2 text-caption font-semibold text-on-brand backdrop-blur transition-colors hover:bg-on-brand/20"
             >
               <Calendar className="h-4 w-4" aria-hidden="true" />
-              <span>Availability</span>
+              <span>Calendar</span>
             </Link>
 
             <button
@@ -605,6 +674,40 @@ export const PropertyEditorPage: React.FC = () => {
               <Eye className="h-4 w-4" aria-hidden="true" />
               <span>{showPreview ? 'Hide Preview' : 'Guest Preview'}</span>
             </button>
+
+            {canWrite && property.status === 'DRAFT' ? (
+              confirmDeleteDraft ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={deletingDraft}
+                    aria-busy={deletingDraft}
+                    onClick={() => void handleDeleteDraft()}
+                    className="inline-flex min-h-touch items-center gap-1.5 rounded-xl border border-status-error-border bg-status-error-bg px-3 py-2 text-caption font-semibold text-status-error-fg transition-colors hover:bg-surface-hover disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    <span>{deletingDraft ? 'Deleting…' : 'Confirm delete'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingDraft}
+                    onClick={() => setConfirmDeleteDraft(false)}
+                    className="inline-flex min-h-touch items-center rounded-xl border border-on-brand/25 bg-on-brand/10 px-3 py-2 text-caption font-medium text-on-brand transition-colors hover:bg-on-brand/20"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteDraft(true)}
+                  className="inline-flex min-h-touch items-center gap-2 rounded-xl border border-on-brand/25 bg-on-brand/10 px-3.5 py-2 text-caption font-semibold text-on-brand backdrop-blur transition-colors hover:bg-status-error-bg hover:text-status-error-fg"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  <span>Delete Draft</span>
+                </button>
+              )
+            ) : null}
 
             {canWrite && (property.status === 'ACTIVE' || property.status === 'PAUSED') ? (
               <button
@@ -1295,6 +1398,35 @@ export const PropertyEditorPage: React.FC = () => {
                   </span>
                 </li>
               ))}
+              <li className="flex items-start gap-2.5 border-t border-border-subtle/75 pt-2.5 text-body-2">
+                {isOwnerVerified ? (
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 shrink-0 text-status-success-fg"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <ShieldCheck
+                    className="mt-0.5 h-4 w-4 shrink-0 text-status-warning-fg"
+                    aria-hidden="true"
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <span className={isOwnerVerified ? 'text-earth' : 'font-medium text-earth'}>
+                    {isOwnerVerified
+                      ? 'Owner account verified to publish live'
+                      : 'Owner verification required to publish live'}
+                  </span>
+                  {!isOwnerVerified ? (
+                    <Link
+                      to="/owner/org?tab=verification"
+                      className="mt-1 inline-flex items-center gap-1 text-caption font-semibold text-olive hover:underline"
+                    >
+                      <span>Complete owner verification</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  ) : null}
+                </div>
+              </li>
             </ul>
 
             {hasUnsavedDetails && canBeSubmitted ? (
@@ -1306,6 +1438,34 @@ export const PropertyEditorPage: React.FC = () => {
               </p>
             ) : null}
 
+            {canBeSubmitted && !allChecklistGreen && nextGuidedStep ? (
+              <a
+                href={nextGuidedStep.href}
+                className="mt-4 inline-flex min-h-touch w-full items-center justify-between gap-2 rounded-full border border-status-info-border bg-status-info-bg px-4 py-2 text-caption font-semibold text-status-info-fg transition-colors hover:bg-surface-hover"
+              >
+                <span>{nextGuidedStep.label}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </a>
+            ) : null}
+
+            {canBeSubmitted && allChecklistGreen && !hasUnsavedDetails && !isOwnerVerified ? (
+              <div
+                role="status"
+                className="mt-4 space-y-2.5 rounded-xl border border-status-warning-border bg-status-warning-bg p-3 text-caption text-status-warning-fg"
+              >
+                <p className="font-medium">
+                  Your stay details, rooms, and photos are ready. Complete owner verification before publishing live to guests.
+                </p>
+                <Link
+                  to="/owner/org?tab=verification"
+                  className="inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-full bg-earth px-4 py-2 text-caption font-semibold text-on-brand transition-colors hover:bg-terracotta-dark"
+                >
+                  <span>Verify owner account to publish</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            ) : null}
+
             {submitError ? (
               <div className="mt-4">
                 <InlineError id={submitErrorId} message={submitError} />
@@ -1315,13 +1475,24 @@ export const PropertyEditorPage: React.FC = () => {
             {canBeSubmitted ? (
               <button
                 type="button"
-                disabled={!allChecklistGreen || hasUnsavedDetails || submitting}
+                disabled={
+                  !allChecklistGreen ||
+                  !isOwnerVerified ||
+                  hasUnsavedDetails ||
+                  submitting
+                }
                 aria-busy={submitting}
                 onClick={() => void handleSubmitForReview()}
                 className="mt-5 inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-full bg-terracotta-dark px-4 py-2.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-earth disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
-                <span>{submitting ? 'Submitting…' : 'Submit Listing for Review'}</span>
+                <span>
+                  {submitting
+                    ? 'Submitting…'
+                    : !isOwnerVerified
+                      ? 'Verify account before submitting'
+                      : 'Submit Listing for Review'}
+                </span>
               </button>
             ) : null}
           </section>

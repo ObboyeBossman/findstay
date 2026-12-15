@@ -39,3 +39,8 @@ For a detailed comparison with existing platforms, see [Competitive Analysis](./
 ## 6. Key Project Documents
 - [Requirements Analysis](./requirements/requirements-analysis.md)
 - [Competitive Analysis](./research/competitive-analysis.md)
+
+---
+
+## 7. Future UX & Design Direction
+In future updates, FindStay will follow the simplicity and design principles of **Figma**, **Google**, and **Airbnb**. This covers how users are onboarded, how owners add and set up properties, and how everyday flows work across the platform—keeping steps simple, clear, and easy to follow.

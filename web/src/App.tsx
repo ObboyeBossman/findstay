@@ -1,6 +1,8 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/AppLayout';
+import { FullScreenLoader, RouteChangeLoaderWatcher } from './components/FullScreenLoader';
+import { useRouteLoadingGate } from './components/routeLoaderStore';
 import { ToastProvider } from './components/ui';
 import {
   AccessDeniedState,
@@ -10,6 +12,7 @@ import {
   ForgotPasswordPage,
   ProfilePage,
   RequireAccess,
+  useAuth,
   VerifyEmailPage,
 } from './features/identity';
 import {
@@ -27,10 +30,18 @@ import { OwnerVerificationPage, PrivacyNoticePage } from './features/verificatio
 import { AdminLayout } from './layouts/AdminLayout';
 import { OwnerLayout } from './layouts/OwnerLayout';
 import { GuestHomePage } from './pages/GuestHomePage';
+import { LandingPage } from './pages/LandingPage';
+import { AllStaysPage } from './pages/AllStaysPage';
 import { WishlistsPage } from './pages/WishlistsPage';
 import { OwnerAreaPage } from './pages/OwnerAreaPage';
 import { AdminAreaPage } from './pages/AdminAreaPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+
+const AuthLoaderBridge: React.FC = () => {
+  const { loading } = useAuth();
+  useRouteLoadingGate(loading);
+  return null;
+};
 
 /**
  * The FindStay starter shell (S1-01-T5) + responsive Owner/Admin portal shells
@@ -41,6 +52,9 @@ export const App: React.FC = () => (
   <ToastProvider>
     <AuthProvider>
       <BrowserRouter>
+        <RouteChangeLoaderWatcher />
+        <AuthLoaderBridge />
+        <FullScreenLoader />
         <Routes>
           <Route path="/auth" element={<Navigate to="/auth/sign-in" replace />} />
           <Route
@@ -54,11 +68,15 @@ export const App: React.FC = () => (
           <Route path="/auth/verify" element={<VerifyEmailPage />} />
           <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
+          <Route path="/welcome" element={<LandingPage />} />
+          <Route path="/landing" element={<Navigate to="/welcome" replace />} />
           <Route path="/owner/invitations" element={<InviteAcceptancePage />} />
           <Route path="/owner/invitations/:token" element={<InviteAcceptancePage />} />
 
           <Route element={<AppLayout />}>
             <Route path="/" element={<GuestHomePage />} />
+            <Route path="/stays" element={<AllStaysPage />} />
+            <Route path="/stays/:place" element={<AllStaysPage />} />
             <Route path="/wishlists" element={<WishlistsPage />} />
             <Route path="/properties/:propertyId" element={<PropertyDetailPage />} />
             <Route path="/privacy" element={<PrivacyNoticePage />} />
@@ -171,6 +189,25 @@ export const App: React.FC = () => (
                 </RequireAccess>
               }
             />
+            <Route
+              path="notifications"
+              element={
+                <RequireAccess
+                  requiredPermissions={['notification.read']}
+                  areaName="Owner Notifications"
+                >
+                  <NotificationsPage />
+                </RequireAccess>
+              }
+            />
+            <Route
+              path="settings"
+              element={
+                <RequireAccess areaName="Owner Settings">
+                  <ProfilePage />
+                </RequireAccess>
+              }
+            />
             <Route path="*" element={<OwnerAreaPage />} />
           </Route>
 
@@ -212,6 +249,25 @@ export const App: React.FC = () => (
             <Route
               path="approvals/*"
               element={<Navigate to="/admin/reviews" replace />}
+            />
+            <Route
+              path="notifications"
+              element={
+                <RequireAccess
+                  requiredPermissions={['notification.read']}
+                  areaName="Admin Notifications"
+                >
+                  <NotificationsPage />
+                </RequireAccess>
+              }
+            />
+            <Route
+              path="account"
+              element={
+                <RequireAccess areaName="Account Settings">
+                  <ProfilePage />
+                </RequireAccess>
+              }
             />
             <Route
               path="users/*"

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Lock, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Lock, ShieldCheck } from '../../components/icons';
 import { InlineError, useToast } from '../../components/ui';
 import { useAuth } from '../identity';
 import {

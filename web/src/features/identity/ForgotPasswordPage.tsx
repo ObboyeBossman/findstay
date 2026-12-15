@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, KeyRound, Loader } from 'lucide-react';
+import { At, ChevronLeft, Eye, EyeOff, KeyRound, Loader, LockKey } from '../../components/icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { InlineError, useToast } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
+import { AuthInputRow, AuthShell, authInputClass, useAuthPanelTransition } from './AuthShell';
 
 const COOLDOWN_SECONDS = 60;
 
@@ -11,8 +12,11 @@ export const ForgotPasswordPage: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
 
-  const initialEmail = (location.state as { email?: string } | null)?.email ?? '';
-  const [stage, setStage] = useState<1 | 2 | 3>(1);
+  const locationState =
+    (location.state as { email?: string; codeSent?: boolean } | null) ?? null;
+  const initialEmail = locationState?.email ?? '';
+  const initialCodeSent = Boolean(locationState?.codeSent && initialEmail);
+  const [stage, setStage] = useState<1 | 2 | 3>(() => (initialCodeSent ? 2 : 1));
   const [email, setEmail] = useState(initialEmail);
   const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -23,7 +27,8 @@ export const ForgotPasswordPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
+  const { panelDirection, panelExiting, isTransitioning, transitionTo } = useAuthPanelTransition();
+  const [cooldown, setCooldown] = useState(() => (initialCodeSent ? COOLDOWN_SECONDS : 0));
   const [errors, setErrors] = useState<{
     email?: string;
     password?: string;
@@ -65,7 +70,7 @@ export const ForgotPasswordPage: React.FC = () => {
         }
       }
       setCooldown(COOLDOWN_SECONDS);
-      setStage(2);
+      transitionTo('forward', () => setStage(2));
     } finally {
       setSubmitting(false);
     }
@@ -87,7 +92,7 @@ export const ForgotPasswordPage: React.FC = () => {
           return;
         }
       }
-      setStage(3);
+      transitionTo('forward', () => setStage(3));
     } finally {
       setSubmitting(false);
     }
@@ -138,68 +143,68 @@ export const ForgotPasswordPage: React.FC = () => {
         ? 'Code Verification'
         : 'Create a new password';
 
+  const subtitleNode =
+    stage === 1 ? (
+      'Enter your email address to receive a reset code.'
+    ) : stage === 2 ? (
+      <>
+        We have sent a code to <span className="font-semibold text-earth">{email}</span>
+      </>
+    ) : (
+      'Choose a strong password for your account.'
+    );
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
-      <div className="w-full max-w-sm text-center">
-        <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-olive/10 text-olive">
-          <KeyRound className="h-6 w-6" aria-hidden="true" />
-        </div>
+    <AuthShell
+      icon={<KeyRound className="h-5 w-5" aria-hidden="true" />}
+      title={heading}
+      subtitle={subtitleNode}
+      panelKey={`forgot-${stage}`}
+      panelDirection={panelDirection}
+      panelExiting={panelExiting}
+    >
+      {stage === 1 ? (
+        <form onSubmit={handleSendCode} noValidate className="mt-6 space-y-3.5 text-left">
+          <div>
+            <AuthInputRow icon={<At className="h-5 w-5 text-status-info-fg" weight="duotone" />}>
+              <input
+                id="forgot-email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                aria-label="Email address"
+                placeholder="Email address"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={errors.email ? 'true' : undefined}
+                className={authInputClass({ hasError: Boolean(errors.email) })}
+              />
+            </AuthInputRow>
+            <InlineError id="forgot-email-error" message={errors.email} />
+          </div>
 
-        <h1 className="mt-5 font-display text-heading-3 text-earth">{heading}</h1>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="inline-flex min-h-touch w-full items-center justify-center rounded-full bg-status-info-border px-6 py-3 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {submitting ? <Loader className="h-5 w-5 animate-spin" /> : 'Continue'}
+          </button>
 
-        {stage === 1 ? (
-          <>
-            <p className="mt-2 text-caption text-earth/70">
-              Enter your email address to receive a reset code.
-            </p>
-            <form onSubmit={handleSendCode} noValidate className="mt-6 space-y-4 text-left">
-              <div>
-                <input
-                  id="forgot-email"
-                  type="email"
-                  inputMode="email"
-                  autoComplete="email"
-                  aria-label="Email address"
-                  placeholder="ama@example.com"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  aria-invalid={errors.email ? 'true' : undefined}
-                  className={`min-h-touch w-full rounded-full border bg-surface-card px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:outline-none focus:ring-2 ${
-                    errors.email
-                      ? 'border-status-error-border bg-status-error-bg/40 focus:ring-status-error-border/20'
-                      : 'border-border-subtle focus:border-olive focus:ring-olive/15'
-                  }`}
-                />
-                <InlineError id="forgot-email-error" message={errors.email} />
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex min-h-touch w-full items-center justify-center rounded-full bg-olive px-6 py-3 text-caption font-semibold text-on-brand transition-colors hover:bg-olive-hover disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {submitting ? <Loader className="h-5 w-5 animate-spin" /> : 'Continue'}
-              </button>
-
-              <Link
-                to="/auth/sign-in"
-                className="inline-flex min-h-touch w-full items-center justify-center gap-1.5 rounded-full text-caption font-semibold text-earth/75 transition-colors hover:bg-surface-hover/50 hover:text-earth"
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                <span>Back</span>
-              </Link>
-            </form>
-          </>
-        ) : null}
+          <Link
+            to="/auth/sign-in"
+            className="inline-flex min-h-touch w-full items-center justify-center gap-1.5 rounded-full border border-border-subtle text-body-2 font-medium text-earth/75 transition-colors hover:bg-surface-muted/70 hover:text-earth"
+          >
+            <ChevronLeft className="h-4 w-4" weight="regular" aria-hidden="true" />
+            <span>Back</span>
+          </Link>
+        </form>
+      ) : null}
 
         {stage === 2 ? (
           <>
-            <p className="mt-2 text-caption text-earth/70">
-              We have sent a code to{' '}
-              <span className="font-semibold text-olive">{email}</span>
-            </p>
-            <form onSubmit={handleVerifyCode} className="mt-6 space-y-5">
+            <form onSubmit={handleVerifyCode} className="mt-6 space-y-4">
               <div className="grid grid-cols-6 gap-2">
                 {otpDigits.map((digit, idx) => (
                   <input
@@ -234,7 +239,7 @@ export const ForgotPasswordPage: React.FC = () => {
                       setOtpDigits(next);
                       otpRefs.current[Math.min(pasted.length, 5)]?.focus();
                     }}
-                    className="min-h-touch w-full rounded-full border border-border-subtle bg-surface-card text-center text-body-2 font-semibold text-earth focus:border-olive focus:outline-none focus:ring-2 focus:ring-olive/15"
+                    className="min-h-touch w-full rounded-xl border border-border-subtle/80 bg-surface-muted/85 text-center text-body-2 font-semibold text-earth focus:border-status-info-border focus:bg-surface-card focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
                   />
                 ))}
               </div>
@@ -242,31 +247,38 @@ export const ForgotPasswordPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={submitting || otp.length !== 6}
-                className="inline-flex min-h-touch w-full items-center justify-center rounded-full bg-olive px-6 py-3 text-caption font-semibold text-on-brand transition-colors hover:bg-olive-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-touch w-full items-center justify-center rounded-full bg-status-info-border px-6 py-3 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting ? 'Verifying...' : 'Verify Code'}
               </button>
             </form>
 
-            <p className="mt-8 text-caption text-earth/70">
+            <p className="mt-6 text-body-2 text-earth/70">
               Didn&apos;t receive code?{' '}
               <button
                 type="button"
                 onClick={handleResend}
                 disabled={cooldown > 0}
-                className="font-semibold text-olive hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                className="font-semibold text-earth hover:underline disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {cooldown > 0 ? `Resend (${cooldown}s)` : 'Resend'}
               </button>
             </p>
 
-            <div className="mt-4">
+            <div className="mt-3">
               <button
                 type="button"
-                onClick={() => setStage(1)}
-                className="inline-flex min-h-touch w-full items-center justify-center gap-1.5 rounded-full text-caption font-semibold text-earth/75 transition-colors hover:bg-surface-hover/50 hover:text-earth"
+                disabled={isTransitioning}
+                onClick={() => {
+                  if (initialCodeSent) {
+                    navigate('/auth/sign-in');
+                  } else {
+                    transitionTo('backward', () => setStage(1));
+                  }
+                }}
+                className="inline-flex min-h-touch w-full items-center justify-center gap-1.5 rounded-full border border-border-subtle text-body-2 font-medium text-earth/75 transition-colors hover:bg-surface-muted/70 hover:text-earth"
               >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <ChevronLeft className="h-4 w-4" weight="regular" aria-hidden="true" />
                 <span>Back</span>
               </button>
             </div>
@@ -274,57 +286,46 @@ export const ForgotPasswordPage: React.FC = () => {
         ) : null}
 
         {stage === 3 ? (
-          <>
-            <p className="mt-2 text-caption text-earth/70">
-              Choose a strong password for your account.
-            </p>
-            <form onSubmit={handleResetPassword} noValidate className="mt-6 space-y-4 text-left">
-              <div>
-                <div className="relative">
-                  <input
-                    id="forgot-password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    aria-label="New password"
-                    placeholder="Enter a strong password"
-                    required
-                    disabled={submitting}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    aria-invalid={errors.password ? 'true' : undefined}
-                    className={`min-h-touch w-full rounded-full border px-4 py-3 pr-12 text-body-2 text-earth placeholder:text-earth/45 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-50 ${(() => {
-                      if (errors.password) {
-                        return 'border-status-error-border bg-status-error-bg/40 focus:ring-status-error-border/20';
-                      }
-                      if (password.length === 0) {
-                        return 'border-border-subtle bg-surface-card focus:border-olive focus:ring-olive/15';
-                      }
-                      const score = [
-                        passwordChecks.length,
-                        passwordChecks.caseMix,
-                        passwordChecks.digit,
-                      ].filter(Boolean).length;
-                      if (score === 3) {
-                        return 'border-olive bg-status-success-bg/30 focus:border-olive focus:ring-olive/20';
-                      }
-                      if (score === 2) {
-                        return 'border-status-warning-border bg-status-warning-bg/25 focus:border-status-warning-border focus:ring-status-warning-border/20';
-                      }
-                      return 'border-status-error-border bg-status-error-bg/20 focus:border-status-error-border focus:ring-status-error-border/20';
-                    })()}`}
-                  />
+          <form onSubmit={handleResetPassword} noValidate className="mt-6 space-y-3.5 text-left">
+            <div>
+              <AuthInputRow
+                icon={<LockKey className="h-5 w-5 text-status-info-fg" weight="duotone" />}
+                trailing={
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-1.5 top-1/2 inline-flex min-h-touch min-w-touch -translate-y-1/2 items-center justify-center rounded-full text-earth/70 hover:text-earth"
+                    className="absolute right-1.5 top-1/2 inline-flex min-h-touch min-w-touch -translate-y-1/2 items-center justify-center rounded-lg text-earth/55 hover:text-status-info-fg"
                   >
-                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    {showPassword ? (
+                      <EyeOff className="h-5 w-5" weight="regular" />
+                    ) : (
+                      <Eye className="h-5 w-5" weight="regular" />
+                    )}
                   </button>
-                </div>
-                <InlineError id="forgot-password-error" message={errors.password} />
+                }
+              >
+                <input
+                  id="forgot-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  aria-label="New password"
+                  placeholder="Enter a strong password"
+                  required
+                  disabled={submitting}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  aria-invalid={errors.password ? 'true' : undefined}
+                  className={authInputClass({
+                    hasError: Boolean(errors.password),
+                    hasTrailing: true,
+                  })}
+                />
+              </AuthInputRow>
+              <InlineError id="forgot-password-error" message={errors.password} />
 
-                <div className="mt-3">
+              <div className="mt-3">
+                <AuthInputRow icon={<LockKey className="h-5 w-5 text-status-info-fg" weight="duotone" />}>
                   <input
                     id="forgot-confirm-password"
                     type={showPassword ? 'text' : 'password'}
@@ -336,43 +337,37 @@ export const ForgotPasswordPage: React.FC = () => {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     aria-invalid={errors.confirmPassword ? 'true' : undefined}
-                    className={`min-h-touch w-full rounded-full border px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-50 ${
-                      errors.confirmPassword
-                        ? 'border-status-error-border bg-status-error-bg/40 focus:ring-status-error-border/20'
-                        : confirmPassword.length === 0
-                          ? 'border-border-subtle bg-surface-card focus:border-olive focus:ring-olive/15'
-                          : confirmPassword === password
-                            ? 'border-olive bg-status-success-bg/30 focus:border-olive focus:ring-olive/20'
-                            : 'border-status-error-border bg-status-error-bg/20 focus:border-status-error-border focus:ring-status-error-border/20'
-                    }`}
+                    className={authInputClass({
+                      hasError: Boolean(errors.confirmPassword),
+                    })}
                   />
-                  <InlineError
-                    id="forgot-confirm-password-error"
-                    message={errors.confirmPassword}
-                  />
-                </div>
+                </AuthInputRow>
+                <InlineError
+                  id="forgot-confirm-password-error"
+                  message={errors.confirmPassword}
+                />
               </div>
+            </div>
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex min-h-touch w-full items-center justify-center rounded-full bg-olive px-6 py-3 text-caption font-semibold text-on-brand transition-colors hover:bg-olive-hover disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {submitting ? <Loader className="h-5 w-5 animate-spin" /> : 'Reset password'}
-              </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex min-h-touch w-full items-center justify-center rounded-full bg-status-info-border px-6 py-3 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {submitting ? <Loader className="h-5 w-5 animate-spin" /> : 'Reset password'}
+            </button>
 
-              <button
-                type="button"
-                onClick={() => setStage(2)}
-                className="inline-flex min-h-touch w-full items-center justify-center gap-1.5 rounded-full text-caption font-semibold text-earth/75 transition-colors hover:bg-surface-hover/50 hover:text-earth"
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                <span>Back</span>
-              </button>
-            </form>
-          </>
+            <button
+              type="button"
+              disabled={isTransitioning}
+              onClick={() => transitionTo('backward', () => setStage(2))}
+              className="inline-flex min-h-touch w-full items-center justify-center gap-1.5 rounded-full border border-border-subtle text-body-2 font-medium text-earth/75 transition-colors hover:bg-surface-muted/70 hover:text-earth"
+            >
+              <ChevronLeft className="h-4 w-4" weight="regular" aria-hidden="true" />
+              <span>Back</span>
+            </button>
+          </form>
         ) : null}
-      </div>
-    </div>
+    </AuthShell>
   );
 };

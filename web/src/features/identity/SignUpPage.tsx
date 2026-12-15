@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Check, Eye, EyeOff, Phone } from 'lucide-react';
+import { ArrowLeft, Check, Eye, EyeOff, Phone } from '../../components/icons';
 import { Link, useNavigate } from 'react-router-dom';
-import logoUrl from '../../assets/logo.jpeg';
+import { FindStayLogoMark } from '../../components/BrandMark';
 import { FormField, InlineError, useToast } from '../../components/ui';
 import { ApiClientError } from '../../lib/api';
 import { supabase, TURNSTILE_SITE_KEY } from '../../lib/supabase';
@@ -182,11 +182,7 @@ export const SignUpPage: React.FC = () => {
           aria-label="Back to FindStay home"
           className="inline-flex rounded-2xl p-2 transition-colors hover:bg-surface-hover/50"
         >
-          <img
-            src={logoUrl}
-            alt="FindStay"
-            className="h-12 w-12 rounded-xl object-cover"
-          />
+          <FindStayLogoMark className="h-12 w-12 rounded-xl" />
         </Link>
 
         <h1 className="mt-4 font-display text-heading-2 text-earth">

@@ -111,7 +111,7 @@ class ListingModuleIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     @Req("BR-02")
-    void unverifiedOwnerAndGuestCannotCreateProperties() throws Exception {
+    void unverifiedOwnerCanDraftButMustVerifyBeforePublishingAndCannotStartTwoDrafts() throws Exception {
         String createBody = """
                 {
                   "name": "Unverified Beach House",
@@ -120,14 +120,49 @@ class ListingModuleIntegrationTest extends AbstractIntegrationTest {
                 }
                 """;
 
-        // Unverified owner blocked by BR-02 gate
+        // 1. Unverified owner CAN create one DRAFT listing before setup is complete
+        MvcResult createRes = mockMvc.perform(post("/api/v1/owner/properties")
+                        .with(jwt().jwt(j -> j.subject(unverifiedOwnerId.toString())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andReturn();
+
+        UUID draftId = UUID.fromString(
+                objectMapper.readTree(createRes.getResponse().getContentAsString()).get("id").asText()
+        );
+
+        // 2. Starting a second draft while the first is still in DRAFT is blocked (409)
+        mockMvc.perform(post("/api/v1/owner/properties")
+                        .with(jwt().jwt(j -> j.subject(unverifiedOwnerId.toString())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Second Draft Attempt",
+                                  "accommodationTypeCode": "SUITE",
+                                  "town": "Takoradi"
+                                }
+                                """))
+                .andExpect(status().isConflict());
+
+        // 3. Attempting to publish/submit while unverified is still blocked (BR-02 gate)
+        mockMvc.perform(post("/api/v1/owner/properties/{propertyId}/submit", draftId)
+                        .with(jwt().jwt(j -> j.subject(unverifiedOwnerId.toString()))))
+                .andExpect(status().isForbidden());
+
+        // 4. Deleting the ongoing draft frees the owner to start another draft
+        mockMvc.perform(delete("/api/v1/owner/properties/{propertyId}", draftId)
+                        .with(jwt().jwt(j -> j.subject(unverifiedOwnerId.toString()))))
+                .andExpect(status().isNoContent());
+
         mockMvc.perform(post("/api/v1/owner/properties")
                         .with(jwt().jwt(j -> j.subject(unverifiedOwnerId.toString())))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createBody))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isCreated());
 
-        // Guest blocked by listing.write permission
+        // 5. Guest remains blocked by listing.write permission
         mockMvc.perform(post("/api/v1/owner/properties")
                         .with(jwt().jwt(j -> j.subject(guestId.toString())))
                         .contentType(MediaType.APPLICATION_JSON)

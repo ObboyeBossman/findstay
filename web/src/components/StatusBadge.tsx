@@ -5,7 +5,7 @@ import {
   Info,
   XCircle,
   type LucideIcon,
-} from 'lucide-react';
+} from './icons';
 
 export type StatusBadgeVariant = 'success' | 'warning' | 'error' | 'info';
 

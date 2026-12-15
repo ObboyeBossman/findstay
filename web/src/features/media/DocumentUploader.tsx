@@ -1,5 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
-import { ExternalLink, FileText, Lock, RefreshCw, Upload } from 'lucide-react';
+import { ExternalLink, FileText, Lock, RefreshCw, Upload } from '../../components/icons';
 import { InlineError, useToast } from '../../components/ui';
 import { useAuth } from '../identity';
 import {

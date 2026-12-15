@@ -18,6 +18,7 @@ export {
 export { ProfilePage } from './ProfilePage';
 export { SignInPage } from './SignInPage';
 export { SignUpPage } from './SignUpPage';
+export { useBecomeHost } from './useBecomeHost';
 export { VerifyEmailPage } from './VerifyEmailPage';
 export type {
   AccessRequirement,

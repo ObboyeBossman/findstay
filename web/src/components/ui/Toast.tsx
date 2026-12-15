@@ -6,7 +6,7 @@ import {
   X,
   XCircle,
   type LucideIcon,
-} from 'lucide-react';
+} from '../icons';
 
 export type ToastVariant = 'success' | 'info' | 'warning' | 'error';
 

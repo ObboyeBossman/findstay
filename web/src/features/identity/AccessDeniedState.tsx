@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Home, LogIn, RefreshCw, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Home, LogIn, RefreshCw, ShieldAlert } from '../../components/icons';
 import { Link, useNavigate } from 'react-router-dom';
 import { StatusBadge } from '../../components/StatusBadge';
 import { resolveHomeRoute, useAuth } from './AuthContext';

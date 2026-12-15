@@ -22,11 +22,13 @@ const spacing = {
   touch: 'var(--size-touch)',
   rail: 'var(--size-rail)',
   topbar: 'var(--size-topbar)',
+  navbar: 'var(--size-navbar)',
   bottomnav: 'var(--size-bottomnav)',
   sidebar: 'var(--size-sidebar)',
+  'sidebar-panel': 'var(--size-sidebar-panel-h)',
 };
 
-const MAX_WIDTHS = ['xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl'];
+const MAX_WIDTHS = ['xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl', '8xl'];
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -42,6 +44,9 @@ export default {
       earth: color('earth'),
       canvas: color('canvas'),
       'on-brand': color('on-brand'),
+      'dark-canvas': color('dark-canvas'),
+      'dark-bar': color('dark-bar'),
+      'warm-canvas': color('warm-canvas'),
       surface: {
         card: color('surface-card'),
         muted: color('surface-muted'),
@@ -72,6 +77,7 @@ export default {
     fontFamily: {
       display: ['var(--font-display)'],
       sans: ['var(--font-sans)'],
+      ui: ['var(--font-ui)'],
       mono: ['var(--font-mono)'],
     },
 
@@ -81,6 +87,7 @@ export default {
       'heading-3': ['var(--font-size-heading-3)', { lineHeight: 'var(--leading-heading-3)' }],
       'heading-4': ['var(--font-size-heading-4)', { lineHeight: 'var(--leading-heading-4)' }],
       'heading-5': ['var(--font-size-heading-5)', { lineHeight: 'var(--leading-heading-5)' }],
+      'ui-title': ['var(--font-size-ui-title)', { lineHeight: 'var(--leading-heading-5)' }],
       subtitle: ['var(--font-size-subtitle)', { lineHeight: 'var(--leading-subtitle)' }],
       label: ['var(--font-size-label)', { lineHeight: 'var(--leading-label)' }],
       'body-1': ['var(--font-size-body-1)', { lineHeight: 'var(--leading-body-1)' }],
@@ -133,6 +140,7 @@ export default {
       xl: 'var(--radius-xl)',
       '2xl': 'var(--radius-2xl)',
       '3xl': 'var(--radius-3xl)',
+      '4xl': 'var(--radius-4xl)',
       full: 'var(--radius-full)',
     },
 
@@ -141,6 +149,7 @@ export default {
       0: '0',
       2: 'var(--border-width-2)',
       4: 'var(--border-width-4)',
+      6: 'var(--border-width-6)',
       8: 'var(--border-width-8)',
     },
 
@@ -151,6 +160,7 @@ export default {
       lg: 'var(--shadow-lg)',
       xl: 'var(--shadow-xl)',
       '2xl': 'var(--shadow-2xl)',
+      sheet: 'var(--shadow-sheet)',
       inner: 'var(--shadow-inner)',
       none: 'none',
     },
@@ -180,6 +190,10 @@ export default {
     extend: {
       minHeight: { touch: 'var(--size-touch)', rail: 'var(--size-rail)' },
       minWidth: { touch: 'var(--size-touch)', rail: 'var(--size-rail)' },
+      aspectRatio: {
+        portrait: 'var(--aspect-portrait)',
+        collage: 'var(--aspect-collage)',
+      },
     },
   },
   plugins: [],

@@ -1,6 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { ApiClientError, apiFetch, setUnauthorizedHandler } from '../../lib/api';
+import { clearAllCache } from '../../lib/resourceCache';
 import { supabase } from '../../lib/supabase';
 import {
   canAccessAdminPortal,
@@ -42,32 +43,60 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState<boolean>(Boolean(supabase));
   const [sessionExpired, setSessionExpired] = useState<boolean>(false);
   const [contextError, setContextError] = useState<string | null>(null);
+  const inFlightProvisionRef = useRef<{
+    token: string;
+    promise: Promise<SessionContext>;
+  } | null>(null);
 
   const loadMe = useCallback(async (accessToken: string): Promise<SessionContext> => {
-    try {
-      const ctx = await apiFetch<SessionContext>('/me', { accessToken });
-      setSessionContext(ctx);
-      setContextError(null);
-      return ctx;
-    } catch (err) {
-      if (err instanceof ApiClientError && err.status === 403) {
-        setSessionContext(null);
-        setContextError(err.message || 'Your account does not have access to FindStay.');
-      } else {
-        setContextError('Unable to verify your permissions right now. Please try again.');
-      }
-      throw err;
+    if (inFlightProvisionRef.current?.token === accessToken) {
+      return inFlightProvisionRef.current.promise;
     }
+    const promise = (async () => {
+      try {
+        const ctx = await apiFetch<SessionContext>('/me', { accessToken });
+        setSessionContext(ctx);
+        setContextError(null);
+        return ctx;
+      } catch (err) {
+        if (err instanceof ApiClientError && err.status === 403) {
+          setSessionContext(null);
+          setContextError(err.message || 'Your account does not have access to FindStay.');
+        } else {
+          setContextError('Unable to verify your permissions right now. Please try again.');
+        }
+        throw err;
+      } finally {
+        if (inFlightProvisionRef.current?.token === accessToken) {
+          inFlightProvisionRef.current = null;
+        }
+      }
+    })();
+    inFlightProvisionRef.current = { token: accessToken, promise };
+    return promise;
   }, []);
 
   const provisionAccount = useCallback(async (accessToken: string): Promise<SessionContext> => {
-    const ctx = await apiFetch<SessionContext>('/auth/provision', {
-      method: 'POST',
-      accessToken,
-    });
-    setSessionContext(ctx);
-    setContextError(null);
-    return ctx;
+    if (inFlightProvisionRef.current?.token === accessToken) {
+      return inFlightProvisionRef.current.promise;
+    }
+    const promise = (async () => {
+      try {
+        const ctx = await apiFetch<SessionContext>('/auth/provision', {
+          method: 'POST',
+          accessToken,
+        });
+        setSessionContext(ctx);
+        setContextError(null);
+        return ctx;
+      } finally {
+        if (inFlightProvisionRef.current?.token === accessToken) {
+          inFlightProvisionRef.current = null;
+        }
+      }
+    })();
+    inFlightProvisionRef.current = { token: accessToken, promise };
+    return promise;
   }, []);
 
   const becomeOwner = useCallback(
@@ -100,6 +129,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (supabase) {
       await supabase.auth.signOut();
     }
+    clearAllCache();
     setSession(null);
     setSessionContext(null);
     setSessionExpired(false);

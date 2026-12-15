@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import ownerBeaverHouseUrl from '../../assets/owner-beaver-house.png';
 import {
   AlertTriangle,
   ArrowRight,
   Ban,
   Building2,
   CalendarDays,
-  Check,
   CheckCircle2,
   Clock,
   FileEdit,
@@ -16,16 +16,23 @@ import {
   PlayCircle,
   Plus,
   Search,
-  ShieldCheck,
   Sparkles,
+  Trash2,
   X,
   XCircle,
-} from 'lucide-react';
-import { InlineError, SkeletonCard, useToast } from '../../components/ui';
+} from '../../components/icons';
+import { OwnerOverviewAside } from '../../components/OwnerOverviewAside';
+import { OwnerListingsSkeleton } from '../../components/PortalShimmers';
+import { usePortalSubnav } from '../../components/portalSubnavStore';
+import { useRouteLoadingGate } from '../../components/routeLoaderStore';
+import type { StatusBadgeVariant } from '../../components/StatusBadge';
+import { InlineError, useToast } from '../../components/ui';
+import { invalidateCache, readCache, writeCache } from '../../lib/resourceCache';
 import { useAuth } from '../identity';
 import { fetchOwnerOrganization, formatAccraDateTime } from '../organization';
 import {
   createOwnerProperty,
+  deleteOwnerPropertyDraft,
   fetchCatalogReference,
   fetchOwnerProperties,
   pauseOwnerProperty,
@@ -73,18 +80,43 @@ function StatusIcon({ status }: { status: PropertyStatus }) {
   }
 }
 
+function verificationBadgeVariant(
+  status?: string,
+): { variant: StatusBadgeVariant; label: string } {
+  switch (status) {
+    case 'APPROVED':
+      return { variant: 'success', label: 'Verified' };
+    case 'PENDING':
+      return { variant: 'warning', label: 'In Review' };
+    case 'PARTIALLY_REJECTED':
+    case 'REJECTED':
+      return { variant: 'error', label: 'Action Needed' };
+    default:
+      return { variant: 'info', label: 'Unverified' };
+  }
+}
+
 /**
- * Owner Listings List (`SCR-07B`, `S1-13-T5`):
- * - Displays verified-owner gate banner (`BR-02`) linking to `/owner/verification` when unverified.
- * - Shows portfolio KPIs, search, and status filter tabs (covering all 7 `PropertyStatus` values).
- * - Lists organisation properties with cover image, Takoradi area, icon+text status pill, readiness state,
- *   unit count, lowest GHS nightly price, and quick links to Edit, Calendar, and Pause/Resume.
+ * Owner Listings (`/owner/listings`):
+ * - Clean Overview-aligned layout: serene empty state with the 3D beaver house mascot
+ *   when no stays are listed yet, paired with the compact right-hand `OwnerOverviewAside`.
+ * - Full property search, status filter pills, draft creator, edit/calendar shortcuts,
+ *   and pause/resume actions once properties exist.
  */
+interface CachedOwnerListings {
+  properties: PropertyListItemResponse[];
+  reference: CatalogReferenceResponse;
+  orgDisplayName: string | null;
+  verificationStatus: string;
+}
+
 export const OwnerListingsPage: React.FC = () => {
   const { session, hasPermission } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const cacheKey = `owner:listings:${session?.user.id ?? 'anon'}`;
+  const initialCached = readCache<CachedOwnerListings>(cacheKey);
 
   const nameInputId = useId();
   const typeSelectId = useId();
@@ -93,12 +125,20 @@ export const OwnerListingsPage: React.FC = () => {
   const createErrorId = useId();
   const loadErrorId = useId();
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialCached && Boolean(session?.access_token));
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [properties, setProperties] = useState<PropertyListItemResponse[]>([]);
-  const [reference, setReference] = useState<CatalogReferenceResponse | null>(null);
-  const [orgDisplayName, setOrgDisplayName] = useState<string | null>(null);
-  const [verificationStatus, setVerificationStatus] = useState<string>('NOT_SUBMITTED');
+  const [properties, setProperties] = useState<PropertyListItemResponse[]>(
+    () => initialCached?.properties ?? [],
+  );
+  const [reference, setReference] = useState<CatalogReferenceResponse | null>(
+    () => initialCached?.reference ?? null,
+  );
+  const [orgDisplayName, setOrgDisplayName] = useState<string | null>(
+    () => initialCached?.orgDisplayName ?? null,
+  );
+  const [verificationStatus, setVerificationStatus] = useState<string>(
+    () => initialCached?.verificationStatus ?? 'NOT_SUBMITTED',
+  );
   const [filterTab, setFilterTab] = useState<FilterTab>('ALL');
   const searchQuery = searchParams.get('q') ?? '';
   const setSearchQuery = (nextVal: string) => {
@@ -108,8 +148,12 @@ export const OwnerListingsPage: React.FC = () => {
     setSearchParams(next, { replace: true });
   };
   const [busyPropertyId, setBusyPropertyId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showCreateForm, setShowCreateForm] = useState(
+    () => searchParams.get('create') === '1',
+  );
   const [newName, setNewName] = useState('');
   const [newTypeCode, setNewTypeCode] = useState('SUITE');
   const [newTown, setNewTown] = useState('Takoradi');
@@ -120,42 +164,82 @@ export const OwnerListingsPage: React.FC = () => {
   const canWrite = hasPermission('listing.write');
   const canViewCalendar = hasPermission('availability.read');
   const isVerifiedOwner = verificationStatus === 'APPROVED';
+  const ongoingDraft = useMemo(
+    () => properties.find((p) => p.status === 'DRAFT') ?? null,
+    [properties],
+  );
+  const effectiveShowCreateForm = showCreateForm && canWrite && !ongoingDraft;
 
-  const loadData = useCallback(async () => {
-    const token = session?.access_token;
-    if (!token) {
-      setLoading(false);
-      return;
+  useEffect(() => {
+    if (ongoingDraft && showCreateForm) {
+      setShowCreateForm(false);
+    } else if (!ongoingDraft && searchParams.get('create') === '1') {
+      setShowCreateForm(true);
     }
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const [propsList, refData, orgProfile] = await Promise.all([
-        fetchOwnerProperties(token),
-        fetchCatalogReference(),
-        fetchOwnerOrganization(token).catch(() => null),
-      ]);
-      setProperties(propsList);
-      setReference(refData);
-      if (refData.accommodationTypes.length > 0) {
-        setNewTypeCode((prev) =>
-          refData.accommodationTypes.some((t) => t.code === prev)
-            ? prev
-            : refData.accommodationTypes[0].code,
-        );
+  }, [ongoingDraft, searchParams, showCreateForm]);
+
+  useRouteLoadingGate(loading);
+
+  const loadData = useCallback(
+    async (force = false) => {
+      const token = session?.access_token;
+      if (!token) {
+        setLoading(false);
+        return;
       }
-      if (orgProfile?.verificationStatus) {
-        setVerificationStatus(orgProfile.verificationStatus);
+      if (!force) {
+        const cached = readCache<CachedOwnerListings>(cacheKey);
+        if (cached) {
+          setProperties(cached.properties);
+          setReference(cached.reference);
+          setOrgDisplayName(cached.orgDisplayName);
+          setVerificationStatus(cached.verificationStatus);
+          if (cached.reference.accommodationTypes.length > 0) {
+            setNewTypeCode((prev) =>
+              cached.reference.accommodationTypes.some((t) => t.code === prev)
+                ? prev
+                : cached.reference.accommodationTypes[0].code,
+            );
+          }
+          setLoading(false);
+          return;
+        }
       }
-      if (orgProfile?.displayName) {
-        setOrgDisplayName(orgProfile.displayName);
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const [propsList, refData, orgProfile] = await Promise.all([
+          fetchOwnerProperties(token),
+          fetchCatalogReference(),
+          fetchOwnerOrganization(token).catch(() => null),
+        ]);
+        const nextVerification = orgProfile?.verificationStatus ?? 'NOT_SUBMITTED';
+        const nextDisplayName = orgProfile?.displayName ?? null;
+        setProperties(propsList);
+        setReference(refData);
+        if (refData.accommodationTypes.length > 0) {
+          setNewTypeCode((prev) =>
+            refData.accommodationTypes.some((t) => t.code === prev)
+              ? prev
+              : refData.accommodationTypes[0].code,
+          );
+        }
+        setVerificationStatus(nextVerification);
+        setOrgDisplayName(nextDisplayName);
+        writeCache<CachedOwnerListings>(cacheKey, {
+          properties: propsList,
+          reference: refData,
+          orgDisplayName: nextDisplayName,
+          verificationStatus: nextVerification,
+        });
+      } catch (err) {
+        setLoadError(err instanceof Error ? err.message : 'Unable to load your properties.');
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Unable to load your properties.');
-    } finally {
-      setLoading(false);
-    }
-  }, [session?.access_token]);
+    },
+    [cacheKey, session?.access_token],
+  );
 
   useEffect(() => {
     void loadData();
@@ -165,6 +249,12 @@ export const OwnerListingsPage: React.FC = () => {
     e.preventDefault();
     const token = session?.access_token;
     if (!token) return;
+    if (ongoingDraft) {
+      setCreateError(
+        `Complete or delete your ongoing draft ("${ongoingDraft.name}") before starting another listing.`,
+      );
+      return;
+    }
     if (!newName.trim()) {
       setCreateError('Enter a property name to create your draft.');
       return;
@@ -178,6 +268,9 @@ export const OwnerListingsPage: React.FC = () => {
         town: newTown.trim() || 'Takoradi',
         areaId: newAreaId || null,
       });
+      invalidateCache('owner:listings:');
+      invalidateCache('owner:workspace:');
+      invalidateCache('owner:calendar:');
       showToast({
         variant: 'success',
         title: 'Property draft created',
@@ -191,6 +284,39 @@ export const OwnerListingsPage: React.FC = () => {
     }
   };
 
+  const handleDeleteDraft = async (item: PropertyListItemResponse) => {
+    const token = session?.access_token;
+    if (!token || !canWrite || item.status !== 'DRAFT') return;
+    setDeletingId(item.id);
+    try {
+      await deleteOwnerPropertyDraft(token, item.id);
+      setProperties((prev) => {
+        const nextProps = prev.filter((p) => p.id !== item.id);
+        const cached = readCache<CachedOwnerListings>(cacheKey);
+        if (cached) {
+          writeCache(cacheKey, { ...cached, properties: nextProps });
+        }
+        return nextProps;
+      });
+      invalidateCache('owner:workspace:');
+      invalidateCache('owner:calendar:');
+      setConfirmDeleteId(null);
+      showToast({
+        variant: 'success',
+        title: 'Draft deleted',
+        message: `${item.name} was removed. You can start a fresh listing whenever ready.`,
+      });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Could not delete draft',
+        message: err instanceof Error ? err.message : 'Unable to remove this draft.',
+      });
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const handlePauseToggle = async (item: PropertyListItemResponse) => {
     const token = session?.access_token;
     if (!token) return;
@@ -200,9 +326,15 @@ export const OwnerListingsPage: React.FC = () => {
         item.status === 'ACTIVE'
           ? await pauseOwnerProperty(token, item.id)
           : await resumeOwnerProperty(token, item.id);
-      setProperties((prev) =>
-        prev.map((p) => (p.id === item.id ? { ...p, status: updated.status } : p)),
-      );
+      setProperties((prev) => {
+        const nextProps = prev.map((p) => (p.id === item.id ? { ...p, status: updated.status } : p));
+        const cached = readCache<CachedOwnerListings>(cacheKey);
+        if (cached) {
+          writeCache(cacheKey, { ...cached, properties: nextProps });
+        }
+        return nextProps;
+      });
+      invalidateCache('owner:workspace:');
       showToast({
         variant: 'success',
         title: updated.status === 'PAUSED' ? 'Listing paused' : 'Listing resumed',
@@ -265,711 +397,538 @@ export const OwnerListingsPage: React.FC = () => {
     });
   }, [properties, filterTab, searchQuery]);
 
-  const listingLaunchSteps = useMemo(() => {
-    const hasDraft = properties.length > 0;
-    const hasLive = portfolioStats.activeCount > 0;
-    return [
-      {
-        label: 'Verify Owner Account',
-        description: 'Submit Ghana Card, ownership proof & GTA check.',
-        icon: ShieldCheck,
-        done: isVerifiedOwner,
-        cta: isVerifiedOwner ? 'Verified' : 'Verify now',
-        kind: 'link' as const,
-        to: '/owner/verification',
-      },
-      {
-        label: 'Create Property Draft',
-        description: 'Add property name, area, rooms, GH₵ rates & photos.',
-        icon: Building2,
-        done: hasDraft,
-        cta: 'Create draft',
-        kind: 'create' as const,
-        to: '/owner/listings',
-      },
-      {
-        label: 'Submit & Go Live',
-        description: 'Send for quick review so guests can book your stay.',
-        icon: CheckCircle2,
-        done: hasLive,
-        cta: hasLive ? 'Live on FindStay' : 'Publish stay',
-        kind: 'create' as const,
-        to: '/owner/listings',
-      },
-    ];
-  }, [isVerifiedOwner, properties.length, portfolioStats.activeCount]);
+  const verBadge = verificationBadgeVariant(verificationStatus);
 
-  const activeLaunchIdx = useMemo(() => {
-    const nextIdx = listingLaunchSteps.findIndex((s) => !s.done);
-    return nextIdx === -1 ? listingLaunchSteps.length - 1 : nextIdx;
-  }, [listingLaunchSteps]);
+  usePortalSubnav(
+    !loading && properties.length > 0
+      ? {
+          ariaLabel: 'Listing status filter',
+          items: visibleTabs.map((tab) => ({
+            id: tab.key,
+            label: tab.label,
+            badge: countsByStatus[tab.key] ?? 0,
+          })),
+          activeId: filterTab,
+          onSelect: (id) => setFilterTab(id as FilterTab),
+        }
+      : null,
+  );
 
   return (
-    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
-      {/* Minimal Dark Editorial Listings Hero */}
-      <header className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-earth px-4 py-3.5 text-on-brand shadow-sm sm:min-h-48 sm:rounded-3xl sm:px-8 sm:py-7 sm:shadow-md">
-        {/* Delicate Single-Stroke Terracotta Loop Curve */}
-        <svg
-          viewBox="0 0 800 280"
-          preserveAspectRatio="xMaxYMid slice"
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full opacity-40 sm:opacity-100"
-        >
-          <path
-            d="M 740 52 C 775 115, 700 185, 595 190 C 485 196, 445 135, 500 108 C 555 82, 625 140, 585 208 C 540 272, 420 225, 365 162 C 305 95, 210 118, 175 178"
-            fill="none"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            className="stroke-terracotta"
-          />
-        </svg>
+    <div className="w-full min-w-0 space-y-5">
+      {loadError ? <InlineError id={loadErrorId} message={loadError} /> : null}
 
-        {/* Top Row: Subtle Org / Brand Mark on Top-Right */}
-        <div className="relative z-raised flex min-w-0 items-center justify-end">
-          <span className="truncate font-display text-nano font-semibold uppercase tracking-wider text-on-brand/75 sm:text-caption">
-            {orgDisplayName ?? 'FindStay'}
-          </span>
-        </div>
-
-        {/* Bottom Row: Left Stacked Editorial Typography + Right Action */}
-        <div className="relative z-raised mt-2.5 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-          <div className="min-w-0">
-            <h1 className="font-display text-body-1 font-bold leading-snug tracking-tight text-on-brand sm:text-heading-2 sm:font-black sm:leading-none">
-              <span className="block">Your stays,</span>
-              <span className="block text-terracotta sm:mt-1">
-                {!loading && !isVerifiedOwner
-                  ? 'ready to launch'
-                  : `${portfolioStats.total} ${portfolioStats.total === 1 ? 'listing' : 'listings'}`}
-              </span>
-            </h1>
-            <p className="mt-1 text-nano font-medium uppercase tracking-wide text-on-brand/70 sm:mt-2">
-              {!loading && !isVerifiedOwner
-                ? 'Verify your account to publish stays'
-                : 'Manage rooms, nightly GH₵ rates & photos'}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center">
-            {!loading && !isVerifiedOwner ? (
-              <Link
-                to="/owner/verification"
-                className="inline-flex w-fit items-center gap-1.5 rounded-full bg-terracotta-dark px-3.5 py-1.5 text-nano font-semibold text-on-brand transition-colors hover:bg-terracotta sm:px-5 sm:py-2 sm:text-caption"
-              >
-                <span>Verify account</span>
-                <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              </Link>
-            ) : canWrite ? (
-              <button
-                type="button"
-                aria-expanded={showCreateForm}
-                onClick={() => setShowCreateForm((prev) => !prev)}
-                className="inline-flex w-fit items-center gap-1.5 rounded-full bg-terracotta-dark px-3.5 py-1.5 text-nano font-semibold text-on-brand transition-colors hover:bg-terracotta sm:px-5 sm:py-2 sm:text-caption"
-              >
-                {showCreateForm ? (
-                  <X className="h-3 w-3 sm:h-3.5 sm:w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                ) : (
-                  <Plus className="h-3 w-3 sm:h-3.5 sm:w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                )}
-                <span>{showCreateForm ? 'Close' : 'New listing'}</span>
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </header>
-
-      {/* Flat 3-Stat Row (shown once properties exist) */}
-      {!loading && properties.length > 0 ? (
-        <section
-          aria-label="Listings summary"
-          className="grid grid-cols-3 divide-x divide-border-subtle border-b border-border-subtle py-2.5 text-center sm:py-4"
-        >
-          <div className="min-w-0 px-1 sm:px-2">
-            <p className="font-display text-body-2 font-bold text-earth sm:text-heading-5">
-              {portfolioStats.total}
-            </p>
-            <p className="truncate text-nano font-semibold uppercase tracking-wide text-earth/60">
-              Listed
-            </p>
-          </div>
-          <div className="min-w-0 px-1 sm:px-2">
-            <p className="font-display text-body-2 font-bold text-earth sm:text-heading-5">
-              {portfolioStats.totalUnits}
-            </p>
-            <p className="truncate text-nano font-semibold uppercase tracking-wide text-earth/60">
-              Units
-            </p>
-          </div>
-          <div className="min-w-0 px-1 sm:px-2">
-            <p className="font-display text-body-2 font-bold text-olive sm:text-heading-5">
-              {portfolioStats.activeCount}
-            </p>
-            <p className="truncate text-nano font-semibold uppercase tracking-wide text-earth/60">
-              Live
-            </p>
-          </div>
-        </section>
-      ) : null}
-
-      {/* Compact Verified-Owner Gate Banner (shown when properties already exist but unverified) */}
-      {!loading && !isVerifiedOwner && properties.length > 0 ? (
-        <div
-          role="status"
-          className="flex flex-col gap-3 rounded-2xl border border-status-warning-border bg-status-warning-bg p-3.5 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-status-warning-fg" aria-hidden="true" />
-            <p className="text-caption text-earth/85">
-              <strong className="font-bold text-status-warning-fg">Verification required</strong>{' '}
-              ({verificationStatus}) before publishing listings.
-            </p>
-          </div>
-          <Link
-            to="/owner/verification"
-            className="inline-flex shrink-0 items-center gap-1 text-micro font-bold text-terracotta-dark hover:underline"
-          >
-            <span>Go to Verification</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-      ) : null}
-
-      {/* Create Property Draft Form */}
-      {showCreateForm && isVerifiedOwner ? (
-        <form
-          onSubmit={(e) => void handleCreateProperty(e)}
-          noValidate
-          className="rounded-3xl border border-olive/40 bg-surface-card p-5 shadow-sm sm:p-6"
-        >
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-olive" aria-hidden="true" />
-              <h2 className="font-display text-heading-4 font-bold text-earth">
-                Start a new property draft
-              </h2>
-            </div>
-            <span className="rounded-full bg-ivory px-3 py-1 text-micro font-semibold text-earth/75">
-              Step 1 of 2 · Details &amp; photos next
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor={nameInputId} className="block text-label font-semibold text-earth">
-                Property name *
-              </label>
-              <input
-                id={nameInputId}
-                type="text"
-                required
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                aria-invalid={createError ? 'true' : undefined}
-                aria-describedby={createError ? createErrorId : undefined}
-                placeholder="e.g. Atlantic Breeze Residence"
-                className="mt-1.5 min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2 text-body-2 text-earth placeholder:text-earth/45 focus:border-olive focus:outline-none focus:ring-2 focus:ring-olive/15"
-              />
-            </div>
-
-            <div>
-              <label htmlFor={typeSelectId} className="block text-label font-semibold text-earth">
-                Accommodation type *
-              </label>
-              <select
-                id={typeSelectId}
-                value={newTypeCode}
-                onChange={(e) => setNewTypeCode(e.target.value)}
-                className="mt-1.5 min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2 text-body-2 text-earth focus:border-olive focus:outline-none focus:ring-2 focus:ring-olive/15"
-              >
-                {(reference?.accommodationTypes ?? []).map((type) => (
-                  <option key={type.id} value={type.code}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor={townInputId} className="block text-label font-semibold text-earth">
-                Town / City *
-              </label>
-              <input
-                id={townInputId}
-                type="text"
-                required
-                value={newTown}
-                onChange={(e) => setNewTown(e.target.value)}
-                className="mt-1.5 min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2 text-body-2 text-earth focus:border-olive focus:outline-none focus:ring-2 focus:ring-olive/15"
-              />
-            </div>
-
-            <div>
-              <label htmlFor={areaSelectId} className="block text-label font-semibold text-earth">
-                Takoradi pilot area
-              </label>
-              <select
-                id={areaSelectId}
-                value={newAreaId}
-                onChange={(e) => setNewAreaId(e.target.value)}
-                className="mt-1.5 min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2 text-body-2 text-earth focus:border-olive focus:outline-none focus:ring-2 focus:ring-olive/15"
-              >
-                <option value="">Choose later in editor</option>
-                {(reference?.areas ?? []).map((area) => (
-                  <option key={area.id} value={area.id}>
-                    {area.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {createError ? (
-            <div className="mt-4">
-              <InlineError id={createErrorId} message={createError} />
+      <div className="flex flex-col items-start gap-6 lg:flex-row lg:gap-0">
+        {/* Main Listings Workspace */}
+        <div className="w-full min-w-0 flex-1 space-y-5">
+          {/* Calm Toolbar when properties exist or create form is open */}
+          {!loading && (properties.length > 0 || effectiveShowCreateForm) ? (
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
+              {properties.length > 0 ? (
+                <div className="relative mr-auto w-52 sm:w-60">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-earth/55"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search properties…"
+                    aria-label="Search properties"
+                    className="w-full rounded-full border border-border-subtle bg-surface-card py-2 pl-8 pr-3 text-caption text-earth shadow-sm placeholder:text-earth/50 focus:border-earth focus:outline-none"
+                  />
+                </div>
+              ) : null}
+              {canWrite && ongoingDraft ? (
+                <Link
+                  to={`/owner/listings/${ongoingDraft.id}/edit`}
+                  className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-earth px-4 py-2 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark"
+                >
+                  <span>Continue setup</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              ) : canWrite ? (
+                <button
+                  type="button"
+                  aria-expanded={effectiveShowCreateForm}
+                  onClick={() => setShowCreateForm((prev) => !prev)}
+                  className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-status-info-border px-4 py-2 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand"
+                >
+                  {effectiveShowCreateForm ? (
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{effectiveShowCreateForm ? 'Close form' : 'Add property'}</span>
+                </button>
+              ) : null}
             </div>
           ) : null}
 
-          <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => setShowCreateForm(false)}
-              className="inline-flex min-h-touch items-center justify-center rounded-full border border-border-subtle bg-canvas px-4 py-2 text-caption font-semibold text-earth hover:bg-surface-hover"
+          {/* Ongoing Draft Guidance Banner (one draft at a time until finished or deleted) */}
+          {!loading && ongoingDraft ? (
+            <section
+              aria-label="Ongoing property draft"
+              className="flex flex-col gap-3 rounded-2xl border border-status-info-border bg-surface-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
             >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={creating}
-              aria-busy={creating}
-              className="inline-flex min-h-touch items-center justify-center rounded-full bg-olive px-5 py-2 text-caption font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
-            >
-              {creating ? 'Creating draft…' : 'Create & Open Editor'}
-            </button>
-          </div>
-        </form>
-      ) : null}
-
-      {/* Filter & Inline Search Bar (shown when owner has properties) */}
-      {!loading && properties.length > 0 ? (
-        <div className="flex flex-col gap-3 rounded-2xl border border-border-subtle bg-surface-card p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div
-            className="flex flex-wrap items-center gap-1.5"
-            role="tablist"
-            aria-label="Filter listings by status"
-          >
-            {visibleTabs.map((tab) => {
-              const active = filterTab === tab.key;
-              const count = countsByStatus[tab.key] ?? 0;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setFilterTab(tab.key)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-micro font-bold transition-colors ${
-                    active
-                      ? 'border-earth bg-earth text-on-brand'
-                      : 'border-border-subtle bg-canvas text-earth hover:bg-surface-hover'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-nano font-bold ${
-                      active ? 'bg-on-brand/20 text-on-brand' : 'bg-surface-muted text-earth/75'
-                    }`}
-                  >
-                    {count}
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-status-info-border bg-status-info-bg px-2.5 py-0.5 text-nano font-bold text-status-info-fg">
+                    <FileEdit className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>Ongoing draft</span>
                   </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="relative w-full sm:w-64">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-earth/55"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search listings or area…"
-              aria-label="Search listings"
-              className="w-full rounded-full border border-border-subtle bg-canvas py-1.5 pl-8 pr-3 text-caption text-earth placeholder:text-earth/50 focus:border-earth focus:outline-none"
-            />
-          </div>
-        </div>
-      ) : null}
-
-      {loadError ? <InlineError id={loadErrorId} message={loadError} /> : null}
-
-      {loading ? (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          <SkeletonCard />
-          <SkeletonCard />
-          <SkeletonCard />
-        </div>
-      ) : properties.length === 0 ? (
-        /* Listing Launch Timeline (tailored alternating vertical timeline for publishing a stay) */
-        <section
-          aria-label="How to publish your first listing"
-          className="mx-auto max-w-3xl py-2 sm:py-4"
-        >
-          <div className="text-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-nano font-bold uppercase tracking-wider text-earth/70 shadow-sm">
-              <span>{isVerifiedOwner ? '01' : '00'}</span>
-              <span className="h-1 w-1 rounded-full bg-terracotta-dark" aria-hidden="true" />
-              <span>Listing Launch</span>
-            </span>
-            <h2 className="mt-3 font-display text-heading-5 font-bold text-earth sm:text-heading-4">
-              Publish your first stay
-            </h2>
-            <p className="mx-auto mt-1 max-w-md text-caption text-earth/65">
-              Follow these steps to create your listing, set nightly GH₵ rates, and go live on
-              FindStay.
-            </p>
-          </div>
-
-          <div className="relative mt-7 space-y-3 sm:mt-9 sm:space-y-4">
-            {/* Desktop Center Spine */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-10 left-1/2 hidden w-px -translate-x-1/2 bg-border-subtle sm:block"
-            />
-            {/* Mobile Left Spine */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-6 left-5 w-px bg-border-subtle sm:hidden"
-            />
-
-            {listingLaunchSteps.map((step, idx) => {
-              const Icon = step.icon;
-              const stepNum = String(idx + 1).padStart(2, '0');
-              const isHighlighted = idx === activeLaunchIdx;
-              const isEven = idx % 2 === 1;
-              const canTriggerCreate = step.kind === 'create' && isVerifiedOwner && canWrite;
-
-              const rowClasses = `group relative block w-full rounded-2xl px-2.5 py-2.5 text-left transition-all sm:rounded-3xl sm:px-6 sm:py-5 ${
-                isHighlighted
-                  ? 'border border-border-subtle/80 bg-ivory shadow-sm'
-                  : 'border border-transparent hover:bg-surface-card/70'
-              }`;
-
-              const iconCluster = (
-                <div
-                  className={`flex items-center gap-3 ${
-                    isEven ? 'sm:justify-start' : 'sm:flex-row-reverse sm:justify-start'
-                  }`}
-                >
-                  <span className="text-nano font-bold tracking-wider text-earth/45">
-                    {stepNum}
-                  </span>
-                  <div
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border transition-all ${
-                      isHighlighted
-                        ? 'border-earth bg-earth text-on-brand shadow-md'
-                        : step.done
-                          ? 'border-status-success-border bg-status-success-bg text-status-success-fg'
-                          : 'border-border-subtle bg-surface-card text-earth/80 shadow-sm group-hover:border-terracotta-dark/40'
-                    }`}
-                  >
-                    <Icon className="h-5 w-5" strokeWidth={1.6} aria-hidden="true" />
-                  </div>
-                </div>
-              );
-
-              const textBlock = (
-                <div className={isEven ? 'sm:text-right' : 'sm:text-left'}>
-                  <div
-                    className={`flex flex-wrap items-center gap-2 ${
-                      isEven ? 'sm:justify-end' : 'sm:justify-start'
-                    }`}
-                  >
-                    <h3 className="font-display text-body-2 font-bold text-earth">{step.label}</h3>
-                    {step.done ? (
-                      <span className="rounded-full bg-status-success-bg px-2 py-0.5 text-nano font-bold text-status-success-fg">
-                        Done
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-1 text-micro text-earth/65 sm:text-caption">{step.description}</p>
-                  <span
-                    className={`mt-2 inline-flex items-center gap-1 text-micro font-bold transition-colors ${
-                      isHighlighted
-                        ? 'text-terracotta-dark group-hover:text-earth'
-                        : 'text-earth/75 group-hover:text-terracotta-dark'
-                    }`}
-                  >
-                    <span>{step.cta}</span>
-                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                  </span>
-                </div>
-              );
-
-              const centerDot = (
-                <div className="relative z-raised flex h-6 w-6 shrink-0 items-center justify-center sm:h-8 sm:w-8">
-                  {step.done ? (
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-olive text-on-brand shadow-sm sm:h-5 sm:w-5">
-                      <Check className="h-2.5 w-2.5 sm:h-3 sm:w-3" aria-hidden="true" />
-                    </span>
-                  ) : isHighlighted ? (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-terracotta/20 ring-2 ring-ivory sm:h-6 sm:w-6 sm:ring-4">
-                      <span className="h-2 w-2 rounded-full bg-terracotta-dark sm:h-2.5 sm:w-2.5" />
-                    </span>
-                  ) : (
-                    <span className="h-3 w-3 rounded-full border-2 border-border-subtle bg-surface-card sm:h-3.5 sm:w-3.5" />
-                  )}
-                </div>
-              );
-
-              const innerContent = (
-                <>
-                  <div className="hidden items-center gap-8 sm:flex">
-                    <div className="min-w-0 flex-1">{isEven ? textBlock : iconCluster}</div>
-                    {centerDot}
-                    <div className="min-w-0 flex-1">{isEven ? iconCluster : textBlock}</div>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 sm:hidden">
-                    {centerDot}
-                    <div
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
-                        isHighlighted
-                          ? 'border-earth bg-earth text-on-brand shadow-sm'
-                          : step.done
-                            ? 'border-status-success-border bg-status-success-bg text-status-success-fg'
-                            : 'border-border-subtle bg-surface-card text-earth/80'
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-nano font-bold text-earth/45">{stepNum}</span>
-                        <h3 className="font-display text-micro font-bold leading-snug text-earth">
-                          {step.label}
-                        </h3>
-                        {step.done ? (
-                          <span className="shrink-0 rounded-full bg-status-success-bg px-1.5 py-0.5 text-nano font-bold text-status-success-fg">
-                            Done
-                          </span>
-                        ) : null}
-                      </div>
-                      <p className="mt-0.5 text-nano leading-snug text-earth/65">
-                        {step.description}
-                      </p>
-                    </div>
-                    <ArrowRight
-                      className={`h-3.5 w-3.5 shrink-0 ${
-                        isHighlighted ? 'text-terracotta-dark' : 'text-earth/45'
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </div>
-                </>
-              );
-
-              if (canTriggerCreate) {
-                return (
-                  <button
-                    key={step.label}
-                    type="button"
-                    onClick={() => setShowCreateForm(true)}
-                    className={rowClasses}
-                  >
-                    {innerContent}
-                  </button>
-                );
-              }
-
-              return (
-                <Link
-                  key={step.label}
-                  to={step.kind === 'link' ? step.to : '/owner/verification'}
-                  className={rowClasses}
-                >
-                  {innerContent}
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      ) : filteredProperties.length === 0 ? (
-        <div className="mx-auto flex max-w-xs flex-col items-center py-8 text-center">
-          <Building2 className="mb-2 h-5 w-5 text-terracotta-dark" aria-hidden="true" />
-          <h2 className="font-display text-body-2 font-bold text-earth">No matching listings</h2>
-          <p className="mt-0.5 text-micro text-earth/65">
-            Try switching to All or clearing your search.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setFilterTab('ALL');
-              setSearchQuery('');
-            }}
-            className="mt-3 inline-flex items-center gap-1 rounded-full border border-border-subtle px-3.5 py-1.5 text-micro font-semibold text-earth transition-colors hover:border-terracotta-dark hover:text-terracotta-dark"
-          >
-            Reset filters
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {filteredProperties.map((property) => {
-            const statusMeta = getPropertyStatusMeta(property.status);
-            const isBusy = busyPropertyId === property.id;
-            const showReadiness =
-              property.status === 'DRAFT' || property.status === 'CORRECTIONS_REQUESTED';
-
-            return (
-              <article
-                key={property.id}
-                className="flex flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-card shadow-sm transition-all hover:shadow-md"
-              >
-                <div className="relative aspect-video bg-ivory">
-                  {property.coverPhotoUrl ? (
-                    <img
-                      src={property.coverPhotoUrl}
-                      alt={property.name}
-                      className="h-full w-full object-cover"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-terracotta-dark/60">
-                      <Building2 className="h-8 w-8" aria-hidden="true" />
-                      <span className="text-micro font-medium text-earth/60">No cover photo</span>
-                    </div>
-                  )}
-
-                  <span
-                    className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-nano font-bold shadow-sm ${statusMeta.badgeClass}`}
-                  >
-                    <StatusIcon status={property.status} />
-                    <span>{statusMeta.label}</span>
-                  </span>
-
-                  {property.accommodationTypeName ? (
-                    <span className="absolute right-3 top-3 rounded-lg bg-earth/80 px-2.5 py-1 text-nano font-bold uppercase tracking-wider text-on-brand backdrop-blur">
-                      {property.accommodationTypeName}
-                    </span>
-                  ) : null}
-
-                  {showReadiness ? (
-                    <span
-                      className={`absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-nano font-semibold ${
-                        property.readyToSubmit
-                          ? 'border-status-success-border bg-status-success-bg text-status-success-fg'
-                          : 'border-border-subtle bg-surface-card/95 text-earth/80'
-                      }`}
-                    >
-                      {property.readyToSubmit ? (
-                        <>
-                          <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                          <span>Ready to submit</span>
-                        </>
-                      ) : (
-                        <>
-                          <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                          <span>Incomplete</span>
-                        </>
-                      )}
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className="flex flex-1 flex-col p-4">
                   <h2 className="truncate font-display text-body-1 font-bold text-earth">
-                    {property.name}
+                    {ongoingDraft.name}
                   </h2>
-                  <p className="mt-0.5 flex items-center gap-1 text-micro text-earth/65">
-                    <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">
-                      {property.areaName ? `${property.areaName} · ` : ''}
-                      {property.town}
-                    </span>
-                  </p>
-
-                  {/* 3-Column Mini Stats Box (matching TTU Hostel Finder prop-stats) */}
-                  <div className="my-3.5 grid grid-cols-3 gap-2 rounded-xl border border-border-subtle bg-canvas px-2.5 py-2 text-center">
-                    <div>
-                      <p className="text-caption font-bold text-earth">{property.unitCount}</p>
-                      <p className="text-nano font-semibold text-earth/60">Total Units</p>
-                    </div>
-                    <div>
-                      <p className="truncate text-caption font-bold text-olive">
-                        {property.fromPricePesewas
-                          ? formatGhsPesewas(property.fromPricePesewas)
-                          : '—'}
-                      </p>
-                      <p className="text-nano font-semibold text-earth/60">Per Night</p>
-                    </div>
-                    <div>
-                      <p className="truncate text-caption font-bold text-terracotta-dark">
-                        {property.status === 'ACTIVE'
-                          ? 'Live'
-                          : property.readyToSubmit
-                            ? 'Ready'
-                            : 'Setup'}
-                      </p>
-                      <p className="text-nano font-semibold text-earth/60">Readiness</p>
-                    </div>
-                  </div>
-
-                  <p className="mb-3 text-nano text-earth/55">
-                    Updated {formatAccraDateTime(property.updatedAt)}
-                  </p>
-
-                  <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
-                    <Link
-                      to={`/owner/listings/${property.id}/edit`}
-                      className="inline-flex min-h-touch flex-1 items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-card px-3 py-1.5 text-micro font-bold text-earth transition-colors hover:bg-surface-hover"
-                    >
-                      <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Edit Property</span>
-                    </Link>
-
-                    {canViewCalendar ? (
-                      <Link
-                        to={`/owner/listings/${property.id}/calendar`}
-                        aria-label={`Availability calendar for ${property.name}`}
-                        className="inline-flex min-h-touch flex-1 items-center justify-center gap-1.5 rounded-xl bg-earth px-3 py-1.5 text-micro font-bold text-on-brand transition-colors hover:bg-terracotta-dark"
-                      >
-                        <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Calendar</span>
-                      </Link>
-                    ) : null}
-
-                    {canWrite && (property.status === 'ACTIVE' || property.status === 'PAUSED') ? (
+                </div>
+                <p className="text-caption text-earth/75">
+                  Finish or delete this draft before starting another listing.{' '}
+                  {!isVerifiedOwner
+                    ? 'You can complete details, rooms, and photos now — owner verification is checked when you publish live.'
+                    : ongoingDraft.readyToSubmit
+                      ? 'All property checks are ready to submit for review.'
+                      : 'Complete remaining details, rooms, or photos to submit for review.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  to={`/owner/listings/${ongoingDraft.id}/edit`}
+                  className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-earth px-4 py-2 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark"
+                >
+                  <span>Continue setup</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+                {canWrite ? (
+                  confirmDeleteId === ongoingDraft.id ? (
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        disabled={isBusy}
-                        aria-busy={isBusy}
-                        onClick={() => void handlePauseToggle(property)}
-                        className="inline-flex min-h-touch items-center justify-center gap-1 rounded-xl border border-border-subtle bg-canvas px-2.5 py-1.5 text-micro font-bold text-earth transition-colors hover:bg-surface-hover disabled:opacity-50"
+                        disabled={deletingId === ongoingDraft.id}
+                        aria-busy={deletingId === ongoingDraft.id}
+                        onClick={() => void handleDeleteDraft(ongoingDraft)}
+                        className="inline-flex min-h-touch items-center gap-1 rounded-full border border-status-error-border bg-status-error-bg px-3.5 py-2 text-caption font-semibold text-status-error-fg transition-colors hover:bg-surface-hover disabled:opacity-50"
                       >
-                        {property.status === 'ACTIVE' ? (
-                          <>
-                            <PauseCircle
-                              className="h-3.5 w-3.5 text-terracotta-dark"
-                              aria-hidden="true"
-                            />
-                            <span>Pause</span>
-                          </>
-                        ) : (
-                          <>
-                            <PlayCircle className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
-                            <span>Resume</span>
-                          </>
-                        )}
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{deletingId === ongoingDraft.id ? 'Deleting…' : 'Confirm delete'}</span>
                       </button>
-                    ) : null}
-                  </div>
+                      <button
+                        type="button"
+                        disabled={deletingId === ongoingDraft.id}
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="inline-flex min-h-touch items-center rounded-full border border-border-subtle bg-canvas px-3 py-2 text-caption font-medium text-earth hover:bg-surface-hover"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(ongoingDraft.id)}
+                      className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3.5 py-2 text-caption font-semibold text-earth/80 transition-colors hover:border-status-error-border hover:bg-status-error-bg hover:text-status-error-fg"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Delete draft</span>
+                    </button>
+                  )
+                ) : null}
+              </div>
+            </section>
+          ) : null}
+
+          {/* Create Property Draft Form */}
+          {effectiveShowCreateForm ? (
+            <form
+              onSubmit={(e) => void handleCreateProperty(e)}
+              noValidate
+              className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-sm sm:p-8"
+            >
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle/75 pb-4">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-olive" weight="duotone" aria-hidden="true" />
+                  <h2 className="font-display text-body-1 font-bold text-earth">
+                    Start a new property draft
+                  </h2>
                 </div>
-              </article>
-            );
-          })}
+                <span className="rounded-full bg-ivory px-3 py-1 text-micro font-semibold text-earth/75">
+                  Step 1 of 2 · Details next
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div>
+                  <label htmlFor={nameInputId} className="mb-2 block text-caption font-semibold text-earth">
+                    Property name *
+                  </label>
+                  <input
+                    id={nameInputId}
+                    type="text"
+                    required
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    aria-invalid={createError ? 'true' : undefined}
+                    aria-describedby={createError ? createErrorId : undefined}
+                    placeholder="e.g. Atlantic Breeze Residence"
+                    className="min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2.5 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor={typeSelectId} className="mb-2 block text-caption font-semibold text-earth">
+                    Accommodation type *
+                  </label>
+                  <select
+                    id={typeSelectId}
+                    value={newTypeCode}
+                    onChange={(e) => setNewTypeCode(e.target.value)}
+                    className="min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2.5 text-body-2 text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+                  >
+                    {(reference?.accommodationTypes ?? []).map((type) => (
+                      <option key={type.id} value={type.code}>
+                        {type.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor={townInputId} className="mb-2 block text-caption font-semibold text-earth">
+                    Town / City *
+                  </label>
+                  <input
+                    id={townInputId}
+                    type="text"
+                    required
+                    value={newTown}
+                    onChange={(e) => setNewTown(e.target.value)}
+                    className="min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2.5 text-body-2 text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor={areaSelectId} className="mb-2 block text-caption font-semibold text-earth">
+                    Takoradi pilot area
+                  </label>
+                  <select
+                    id={areaSelectId}
+                    value={newAreaId}
+                    onChange={(e) => setNewAreaId(e.target.value)}
+                    className="min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2.5 text-body-2 text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+                  >
+                    <option value="">Choose later in editor</option>
+                    {(reference?.areas ?? []).map((area) => (
+                      <option key={area.id} value={area.id}>
+                        {area.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {createError ? (
+                <div className="mt-4">
+                  <InlineError id={createErrorId} message={createError} />
+                </div>
+              ) : null}
+
+              <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-border-subtle/75 pt-5">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateForm(false)}
+                  className="inline-flex min-h-touch items-center justify-center rounded-full border border-border-subtle bg-canvas px-5 py-2 text-body-2 font-medium text-earth hover:bg-surface-hover"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creating}
+                  aria-busy={creating}
+                  className="inline-flex min-h-touch items-center justify-center rounded-full bg-status-info-border px-6 py-2 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:opacity-50"
+                >
+                  {creating ? 'Creating draft…' : 'Create & Open Editor'}
+                </button>
+              </div>
+            </form>
+          ) : null}
+
+          {loading ? (
+            <OwnerListingsSkeleton />
+          ) : properties.length === 0 && !effectiveShowCreateForm ? (
+            /* Serene Centered Empty State matching Overview */
+            <section
+              aria-label="Properties empty state"
+              className="flex min-h-96 flex-col items-center justify-center px-4 py-12 text-center sm:py-20"
+            >
+              <img
+                src={ownerBeaverHouseUrl}
+                alt="3D beaver sitting beside a cozy cottage"
+                className="fs-beaver-float h-44 w-44 object-contain sm:h-52 sm:w-52"
+              />
+
+              <h1 className="mt-4 font-ui text-heading-5 font-medium tracking-tight text-earth sm:text-heading-4">
+                No properties added yet
+              </h1>
+
+              {canWrite ? (
+                <button
+                  type="button"
+                  onClick={() => setShowCreateForm(true)}
+                  className="mt-6 inline-flex min-h-touch items-center gap-2 rounded-full border border-earth/20 bg-surface-card px-5 py-2.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>Add a property</span>
+                </button>
+              ) : null}
+            </section>
+          ) : filteredProperties.length === 0 && properties.length > 0 ? (
+            <div className="flex min-h-72 flex-col items-center justify-center rounded-3xl border border-border-subtle bg-surface-card p-8 text-center shadow-sm">
+              <Building2 className="mb-2 h-6 w-6 text-terracotta-dark" weight="duotone" aria-hidden="true" />
+              <h2 className="font-ui text-body-1 font-medium text-earth">No matching properties</h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setFilterTab('ALL');
+                  setSearchQuery('');
+                }}
+                className="mt-4 inline-flex items-center gap-1 rounded-full border border-border-subtle bg-canvas px-4 py-1.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {filteredProperties.map((property) => {
+                const statusMeta = getPropertyStatusMeta(property.status);
+                const isBusy = busyPropertyId === property.id;
+                const showReadiness =
+                  property.status === 'DRAFT' || property.status === 'CORRECTIONS_REQUESTED';
+
+                return (
+                  <article
+                    key={property.id}
+                    className="flex flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-card shadow-sm transition-all hover:shadow-md"
+                  >
+                    <div className="relative aspect-video bg-ivory">
+                      {property.coverPhotoUrl ? (
+                        <img
+                          src={property.coverPhotoUrl}
+                          alt={property.name}
+                          className="h-full w-full object-cover"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-terracotta-dark/60">
+                          <Building2 className="h-8 w-8" weight="duotone" aria-hidden="true" />
+                          <span className="text-micro font-medium text-earth/60">No cover photo</span>
+                        </div>
+                      )}
+
+                      <span
+                        className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-nano font-bold shadow-sm ${statusMeta.badgeClass}`}
+                      >
+                        <StatusIcon status={property.status} />
+                        <span>{statusMeta.label}</span>
+                      </span>
+
+                      {property.accommodationTypeName ? (
+                        <span className="absolute right-3 top-3 rounded-lg bg-earth/80 px-2.5 py-1 text-nano font-bold uppercase tracking-wider text-on-brand backdrop-blur">
+                          {property.accommodationTypeName}
+                        </span>
+                      ) : null}
+
+                      {showReadiness ? (
+                        <span
+                          className={`absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-nano font-semibold ${
+                            property.readyToSubmit
+                              ? 'border-status-success-border bg-status-success-bg text-status-success-fg'
+                              : 'border-border-subtle bg-surface-card/95 text-earth/80'
+                          }`}
+                        >
+                          {property.readyToSubmit ? (
+                            <>
+                              <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>Ready to submit</span>
+                            </>
+                          ) : (
+                            <>
+                              <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>Incomplete</span>
+                            </>
+                          )}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="flex flex-1 flex-col p-4">
+                      <h2 className="truncate font-display text-body-1 font-bold text-earth">
+                        {property.name}
+                      </h2>
+                      <p className="mt-0.5 flex items-center gap-1 text-micro text-earth/65">
+                        <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                          {property.areaName ? `${property.areaName} · ` : ''}
+                          {property.town}
+                        </span>
+                      </p>
+
+                      <div className="my-3.5 grid grid-cols-3 gap-2 rounded-xl border border-border-subtle bg-canvas px-2.5 py-2 text-center">
+                        <div>
+                          <p className="text-caption font-bold text-earth">{property.unitCount}</p>
+                          <p className="text-nano font-semibold text-earth/60">Rooms</p>
+                        </div>
+                        <div>
+                          <p className="truncate text-caption font-bold text-olive">
+                            {property.fromPricePesewas
+                              ? formatGhsPesewas(property.fromPricePesewas)
+                              : '—'}
+                          </p>
+                          <p className="text-nano font-semibold text-earth/60">Per Night</p>
+                        </div>
+                        <div>
+                          <p className="truncate text-caption font-bold text-terracotta-dark">
+                            {property.status === 'ACTIVE'
+                              ? 'Live'
+                              : property.readyToSubmit
+                                ? 'Ready'
+                                : 'Setup'}
+                          </p>
+                          <p className="text-nano font-semibold text-earth/60">Status</p>
+                        </div>
+                      </div>
+
+                      <p className="mb-3 text-nano text-earth/55">
+                        Updated {formatAccraDateTime(property.updatedAt)}
+                      </p>
+
+                      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
+                        <Link
+                          to={`/owner/listings/${property.id}/edit`}
+                          className="inline-flex min-h-touch flex-1 items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-card px-3 py-1.5 text-micro font-bold text-earth transition-colors hover:bg-surface-hover"
+                        >
+                          <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{property.status === 'DRAFT' ? 'Continue draft' : 'Edit Property'}</span>
+                        </Link>
+
+                        {canWrite && property.status === 'DRAFT' ? (
+                          confirmDeleteId === property.id ? (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={deletingId === property.id}
+                                aria-busy={deletingId === property.id}
+                                onClick={() => void handleDeleteDraft(property)}
+                                className="inline-flex min-h-touch items-center justify-center gap-1 rounded-xl border border-status-error-border bg-status-error-bg px-2.5 py-1.5 text-micro font-bold text-status-error-fg transition-colors hover:bg-surface-hover disabled:opacity-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>{deletingId === property.id ? 'Deleting…' : 'Confirm'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={deletingId === property.id}
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="inline-flex min-h-touch items-center justify-center rounded-xl border border-border-subtle bg-canvas px-2 py-1.5 text-micro font-semibold text-earth hover:bg-surface-hover"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              aria-label={`Delete draft ${property.name}`}
+                              onClick={() => setConfirmDeleteId(property.id)}
+                              className="inline-flex min-h-touch items-center justify-center gap-1 rounded-xl border border-border-subtle bg-canvas px-2.5 py-1.5 text-micro font-bold text-earth/75 transition-colors hover:border-status-error-border hover:bg-status-error-bg hover:text-status-error-fg"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Delete</span>
+                            </button>
+                          )
+                        ) : null}
+
+                        {canViewCalendar ? (
+                          <Link
+                            to={`/owner/listings/${property.id}/calendar`}
+                            aria-label={`Calendar for ${property.name}`}
+                            className="inline-flex min-h-touch flex-1 items-center justify-center gap-1.5 rounded-xl bg-earth px-3 py-1.5 text-micro font-bold text-on-brand transition-colors hover:bg-terracotta-dark"
+                          >
+                            <CalendarDays className="h-3.5 w-3.5" weight="duotone" aria-hidden="true" />
+                            <span>Calendar</span>
+                          </Link>
+                        ) : null}
+
+                        {canWrite && (property.status === 'ACTIVE' || property.status === 'PAUSED') ? (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            aria-busy={isBusy}
+                            onClick={() => void handlePauseToggle(property)}
+                            className="inline-flex min-h-touch items-center justify-center gap-1 rounded-xl border border-border-subtle bg-canvas px-2.5 py-1.5 text-micro font-bold text-earth transition-colors hover:bg-surface-hover disabled:opacity-50"
+                          >
+                            {property.status === 'ACTIVE' ? (
+                              <>
+                                <PauseCircle
+                                  className="h-3.5 w-3.5 text-terracotta-dark"
+                                  aria-hidden="true"
+                                />
+                                <span>Pause</span>
+                              </>
+                            ) : (
+                              <>
+                                <PlayCircle className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
+                                <span>Resume</span>
+                              </>
+                            )}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
-      )}
+
+        {/* Right Overview Stats & Launch Progress Card */}
+        <OwnerOverviewAside
+          ariaLabel="Properties stats and setup progress"
+          title="Properties overview"
+          subtitle={orgDisplayName}
+          stats={[
+            { label: 'Properties', value: portfolioStats.total },
+            { label: 'Rooms', value: portfolioStats.totalUnits },
+            { label: 'Live', value: portfolioStats.activeCount },
+          ]}
+          statusCaption={
+            portfolioStats.reviewCount > 0
+              ? `${portfolioStats.reviewCount} in review`
+              : 'Account status'
+          }
+          statusBadge={verBadge}
+          steps={[
+            {
+              label: 'Owner Verification',
+              done: isVerifiedOwner,
+              to: '/owner/org?tab=verification',
+            },
+            {
+              label: ongoingDraft ? 'Continue Property Draft' : 'Add a Property',
+              done: properties.some((p) => p.status !== 'DRAFT' || p.readyToSubmit),
+              onClick:
+                !ongoingDraft && canWrite ? () => setShowCreateForm(true) : undefined,
+              to: ongoingDraft ? `/owner/listings/${ongoingDraft.id}/edit` : '/owner/listings',
+            },
+            {
+              label: 'Publish Live',
+              done: portfolioStats.activeCount > 0,
+              to: ongoingDraft
+                ? `/owner/listings/${ongoingDraft.id}/edit`
+                : properties.length > 0
+                  ? `/owner/listings/${properties[0].id}/edit`
+                  : '/owner/listings',
+            },
+          ]}
+        />
+      </div>
     </div>
   );
 };

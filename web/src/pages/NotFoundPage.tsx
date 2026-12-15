@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home } from 'lucide-react';
+import { Home } from '../components/icons';
 import { Link } from 'react-router-dom';
 
 export const NotFoundPage: React.FC = () => (

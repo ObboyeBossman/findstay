@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, MailCheck } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, MailCheck } from '../../components/icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useToast } from '../../components/ui';
 import { ApiClientError } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { resolveHomeRoute, useAuth } from './AuthContext';
+import { AuthShell, useAuthPanelTransition } from './AuthShell';
 import { canAccessAdminPortal, canAccessOwnerPortal } from './permissions';
 import type { SessionContext } from './types';
 
@@ -31,6 +32,7 @@ export const VerifyEmailPage: React.FC = () => {
   const otp = otpDigits.join('');
   const [verifying, setVerifying] = useState(false);
   const [viewState, setViewState] = useState<'otp' | 'success'>('otp');
+  const { panelDirection, panelExiting, transitionTo } = useAuthPanelTransition();
   const [provisionedContext, setProvisionedContext] = useState<SessionContext | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const [resending, setResending] = useState(false);
@@ -88,7 +90,7 @@ export const VerifyEmailPage: React.FC = () => {
         }
       }
 
-      setViewState('success');
+      transitionTo('forward', () => setViewState('success'));
     } finally {
       setVerifying(false);
     }
@@ -134,23 +136,23 @@ export const VerifyEmailPage: React.FC = () => {
 
   if (viewState === 'success') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
-        <div className="w-full max-w-sm text-center">
-          <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full bg-status-success-bg text-olive">
-            <CheckCircle2 className="h-8 w-8" aria-hidden="true" />
-          </div>
-          <h1 className="mt-5 font-display text-heading-2 text-earth">
-            Account verified!
-          </h1>
-          <p className="mt-2 text-caption text-earth/70">
-            {isOwnerAccount
-              ? 'Your email is confirmed and your host workspace is ready. Explore FindStay or switch to hosting anytime.'
-              : "Your email has been confirmed. You're all set to explore FindStay."}
-          </p>
+      <AuthShell
+        icon={<CheckCircle2 className="h-6 w-6 text-olive" aria-hidden="true" />}
+        title="Account verified!"
+        panelKey="verify-success"
+        panelDirection={panelDirection}
+        panelExiting={panelExiting}
+        subtitle={
+          isOwnerAccount
+            ? 'Your email is confirmed and your owner workspace is ready. Explore FindStay or switch to the Owner Portal anytime.'
+            : "Your email has been confirmed. You're all set to explore FindStay."
+        }
+      >
+        <div className="mt-6 space-y-2.5">
           <button
             type="button"
             onClick={handleContinue}
-            className="mt-6 min-h-touch w-full rounded-full bg-earth px-6 py-3 text-caption font-semibold text-on-brand transition-colors hover:bg-terracotta-dark"
+            className="min-h-touch w-full rounded-full bg-status-info-border px-6 py-3 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand"
           >
             Continue to home
           </button>
@@ -158,120 +160,116 @@ export const VerifyEmailPage: React.FC = () => {
           {isOwnerAccount ? (
             <Link
               to="/owner"
-              className="mt-3 inline-flex min-h-touch w-full items-center justify-center rounded-full border border-border-subtle bg-surface-card px-6 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+              className="inline-flex min-h-touch w-full items-center justify-center rounded-full border border-border-subtle bg-surface-card px-6 py-3 text-body-2 font-medium text-earth transition-colors hover:bg-surface-hover"
             >
-              Switch to hosting
+              Switch to owner
             </Link>
           ) : isAdminAccount ? (
             <Link
               to="/admin"
-              className="mt-3 inline-flex min-h-touch w-full items-center justify-center rounded-full border border-border-subtle bg-surface-card px-6 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+              className="inline-flex min-h-touch w-full items-center justify-center rounded-full border border-border-subtle bg-surface-card px-6 py-3 text-body-2 font-medium text-earth transition-colors hover:bg-surface-hover"
             >
               Open Admin Portal
             </Link>
           ) : null}
         </div>
-      </div>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
-      <div className="w-full max-w-sm text-center">
-        <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-olive/10 text-olive">
-          <MailCheck className="h-6 w-6" aria-hidden="true" />
-        </div>
-
-        <h1 className="mt-5 font-display text-heading-2 text-earth">
-          Code Verification
-        </h1>
-        <p className="mt-2 text-caption text-earth/70">
+    <AuthShell
+      icon={<MailCheck className="h-5 w-5" aria-hidden="true" />}
+      title="Code Verification"
+      panelKey="verify-otp"
+      panelDirection={panelDirection}
+      panelExiting={panelExiting}
+      subtitle={
+        <>
           We have sent a code to{' '}
-          <span className="font-semibold text-olive">
-            {email || 'your email'}
-          </span>
-        </p>
-
-        <form onSubmit={handleVerifyOtp} className="mt-6 space-y-5">
-          <div className="grid grid-cols-6 gap-2">
-            {otpDigits.map((digit, idx) => (
-              <input
-                key={idx}
-                ref={(el) => {
-                  otpRefs.current[idx] = el;
-                }}
-                type="text"
-                inputMode="numeric"
-                autoComplete={idx === 0 ? 'one-time-code' : 'off'}
-                aria-label={`Digit ${idx + 1}`}
-                maxLength={1}
-                value={digit}
-                onChange={(e) => {
-                  const val = e.target.value.replace(/\D/g, '').slice(-1);
-                  const next = [...otpDigits];
-                  next[idx] = val;
-                  setOtpDigits(next);
-                  if (val && idx < 5) {
-                    otpRefs.current[idx + 1]?.focus();
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Backspace' && !digit && idx > 0) {
-                    otpRefs.current[idx - 1]?.focus();
-                  }
-                }}
-                onPaste={(e) => {
-                  const pasted = e.clipboardData
-                    .getData('text')
-                    .replace(/\D/g, '')
-                    .slice(0, 6);
-                  if (!pasted) return;
-                  e.preventDefault();
-                  const next = ['', '', '', '', '', ''];
-                  for (let i = 0; i < pasted.length; i++) {
-                    next[i] = pasted[i];
-                  }
-                  setOtpDigits(next);
-                  const focusIdx = Math.min(pasted.length, 5);
-                  otpRefs.current[focusIdx]?.focus();
-                }}
-                className="min-h-touch w-full rounded-full border border-border-subtle bg-surface-card text-center text-body-2 font-semibold text-earth focus:border-olive focus:outline-none focus:ring-2 focus:ring-olive/15"
-              />
-            ))}
-          </div>
-
-          <button
-            type="submit"
-            disabled={verifying || otp.length !== 6}
-            aria-busy={verifying}
-            className="min-h-touch w-full rounded-full bg-olive px-6 py-3 text-caption font-semibold text-on-brand transition-colors hover:bg-olive-hover disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {verifying ? 'Verifying...' : 'Verify Account'}
-          </button>
-        </form>
-
-        <p className="mt-10 text-caption text-earth/70">
-          Didn&apos;t receive code?{' '}
-          <button
-            type="button"
-            onClick={handleResend}
-            disabled={resending || cooldown > 0 || !email}
-            className="font-semibold text-olive hover:underline disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {cooldown > 0 ? `Resend (${cooldown}s)` : resending ? 'Sending...' : 'Resend'}
-          </button>
-        </p>
-
-        <div className="mt-4">
-          <Link
-            to="/auth/sign-in"
-            className="inline-flex min-h-touch w-full items-center justify-center gap-1.5 rounded-full text-caption font-semibold text-earth/75 transition-colors hover:bg-surface-hover/50 hover:text-earth"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Back</span>
-          </Link>
+          <span className="font-semibold text-earth">{email || 'your email'}</span>
+        </>
+      }
+    >
+      <form onSubmit={handleVerifyOtp} className="mt-6 space-y-4">
+        <div className="grid grid-cols-6 gap-2">
+          {otpDigits.map((digit, idx) => (
+            <input
+              key={idx}
+              ref={(el) => {
+                otpRefs.current[idx] = el;
+              }}
+              type="text"
+              inputMode="numeric"
+              autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+              aria-label={`Digit ${idx + 1}`}
+              maxLength={1}
+              value={digit}
+              onChange={(e) => {
+                const val = e.target.value.replace(/\D/g, '').slice(-1);
+                const next = [...otpDigits];
+                next[idx] = val;
+                setOtpDigits(next);
+                if (val && idx < 5) {
+                  otpRefs.current[idx + 1]?.focus();
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Backspace' && !digit && idx > 0) {
+                  otpRefs.current[idx - 1]?.focus();
+                }
+              }}
+              onPaste={(e) => {
+                const pasted = e.clipboardData
+                  .getData('text')
+                  .replace(/\D/g, '')
+                  .slice(0, 6);
+                if (!pasted) return;
+                e.preventDefault();
+                const next = ['', '', '', '', '', ''];
+                for (let i = 0; i < pasted.length; i++) {
+                  next[i] = pasted[i];
+                }
+                setOtpDigits(next);
+                const focusIdx = Math.min(pasted.length, 5);
+                otpRefs.current[focusIdx]?.focus();
+              }}
+              className="min-h-touch w-full rounded-xl border border-border-subtle/80 bg-surface-muted/85 text-center text-body-2 font-semibold text-earth focus:border-status-info-border focus:bg-surface-card focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+            />
+          ))}
         </div>
+
+        <button
+          type="submit"
+          disabled={verifying || otp.length !== 6}
+          aria-busy={verifying}
+          className="min-h-touch w-full rounded-full bg-status-info-border px-6 py-3 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {verifying ? 'Verifying...' : 'Verify Account'}
+        </button>
+      </form>
+
+      <p className="mt-6 text-body-2 text-earth/70">
+        Didn&apos;t receive code?{' '}
+        <button
+          type="button"
+          onClick={handleResend}
+          disabled={resending || cooldown > 0 || !email}
+          className="font-semibold text-earth hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {cooldown > 0 ? `Resend (${cooldown}s)` : resending ? 'Sending...' : 'Resend'}
+        </button>
+      </p>
+
+      <div className="mt-3">
+        <Link
+          to="/auth/sign-in"
+          className="inline-flex min-h-touch w-full items-center justify-center gap-1.5 rounded-full border border-border-subtle text-body-2 font-medium text-earth/75 transition-colors hover:bg-surface-muted/70 hover:text-earth"
+        >
+          <ChevronLeft className="h-4 w-4" weight="regular" aria-hidden="true" />
+          <span>Back</span>
+        </Link>
       </div>
-    </div>
+    </AuthShell>
   );
 };

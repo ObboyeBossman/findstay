@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Heart, X } from 'lucide-react';
+import { Heart, X } from '../components/icons';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '../components/ui';
 import { useAuth } from '../features/identity';

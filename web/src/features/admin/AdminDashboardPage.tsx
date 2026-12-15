@@ -10,8 +10,11 @@ import {
   Settings,
   ShieldCheck,
   Users,
-} from 'lucide-react';
-import { InlineError, SkeletonCard } from '../../components/ui';
+} from '../../components/icons';
+import { AdminDashboardSkeleton } from '../../components/PortalShimmers';
+import { useRouteLoadingGate } from '../../components/routeLoaderStore';
+import { InlineError } from '../../components/ui';
+import { readCache, writeCache } from '../../lib/resourceCache';
 import { formatAuditGhanaTime, getAuditActionMeta } from '../audit';
 import { useAuth } from '../identity';
 import { fetchAdminDashboard } from './api';
@@ -26,24 +29,44 @@ export const AdminDashboardPage: React.FC = () => {
   const { session } = useAuth();
   const errorId = useId();
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [summary, setSummary] = useState<AdminDashboardResponse | null>(null);
+  const cacheKey = `admin:dashboard:${session?.user.id ?? 'anon'}`;
+  const initialCached = readCache<AdminDashboardResponse>(cacheKey);
 
-  const loadSummary = useCallback(async () => {
-    const token = session?.access_token;
-    if (!token) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await fetchAdminDashboard(token);
-      setSummary(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load dashboard metrics.');
-    } finally {
-      setLoading(false);
-    }
-  }, [session?.access_token]);
+  const [loading, setLoading] = useState(!initialCached && Boolean(session?.access_token));
+  const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<AdminDashboardResponse | null>(initialCached);
+
+  useRouteLoadingGate(loading);
+
+  const loadSummary = useCallback(
+    async (force = false) => {
+      const token = session?.access_token;
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+      if (!force) {
+        const cached = readCache<AdminDashboardResponse>(cacheKey);
+        if (cached) {
+          setSummary(cached);
+          setLoading(false);
+          return;
+        }
+      }
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await fetchAdminDashboard(token);
+        writeCache(cacheKey, data);
+        setSummary(data);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to load dashboard metrics.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [cacheKey, session?.access_token],
+  );
 
   useEffect(() => {
     void loadSummary();
@@ -63,7 +86,7 @@ export const AdminDashboardPage: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => void loadSummary()}
+          onClick={() => void loadSummary(true)}
           className="inline-flex min-h-touch items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth hover:bg-surface-hover"
         >
           <RefreshCw className="h-4 w-4 text-olive" aria-hidden="true" />
@@ -74,12 +97,7 @@ export const AdminDashboardPage: React.FC = () => {
       {error ? <InlineError id={errorId} message={error} /> : null}
 
       {loading || !summary ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <SkeletonCard />
-          <SkeletonCard />
-          <SkeletonCard />
-          <SkeletonCard />
-        </div>
+        <AdminDashboardSkeleton />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

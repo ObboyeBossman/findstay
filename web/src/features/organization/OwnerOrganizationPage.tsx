@@ -6,22 +6,26 @@ import {
   MailPlus,
   RefreshCw,
   ShieldAlert,
+  ShieldCheck,
   Trash2,
   UserPlus,
   Users,
-} from 'lucide-react';
-import { Link } from 'react-router-dom';
+} from '../../components/icons';
+import { useSearchParams } from 'react-router-dom';
+import { OwnerOrgSkeleton } from '../../components/PortalShimmers';
+import { usePortalSubnav } from '../../components/portalSubnavStore';
+import { useRouteLoadingGate } from '../../components/routeLoaderStore';
 import { StatusBadge, type StatusBadgeVariant } from '../../components/StatusBadge';
 import {
   EmptyState,
   FormField,
   InlineError,
-  SkeletonCard,
-  SkeletonList,
   useToast,
 } from '../../components/ui';
 import { ApiClientError } from '../../lib/api';
+import { invalidateCache, readCache, writeCache } from '../../lib/resourceCache';
 import { PermissionGate, useAuth } from '../identity';
+import { OwnerVerificationPage } from '../verification/OwnerVerificationPage';
 import {
   createStaffInvitation,
   fetchOwnerInvitations,
@@ -87,25 +91,54 @@ function shortId(uuid: string): string {
  * Implements Company Profile editing, Staff Invitations (with one-time shareable
  * acceptance link), Active Team Members, and per-property permission grant/revoke.
  */
+interface CachedOwnerOrg {
+  org: OrganizationProfile;
+  members: StaffMember[];
+  invitations: StaffInvitation[];
+}
+
 export const OwnerOrganizationPage: React.FC = () => {
   const { session, hasPermission } = useAuth();
   const { showToast } = useToast();
   const token = session?.access_token ?? '';
+  const cacheKey = `owner:org:${session?.user.id ?? 'anon'}`;
+  const initialCached = readCache<CachedOwnerOrg>(cacheKey);
   const canEditOrg = hasPermission('org.write');
   const canManageStaff = hasPermission('org.staff.manage');
+  const canViewVerification = hasPermission('verification.read');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeSection: 'team' | 'verification' =
+    searchParams.get('tab') === 'verification' && canViewVerification ? 'verification' : 'team';
 
-  const [loading, setLoading] = useState(true);
+  usePortalSubnav(
+    canViewVerification
+      ? {
+          ariaLabel: 'Organisation and verification sections',
+          items: [
+            { id: 'team', label: 'Team & Organisation', icon: Users },
+            { id: 'verification', label: 'Verification', icon: ShieldCheck },
+          ],
+          activeId: activeSection,
+          onSelect: (id) =>
+            setSearchParams(id === 'verification' ? { tab: 'verification' } : {}, { replace: true }),
+        }
+      : null,
+  );
+
+  const [loading, setLoading] = useState(!initialCached && Boolean(token));
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [org, setOrg] = useState<OrganizationProfile | null>(null);
-  const [members, setMembers] = useState<StaffMember[]>([]);
-  const [invitations, setInvitations] = useState<StaffInvitation[]>([]);
+  const [org, setOrg] = useState<OrganizationProfile | null>(() => initialCached?.org ?? null);
+  const [members, setMembers] = useState<StaffMember[]>(() => initialCached?.members ?? []);
+  const [invitations, setInvitations] = useState<StaffInvitation[]>(
+    () => initialCached?.invitations ?? [],
+  );
 
   // Company profile form
-  const [name, setName] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
+  const [name, setName] = useState(() => initialCached?.org.name ?? '');
+  const [displayName, setDisplayName] = useState(() => initialCached?.org.displayName ?? '');
+  const [contactEmail, setContactEmail] = useState(() => initialCached?.org.contactEmail ?? '');
+  const [contactPhone, setContactPhone] = useState(() => initialCached?.org.contactPhone ?? '');
   const [orgFormError, setOrgFormError] = useState<string | null>(null);
   const [savingOrg, setSavingOrg] = useState(false);
 
@@ -125,33 +158,60 @@ export const OwnerOrganizationPage: React.FC = () => {
   const [savingMember, setSavingMember] = useState(false);
   const [revokingInviteId, setRevokingInviteId] = useState<string | null>(null);
 
-  const loadAll = useCallback(async () => {
-    if (!token) return;
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const [orgData, memberList, inviteList] = await Promise.all([
-        fetchOwnerOrganization(token),
-        fetchOwnerMembers(token),
-        canManageStaff ? fetchOwnerInvitations(token) : Promise.resolve([]),
-      ]);
-      setOrg(orgData);
-      setName(orgData.name);
-      setDisplayName(orgData.displayName);
-      setContactEmail(orgData.contactEmail);
-      setContactPhone(orgData.contactPhone ?? '');
-      setMembers(memberList);
-      setInvitations(inviteList);
-    } catch (err) {
-      const msg =
-        err instanceof ApiClientError
-          ? err.message
-          : 'Unable to load your organisation details right now.';
-      setLoadError(msg);
-    } finally {
-      setLoading(false);
-    }
-  }, [token, canManageStaff]);
+  useRouteLoadingGate(loading && activeSection === 'team');
+
+  const loadAll = useCallback(
+    async (force = false) => {
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+      if (!force) {
+        const cached = readCache<CachedOwnerOrg>(cacheKey);
+        if (cached) {
+          setOrg(cached.org);
+          setName(cached.org.name);
+          setDisplayName(cached.org.displayName);
+          setContactEmail(cached.org.contactEmail);
+          setContactPhone(cached.org.contactPhone ?? '');
+          setMembers(cached.members);
+          setInvitations(cached.invitations);
+          setLoading(false);
+          return;
+        }
+      }
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const [orgData, memberList, inviteList] = await Promise.all([
+          fetchOwnerOrganization(token),
+          fetchOwnerMembers(token),
+          canManageStaff ? fetchOwnerInvitations(token) : Promise.resolve([]),
+        ]);
+        setOrg(orgData);
+        setName(orgData.name);
+        setDisplayName(orgData.displayName);
+        setContactEmail(orgData.contactEmail);
+        setContactPhone(orgData.contactPhone ?? '');
+        setMembers(memberList);
+        setInvitations(inviteList);
+        writeCache<CachedOwnerOrg>(cacheKey, {
+          org: orgData,
+          members: memberList,
+          invitations: inviteList,
+        });
+      } catch (err) {
+        const msg =
+          err instanceof ApiClientError
+            ? err.message
+            : 'Unable to load your organisation details right now.';
+        setLoadError(msg);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [cacheKey, token, canManageStaff],
+  );
 
   useEffect(() => {
     loadAll();
@@ -188,6 +248,10 @@ export const OwnerOrganizationPage: React.FC = () => {
         contactPhone: contactPhone.trim() || undefined,
       });
       setOrg(updated);
+      const cached = readCache<CachedOwnerOrg>(cacheKey);
+      if (cached) writeCache(cacheKey, { ...cached, org: updated });
+      invalidateCache('owner:workspace:');
+      invalidateCache('owner:listings:');
       showToast({
         variant: 'success',
         title: 'Company profile updated',
@@ -340,13 +404,8 @@ export const OwnerOrganizationPage: React.FC = () => {
     });
   };
 
-  if (loading) {
-    return (
-      <div className="space-y-6" aria-busy="true" aria-label="Loading organisation details">
-        <SkeletonCard />
-        <SkeletonList count={3} />
-      </div>
-    );
+  if (loading && activeSection === 'team') {
+    return <OwnerOrgSkeleton />;
   }
 
   if (loadError) {
@@ -356,7 +415,7 @@ export const OwnerOrganizationPage: React.FC = () => {
         <p className="text-body-2 text-earth/80">{loadError}</p>
         <button
           type="button"
-          onClick={loadAll}
+          onClick={() => void loadAll(true)}
           className="inline-flex min-h-touch items-center gap-2 rounded-lg bg-olive px-4 py-2 text-caption font-semibold text-ivory hover:bg-olive-hover"
         >
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -369,35 +428,32 @@ export const OwnerOrganizationPage: React.FC = () => {
   const vBadge = org ? verificationBadge(org.verificationStatus) : null;
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-caption font-semibold uppercase tracking-wide text-olive">
-            Owner / Team &amp; Org
-          </p>
-          <h1 className="mt-1 font-display text-heading-3 font-bold text-earth">
-            Team &amp; Company Space
-          </h1>
-          <p className="mt-1 text-body-2 text-earth/75">
-            Manage your company details, invite staff members, and control per-property access.
-          </p>
+    <div className="space-y-5">
+      {vBadge ? (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <StatusBadge variant={vBadge.variant} label={vBadge.label} />
+          {canViewVerification && activeSection !== 'verification' ? (
+            <button
+              type="button"
+              onClick={() => setSearchParams({ tab: 'verification' }, { replace: true })}
+              className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth shadow-sm hover:bg-surface-hover"
+            >
+              <ShieldCheck className="h-4 w-4 text-olive" aria-hidden="true" />
+              <span>
+                {org?.verificationStatus === 'NOT_SUBMITTED'
+                  ? 'Start verification'
+                  : 'View verification'}
+              </span>
+            </button>
+          ) : null}
         </div>
-        {vBadge ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge variant={vBadge.variant} label={vBadge.label} />
-            {org?.verificationStatus === 'NOT_SUBMITTED' ? (
-              <Link
-                to="/owner/verification"
-                className="inline-flex min-h-touch items-center rounded-lg border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-semibold text-earth hover:bg-surface-hover"
-              >
-                Start verification
-              </Link>
-            ) : null}
-          </div>
-        ) : null}
-      </header>
+      ) : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      {activeSection === 'verification' ? (
+        <OwnerVerificationPage />
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Section 1: Company Profile Card */}
         <section
           aria-labelledby="company-profile-heading"
@@ -750,6 +806,8 @@ export const OwnerOrganizationPage: React.FC = () => {
           )}
         </section>
       </PermissionGate>
+        </>
+      )}
     </div>
   );
 };

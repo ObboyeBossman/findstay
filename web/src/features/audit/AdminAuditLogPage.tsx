@@ -9,8 +9,11 @@ import {
   RefreshCw,
   ShieldCheck,
   User,
-} from 'lucide-react';
-import { EmptyState, InlineError, SkeletonCard } from '../../components/ui';
+} from '../../components/icons';
+import { AdminListSkeleton } from '../../components/PortalShimmers';
+import { useRouteLoadingGate } from '../../components/routeLoaderStore';
+import { EmptyState, InlineError } from '../../components/ui';
+import { readCache, writeCache } from '../../lib/resourceCache';
 import { useAuth } from '../identity';
 import { fetchAdminAuditLogs } from './api';
 import {
@@ -50,29 +53,49 @@ export const AdminAuditLogPage: React.FC = () => {
     offset: 0,
   });
 
-  const [loading, setLoading] = useState(true);
+  const auditCacheKey = `admin:audit:${JSON.stringify(appliedFilters)}:${offset}`;
+  const initialAuditCached = readCache<AuditLogPageResponse>(auditCacheKey);
+
+  const [loading, setLoading] = useState(!initialAuditCached && Boolean(session?.access_token));
   const [error, setError] = useState<string | null>(null);
-  const [page, setPage] = useState<AuditLogPageResponse | null>(null);
+  const [page, setPage] = useState<AuditLogPageResponse | null>(initialAuditCached);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  const loadLogs = useCallback(async () => {
-    const token = session?.access_token;
-    if (!token) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await fetchAdminAuditLogs(token, {
-        ...appliedFilters,
-        limit: PAGE_SIZE,
-        offset,
-      });
-      setPage(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load activity log.');
-    } finally {
-      setLoading(false);
-    }
-  }, [session?.access_token, appliedFilters, offset]);
+  useRouteLoadingGate(loading);
+
+  const loadLogs = useCallback(
+    async (force = false) => {
+      const token = session?.access_token;
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+      if (!force) {
+        const cached = readCache<AuditLogPageResponse>(auditCacheKey);
+        if (cached) {
+          setPage(cached);
+          setLoading(false);
+          return;
+        }
+      }
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await fetchAdminAuditLogs(token, {
+          ...appliedFilters,
+          limit: PAGE_SIZE,
+          offset,
+        });
+        writeCache(auditCacheKey, data);
+        setPage(data);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to load activity log.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [auditCacheKey, session?.access_token, appliedFilters, offset],
+  );
 
   useEffect(() => {
     void loadLogs();
@@ -121,7 +144,7 @@ export const AdminAuditLogPage: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => void loadLogs()}
+          onClick={() => void loadLogs(true)}
           className="inline-flex min-h-touch items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth hover:bg-surface-hover"
         >
           <RefreshCw className="h-4 w-4 text-olive" aria-hidden="true" />
@@ -257,10 +280,7 @@ export const AdminAuditLogPage: React.FC = () => {
       {error ? <InlineError id={errorId} message={error} /> : null}
 
       {loading ? (
-        <div className="space-y-3">
-          <SkeletonCard />
-          <SkeletonCard />
-        </div>
+        <AdminListSkeleton rows={5} />
       ) : items.length === 0 ? (
         <EmptyState
           icon={ShieldCheck}

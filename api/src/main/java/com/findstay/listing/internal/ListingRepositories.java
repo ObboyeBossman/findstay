@@ -31,6 +31,7 @@ interface PropertyRepository extends JpaRepository<Property, UUID> {
     List<Property> findByOrganizationIdOrderByUpdatedAtDesc(UUID organizationId);
     List<Property> findByStatusOrderByUpdatedAtAsc(PropertyStatus status);
     List<Property> findAllByOrderByUpdatedAtDesc();
+    boolean existsByOrganizationIdAndStatus(UUID organizationId, PropertyStatus status);
 }
 
 interface PropertyAmenityRepository extends JpaRepository<PropertyAmenity, PropertyAmenity.PropertyAmenityId> {
@@ -60,4 +61,5 @@ interface PublicListingRepository extends JpaRepository<PublicListing, UUID> {
 
 interface ListingStatusHistoryRepository extends JpaRepository<ListingStatusHistory, UUID> {
     List<ListingStatusHistory> findByPropertyIdOrderByCreatedAtDesc(UUID propertyId);
+    void deleteByPropertyId(UUID propertyId);
 }

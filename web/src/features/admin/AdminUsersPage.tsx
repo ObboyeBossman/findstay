@@ -8,10 +8,14 @@ import {
   ShieldBan,
   UserPlus,
   Users,
-} from 'lucide-react';
-import { EmptyState, InlineError, SkeletonCard, useToast } from '../../components/ui';
+} from '../../components/icons';
+import { AdminListSkeleton } from '../../components/PortalShimmers';
+import { usePortalSubnav } from '../../components/portalSubnavStore';
+import { useRouteLoadingGate } from '../../components/routeLoaderStore';
+import { EmptyState, InlineError, useToast } from '../../components/ui';
 import { formatAuditGhanaTime } from '../audit';
 import { useAuth } from '../identity';
+import { invalidateCache, readCache, writeCache } from '../../lib/resourceCache';
 import {
   createAdminUser,
   fetchAdminUsers,
@@ -47,9 +51,14 @@ export const AdminUsersPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'SUSPENDED'>('ALL');
   const [offset, setOffset] = useState(0);
 
-  const [loading, setLoading] = useState(true);
+  const usersCacheKey = `admin:users:${statusFilter}:${debouncedQuery}:${offset}`;
+  const initialUsersCached = readCache<AdminUserPageResponse>(usersCacheKey);
+
+  const [loading, setLoading] = useState(!initialUsersCached && Boolean(session?.access_token));
   const [listError, setListError] = useState<string | null>(null);
-  const [page, setPage] = useState<AdminUserPageResponse | null>(null);
+  const [page, setPage] = useState<AdminUserPageResponse | null>(initialUsersCached);
+
+  useRouteLoadingGate(loading);
 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newEmail, setNewEmail] = useState('');
@@ -77,25 +86,40 @@ export const AdminUsersPage: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
-  const loadUsers = useCallback(async () => {
-    const token = session?.access_token;
-    if (!token) return;
-    setLoading(true);
-    setListError(null);
-    try {
-      const data = await fetchAdminUsers(token, {
-        q: debouncedQuery,
-        status: statusFilter,
-        limit: PAGE_SIZE,
-        offset,
-      });
-      setPage(data);
-    } catch (err) {
-      setListError(err instanceof Error ? err.message : 'Unable to load users.');
-    } finally {
-      setLoading(false);
-    }
-  }, [session?.access_token, debouncedQuery, statusFilter, offset]);
+  const loadUsers = useCallback(
+    async (force = false) => {
+      const token = session?.access_token;
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+      if (!force) {
+        const cached = readCache<AdminUserPageResponse>(usersCacheKey);
+        if (cached) {
+          setPage(cached);
+          setLoading(false);
+          return;
+        }
+      }
+      setLoading(true);
+      setListError(null);
+      try {
+        const data = await fetchAdminUsers(token, {
+          q: debouncedQuery,
+          status: statusFilter,
+          limit: PAGE_SIZE,
+          offset,
+        });
+        writeCache(usersCacheKey, data);
+        setPage(data);
+      } catch (err) {
+        setListError(err instanceof Error ? err.message : 'Unable to load users.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [usersCacheKey, session?.access_token, debouncedQuery, statusFilter, offset],
+  );
 
   useEffect(() => {
     void loadUsers();
@@ -124,7 +148,10 @@ export const AdminUsersPage: React.FC = () => {
       setNewPhone('');
       setNewRole('GUEST');
       setShowCreateForm(false);
-      await loadUsers();
+      invalidateCache('admin:users:');
+      invalidateCache('admin:dashboard:');
+      invalidateCache('admin:audit:');
+      await loadUsers(true);
     } catch (err) {
       setModalError(err instanceof Error ? err.message : 'Unable to create user.');
     } finally {
@@ -154,7 +181,10 @@ export const AdminUsersPage: React.FC = () => {
       });
       setSuspendTarget(null);
       setSuspendReason('');
-      await loadUsers();
+      invalidateCache('admin:users:');
+      invalidateCache('admin:dashboard:');
+      invalidateCache('admin:audit:');
+      await loadUsers(true);
     } catch (err) {
       setModalError(err instanceof Error ? err.message : 'Unable to suspend user.');
     } finally {
@@ -177,7 +207,10 @@ export const AdminUsersPage: React.FC = () => {
       });
       setRestoreTarget(null);
       setRestoreNote('');
-      await loadUsers();
+      invalidateCache('admin:users:');
+      invalidateCache('admin:dashboard:');
+      invalidateCache('admin:audit:');
+      await loadUsers(true);
     } catch (err) {
       setModalError(err instanceof Error ? err.message : 'Unable to restore user.');
     } finally {
@@ -188,15 +221,26 @@ export const AdminUsersPage: React.FC = () => {
   const items = page?.items ?? [];
   const total = page?.total ?? 0;
 
+  usePortalSubnav({
+    ariaLabel: 'Filter users by status',
+    items: [
+      { id: 'ALL', label: 'All Users' },
+      { id: 'ACTIVE', label: 'Active' },
+      { id: 'SUSPENDED', label: 'Suspended' },
+    ],
+    activeId: statusFilter,
+    onSelect: (id) => {
+      setOffset(0);
+      setStatusFilter(id as 'ALL' | 'ACTIVE' | 'SUSPENDED');
+    },
+  });
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-heading-2 font-bold text-earth">User Management</h1>
-          <p className="mt-1 text-body-2 text-earth/75">
-            Search platform accounts, provision new users, and suspend or restore access with full audit trails.
-          </p>
-        </div>
+        <p className="text-body-2 text-earth/70">
+          Search platform accounts, provision new users, and suspend or restore access with full audit trails.
+        </p>
 
         {canManage ? (
           <button
@@ -430,9 +474,9 @@ export const AdminUsersPage: React.FC = () => {
         </form>
       ) : null}
 
-      {/* Search & Status Filter Bar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1">
+      {/* Search Bar */}
+      <div className="rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm">
+        <div className="relative">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-earth/60"
             aria-hidden="true"
@@ -446,43 +490,15 @@ export const AdminUsersPage: React.FC = () => {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search by name or email…"
-            className="min-h-touch w-full rounded-xl border border-border-subtle bg-canvas pl-10 pr-3.5 py-2 text-body-2 text-earth"
+            className="min-h-touch w-full rounded-xl border border-border-subtle bg-canvas py-2 pl-10 pr-3.5 text-body-2 text-earth"
           />
-        </div>
-
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter users by status">
-          {(['ALL', 'ACTIVE', 'SUSPENDED'] as const).map((status) => {
-            const active = statusFilter === status;
-            return (
-              <button
-                key={status}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  setOffset(0);
-                  setStatusFilter(status);
-                }}
-                className={`min-h-touch rounded-full border px-4 py-1.5 text-caption font-semibold transition-colors ${
-                  active
-                    ? 'border-olive bg-olive text-on-brand'
-                    : 'border-border-subtle bg-canvas text-earth hover:bg-surface-hover'
-                }`}
-              >
-                {status === 'ALL' ? 'All' : status === 'ACTIVE' ? 'Active' : 'Suspended'}
-              </button>
-            );
-          })}
         </div>
       </div>
 
       {listError ? <InlineError id={listErrorId} message={listError} /> : null}
 
       {loading ? (
-        <div className="space-y-3">
-          <SkeletonCard />
-          <SkeletonCard />
-        </div>
+        <AdminListSkeleton rows={4} />
       ) : items.length === 0 ? (
         <EmptyState
           icon={Users}

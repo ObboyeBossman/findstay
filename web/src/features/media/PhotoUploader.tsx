@@ -1,5 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ImagePlus, Star, Trash2, UploadCloud } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ImagePlus, Star, Trash2, UploadCloud } from '../../components/icons';
 import { InlineError, useToast } from '../../components/ui';
 import { useAuth } from '../identity';
 import {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Inbox, type LucideIcon } from 'lucide-react';
+import { Inbox, type LucideIcon } from '../icons';
 
 interface EmptyStateProps {
   title: string;

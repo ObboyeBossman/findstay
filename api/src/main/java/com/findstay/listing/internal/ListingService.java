@@ -159,7 +159,11 @@ class ListingService implements CatalogQuery, ListingModerationApi {
     @Transactional
     PropertyDetailResponse createProperty(UUID userId, CreatePropertyRequest request) {
         OrgMembership membership = orgScope.requireActive(userId);
-        requireVerifiedOrganization(membership.organizationId());
+        if (propertyRepository.existsByOrganizationIdAndStatus(membership.organizationId(), PropertyStatus.DRAFT)) {
+            throw AppException.conflict(
+                    "You already have a listing draft in progress. Finish or delete it before starting another listing."
+            );
+        }
 
         AccommodationType type = requireActiveAccommodationType(request.accommodationTypeCode());
         UUID areaId = request.areaId() != null ? requireActiveArea(request.areaId()).getId() : null;
@@ -271,7 +275,6 @@ class ListingService implements CatalogQuery, ListingModerationApi {
     @Transactional
     PropertyDetailResponse updateProperty(UUID userId, UUID propertyId, UpdatePropertyRequest request) {
         Property property = requireAccessibleProperty(userId, propertyId);
-        requireVerifiedOrganization(property.getOrganizationId());
         requireEditable(property);
 
         if (request.name() != null && !request.name().isBlank()) {
@@ -319,7 +322,6 @@ class ListingService implements CatalogQuery, ListingModerationApi {
     @Transactional
     UnitResponse addUnit(UUID userId, UUID propertyId, CreateUnitRequest request) {
         Property property = requireAccessibleProperty(userId, propertyId);
-        requireVerifiedOrganization(property.getOrganizationId());
         requireEditable(property);
 
         Money nightlyMoney = Money.ofPesewas(request.nightlyRatePesewas());
@@ -372,7 +374,6 @@ class ListingService implements CatalogQuery, ListingModerationApi {
     @Transactional
     UnitResponse updateUnit(UUID userId, UUID propertyId, UUID unitId, UpdateUnitRequest request) {
         Property property = requireAccessibleProperty(userId, propertyId);
-        requireVerifiedOrganization(property.getOrganizationId());
         requireEditable(property);
 
         Unit unit = unitRepository.findById(unitId)
@@ -429,7 +430,6 @@ class ListingService implements CatalogQuery, ListingModerationApi {
     @Transactional
     void deleteUnit(UUID userId, UUID propertyId, UUID unitId) {
         Property property = requireAccessibleProperty(userId, propertyId);
-        requireVerifiedOrganization(property.getOrganizationId());
         requireEditable(property);
 
         Unit unit = unitRepository.findById(unitId)
@@ -449,7 +449,6 @@ class ListingService implements CatalogQuery, ListingModerationApi {
     @Transactional
     List<PropertyPhotoResponse> syncPhotos(UUID userId, UUID propertyId, SyncPhotosRequest request) {
         Property property = requireAccessibleProperty(userId, propertyId);
-        requireVerifiedOrganization(property.getOrganizationId());
         requireEditable(property);
 
         List<PhotoOrderItem> items = request.photos();
@@ -519,7 +518,6 @@ class ListingService implements CatalogQuery, ListingModerationApi {
     @Transactional
     void removePhoto(UUID userId, UUID propertyId, UUID documentId) {
         Property property = requireAccessibleProperty(userId, propertyId);
-        requireVerifiedOrganization(property.getOrganizationId());
         requireEditable(property);
 
         List<PropertyPhoto> existing = propertyPhotoRepository.findByIdPropertyIdOrderByPositionAsc(property.getId());
@@ -547,6 +545,38 @@ class ListingService implements CatalogQuery, ListingModerationApi {
         property.setUpdatedAt(now);
         propertyRepository.save(property);
         refreshPublicProjectionIfPresent(property, now);
+    }
+
+    @Transactional
+    void deleteDraftProperty(UUID userId, UUID propertyId) {
+        Property property = requireAccessibleProperty(userId, propertyId);
+        if (property.getStatus() != PropertyStatus.DRAFT) {
+            throw AppException.conflict("Only unfinished DRAFT listings can be deleted");
+        }
+
+        List<Unit> units = unitRepository.findByPropertyIdOrderByCreatedAtAsc(propertyId);
+        for (Unit unit : units) {
+            ratePlanRepository.deleteByUnitId(unit.getId());
+        }
+        ratePlanRepository.flush();
+        if (!units.isEmpty()) {
+            unitRepository.deleteAll(units);
+            unitRepository.flush();
+        }
+
+        propertyPhotoRepository.deleteByIdPropertyId(propertyId);
+        propertyPhotoRepository.flush();
+        propertyAmenityRepository.deleteByIdPropertyId(propertyId);
+        propertyAmenityRepository.flush();
+        publicListingRepository.findByPropertyId(propertyId).ifPresent(pub -> {
+            publicListingRepository.delete(pub);
+            publicListingRepository.flush();
+        });
+        statusHistoryRepository.deleteByPropertyId(propertyId);
+        statusHistoryRepository.flush();
+
+        propertyRepository.delete(property);
+        propertyRepository.flush();
     }
 
     @Transactional
