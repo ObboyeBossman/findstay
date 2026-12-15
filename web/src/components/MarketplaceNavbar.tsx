@@ -444,7 +444,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
   };
 
   const portalSwitch = canAccessOwnerPortal
-    ? { to: '/owner', label: 'Become an owner' }
+    ? { to: '/owner', label: 'Switch to owner' }
     : canAccessAdminPortal
       ? { to: '/admin', label: 'Admin Portal' }
       : null;
@@ -1268,7 +1268,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                               >
                                 <div className="min-w-0">
                                   <p className="text-caption font-bold text-earth">
-                                    Become an owner
+                                    Switch to owner
                                   </p>
                                   <p className="text-nano text-earth/65">
                                     Manage listings, rates &amp; calendar.

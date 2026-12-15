@@ -162,7 +162,7 @@ export const VerifyEmailPage: React.FC = () => {
               to="/owner"
               className="inline-flex min-h-touch w-full items-center justify-center rounded-full border border-border-subtle bg-surface-card px-6 py-3 text-body-2 font-medium text-earth transition-colors hover:bg-surface-hover"
             >
-              Become an owner
+              Switch to owner
             </Link>
           ) : isAdminAccount ? (
             <Link
