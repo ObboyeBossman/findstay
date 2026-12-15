@@ -71,8 +71,8 @@ export function buildUnifiedPortalConfig(params: {
         },
         {
           to: '/admin/settings',
-          label: 'Platform Settings',
-          shortLabel: 'Settings',
+          label: 'Platform',
+          shortLabel: 'Platform',
           icon: Settings,
           requiredPermissions: ['admin.setting.read'],
         },
@@ -140,8 +140,8 @@ export function buildUnifiedPortalConfig(params: {
       secondaryItems: [
         {
           to: '/owner/org',
-          label: 'Owner Profile & Team',
-          shortLabel: 'Profile',
+          label: 'My Business',
+          shortLabel: 'Business',
           icon: UsersThree,
           requiredPermissions: ['org.staff.manage'],
         },

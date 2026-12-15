@@ -1968,9 +1968,9 @@ export const PropertySetupJourneyPage: React.FC = () => {
             <button
               type="button"
               onClick={() => goToPage(ORDER[at + 1])}
-              className="inline-flex shrink-0 items-center justify-center rounded-full bg-status-info-fg px-3.5 py-1.5 text-micro font-semibold text-on-brand shadow-sm transition-all hover:opacity-90 active:scale-95 sm:px-5 sm:py-2 sm:text-caption"
+              className="inline-flex min-h-touch shrink-0 items-center justify-center rounded-2xl bg-status-info-fg px-6 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-all hover:opacity-90 active:scale-95"
             >
-              Next
+              Continue
             </button>
           ) : (
             <button
@@ -1982,26 +1982,69 @@ export const PropertySetupJourneyPage: React.FC = () => {
                   Boolean(isOwnerVerified && allReadyForSubmission && canSubmit),
                 )
               }
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-status-info-fg px-3.5 py-1.5 text-micro font-semibold text-on-brand shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 sm:px-5 sm:py-2 sm:text-caption"
+              className="inline-flex min-h-touch shrink-0 items-center gap-2 rounded-2xl bg-status-info-fg px-6 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-50"
             >
               {isOwnerVerified && allReadyForSubmission && canSubmit ? (
                 <>
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{finishing ? 'Submitting…' : 'Submit'}</span>
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  <span>{finishing ? 'Submitting…' : 'Submit for review'}</span>
                 </>
               ) : (
-                <span>{finishing ? 'Saving…' : 'Finish'}</span>
+                <span>{finishing ? 'Saving…' : 'Finish setup'}</span>
               )}
             </button>
           )}
         </footer>
       </div>
 
-      {/* Right Pastel-Blue Panel: Curved Roadmap Card + Bottom Draft Actions */}
+      {/* Right Pastel-Blue Panel: Top-Right Discard + Continue Later & Curved Roadmap Card */}
       <aside
         aria-label="Property setup roadmap"
-        className="fs-roadmap-panel relative flex min-h-screen flex-col items-center justify-center px-3 py-6 sm:px-10 sm:py-16 lg:h-full lg:min-h-0 lg:overflow-hidden lg:px-12 lg:py-20"
+        className="fs-roadmap-panel relative flex min-h-screen flex-col items-center justify-center px-4 py-12 sm:px-10 sm:py-16 lg:h-full lg:min-h-0 lg:overflow-hidden lg:px-12 lg:py-20"
       >
+        <div className="absolute right-7 top-7 hidden items-center gap-2.5 lg:flex">
+          {confirmDiscard ? (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={discarding}
+                aria-busy={discarding}
+                onClick={() => void handleDiscardSetup()}
+                className="inline-flex min-h-touch items-center gap-1.5 rounded-2xl border border-status-error-border bg-status-error-bg px-4 py-2 text-body-2 font-semibold text-status-error-fg shadow-sm transition-colors hover:bg-surface-card disabled:opacity-50"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <span>{discarding ? 'Discarding…' : 'Confirm discard'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={discarding}
+                onClick={() => setConfirmDiscard(false)}
+                className="inline-flex min-h-touch items-center rounded-2xl bg-surface-card px-4 py-2 text-body-2 font-medium text-earth shadow-sm hover:bg-surface-hover"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmDiscard(true)}
+              className="inline-flex min-h-touch items-center rounded-2xl bg-surface-card px-5 py-2.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:bg-surface-hover"
+            >
+              Discard setup
+            </button>
+          )}
+
+          <button
+            type="button"
+            disabled={savingLater || finishing}
+            aria-busy={savingLater}
+            onClick={() => void handleContinueLater()}
+            className="inline-flex min-h-touch items-center justify-center rounded-2xl bg-status-info-fg px-5 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-50"
+          >
+            {savingLater ? 'Saving…' : 'Continue later'}
+          </button>
+        </div>
+
         {/* Responsive Curved-Hook Roadmap Card */}
         <div className="fs-roadmap-card w-full max-w-md bg-surface-card py-2.5 pl-1 pr-2 shadow-roadmap sm:py-4 sm:pl-2">
           <div
@@ -2046,7 +2089,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
                     </button>
                     <p className="mt-0.5 text-nano text-earth/55 sm:text-micro">
                       {step.subs.length > 0
-                        ? `${doneCount}/${step.subs.length} done`
+                        ? `${doneCount} of ${step.subs.length} steps completed`
                         : step.text}
                     </p>
                   </div>
@@ -2126,51 +2169,6 @@ export const PropertySetupJourneyPage: React.FC = () => {
             );
           })}
           </div>
-        </div>
-
-        {/* Clean Bottom Draft Actions */}
-        <div className="flex w-full max-w-md items-center justify-between gap-2 pt-1">
-          {confirmDiscard ? (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={discarding}
-                aria-busy={discarding}
-                onClick={() => void handleDiscardSetup()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-status-error-border bg-status-error-bg px-3 py-1.5 text-micro font-semibold text-status-error-fg shadow-sm transition-colors hover:bg-surface-card disabled:opacity-50 sm:px-3.5 sm:text-caption"
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{discarding ? 'Discarding…' : 'Confirm'}</span>
-              </button>
-              <button
-                type="button"
-                disabled={discarding}
-                onClick={() => setConfirmDiscard(false)}
-                className="inline-flex items-center rounded-full bg-surface-card px-3 py-1.5 text-micro font-medium text-earth shadow-sm hover:bg-surface-hover sm:px-3.5 sm:text-caption"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmDiscard(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-surface-card px-3.5 py-1.5 text-micro font-medium text-earth/80 shadow-sm transition-colors hover:bg-status-error-bg hover:text-status-error-fg sm:px-4 sm:text-caption"
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Discard</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            disabled={savingLater || finishing}
-            aria-busy={savingLater}
-            onClick={() => void handleContinueLater()}
-            className="inline-flex items-center justify-center rounded-full bg-status-info-fg px-3.5 py-1.5 text-micro font-semibold text-on-brand shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 sm:px-4 sm:text-caption"
-          >
-            {savingLater ? 'Saving…' : 'Save later'}
-          </button>
         </div>
       </aside>
 

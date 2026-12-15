@@ -3,6 +3,7 @@ import {
   BadgeCheck,
   Ban,
   Check,
+  CheckCircle2,
   Copy,
   Inbox,
   RefreshCw,
@@ -10,10 +11,11 @@ import {
   Suitcase,
   Trash2,
   UsersThree,
+  X,
 } from '../../components/icons';
 import { useSearchParams } from 'react-router-dom';
 import { OwnerOrgSkeleton } from '../../components/PortalShimmers';
-import { usePortalSubnav } from '../../components/portalSubnavStore';
+import { usePortalSubnav, type PortalSubnavAttentionTone } from '../../components/portalSubnavStore';
 import { useRouteLoadingGate } from '../../components/routeLoaderStore';
 import { StatusBadge, type StatusBadgeVariant } from '../../components/StatusBadge';
 import {
@@ -47,21 +49,39 @@ import type {
 
 const GHANA_E164 = /^\+233\d{9}$/;
 
-function verificationBadge(status: VerificationStatus): {
-  variant: StatusBadgeVariant;
-  label: string;
-} {
+function normalizeGhanaPhone(raw: string): string {
+  const cleaned = raw.replace(/[\s\-()]/g, '').trim();
+  if (!cleaned) return '';
+  if (/^0\d{9}$/.test(cleaned)) {
+    return `+233${cleaned.slice(1)}`;
+  }
+  if (/^233\d{9}$/.test(cleaned)) {
+    return `+${cleaned}`;
+  }
+  return cleaned;
+}
+
+function formatGhanaPhoneDisplay(raw: string): string {
+  const normalized = normalizeGhanaPhone(raw);
+  if (GHANA_E164.test(normalized)) {
+    const local = normalized.slice(4);
+    return `+233 ${local.slice(0, 2)} ${local.slice(2, 5)} ${local.slice(5)}`;
+  }
+  return raw;
+}
+
+function verificationSubnavAttention(
+  status: VerificationStatus | undefined,
+): PortalSubnavAttentionTone | undefined {
+  if (!status || status === 'APPROVED') return undefined;
   switch (status) {
-    case 'APPROVED':
-      return { variant: 'success', label: 'Verified Owner' };
-    case 'PENDING':
-      return { variant: 'warning', label: 'Verification pending' };
+    case 'NOT_SUBMITTED':
+      return 'warning';
     case 'PARTIALLY_REJECTED':
-      return { variant: 'error', label: 'Verification action needed' };
     case 'REJECTED':
-      return { variant: 'error', label: 'Verification rejected' };
-    default:
-      return { variant: 'info', label: 'Verification not submitted' };
+      return 'error';
+    case 'PENDING':
+      return 'info';
   }
 }
 
@@ -114,11 +134,29 @@ export const OwnerOrganizationPage: React.FC = () => {
         ? 'members'
         : 'business';
 
+  const [loading, setLoading] = useState(!initialCached && Boolean(token));
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [org, setOrg] = useState<OrganizationProfile | null>(() => initialCached?.org ?? null);
+  const [members, setMembers] = useState<StaffMember[]>(() => initialCached?.members ?? []);
+  const [invitations, setInvitations] = useState<StaffInvitation[]>(
+    () => initialCached?.invitations ?? [],
+  );
+
+  const verificationAttention = verificationSubnavAttention(org?.verificationStatus);
+
   const subnavItems = [
     { id: 'business', label: 'Business', icon: Suitcase },
     { id: 'members', label: 'Team Members', icon: UsersThree },
     ...(canViewVerification
-      ? [{ id: 'verification', label: 'Verification', icon: BadgeCheck }]
+      ? [
+          {
+            id: 'verification',
+            label: 'Verification',
+            icon: BadgeCheck,
+            attention: verificationAttention,
+          },
+        ]
       : []),
   ];
 
@@ -133,26 +171,18 @@ export const OwnerOrganizationPage: React.FC = () => {
       ),
   });
 
-  const [loading, setLoading] = useState(!initialCached && Boolean(token));
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  const [org, setOrg] = useState<OrganizationProfile | null>(() => initialCached?.org ?? null);
-  const [members, setMembers] = useState<StaffMember[]>(() => initialCached?.members ?? []);
-  const [invitations, setInvitations] = useState<StaffInvitation[]>(
-    () => initialCached?.invitations ?? [],
-  );
-
   // Company profile form
   const [name, setName] = useState(() => initialCached?.org.name ?? '');
   const [displayName, setDisplayName] = useState(() => initialCached?.org.displayName ?? '');
   const [contactEmail, setContactEmail] = useState(() => initialCached?.org.contactEmail ?? '');
-  const [contactPhone, setContactPhone] = useState(() => initialCached?.org.contactPhone ?? '');
+  const [contactPhone, setContactPhone] = useState(() =>
+    formatGhanaPhoneDisplay(initialCached?.org.contactPhone ?? ''),
+  );
   const [orgFormError, setOrgFormError] = useState<string | null>(null);
   const [savingOrg, setSavingOrg] = useState(false);
 
   // Invite staff form
   const [inviteEmail, setInviteEmail] = useState('');
-  const [invitePropsInput, setInvitePropsInput] = useState('');
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [sendingInvite, setSendingInvite] = useState(false);
   const [latestCreatedInvite, setLatestCreatedInvite] =
@@ -181,7 +211,7 @@ export const OwnerOrganizationPage: React.FC = () => {
           setName(cached.org.name);
           setDisplayName(cached.org.displayName);
           setContactEmail(cached.org.contactEmail);
-          setContactPhone(cached.org.contactPhone ?? '');
+          setContactPhone(formatGhanaPhoneDisplay(cached.org.contactPhone ?? ''));
           setMembers(cached.members);
           setInvitations(cached.invitations);
           setLoading(false);
@@ -200,7 +230,7 @@ export const OwnerOrganizationPage: React.FC = () => {
         setName(orgData.name);
         setDisplayName(orgData.displayName);
         setContactEmail(orgData.contactEmail);
-        setContactPhone(orgData.contactPhone ?? '');
+        setContactPhone(formatGhanaPhoneDisplay(orgData.contactPhone ?? ''));
         setMembers(memberList);
         setInvitations(inviteList);
         writeCache<CachedOwnerOrg>(cacheKey, {
@@ -242,8 +272,9 @@ export const OwnerOrganizationPage: React.FC = () => {
       setOrgFormError('Enter a valid contact email.');
       return;
     }
-    if (contactPhone.trim() && !GHANA_E164.test(contactPhone.trim())) {
-      setOrgFormError('Contact phone must use Ghana E.164 format (+233XXXXXXXXX).');
+    const normalizedPhone = normalizeGhanaPhone(contactPhone);
+    if (normalizedPhone && !GHANA_E164.test(normalizedPhone)) {
+      setOrgFormError('Enter a valid Ghana phone number (e.g. +233 24 123 4567).');
       return;
     }
 
@@ -253,9 +284,10 @@ export const OwnerOrganizationPage: React.FC = () => {
         name: name.trim(),
         displayName: displayName.trim(),
         contactEmail: contactEmail.trim(),
-        contactPhone: contactPhone.trim() || undefined,
+        contactPhone: normalizedPhone || undefined,
       });
       setOrg(updated);
+      setContactPhone(formatGhanaPhoneDisplay(updated.contactPhone ?? ''));
       const cached = readCache<CachedOwnerOrg>(cacheKey);
       if (cached) writeCache(cacheKey, { ...cached, org: updated });
       invalidateCache('owner:workspace:');
@@ -286,21 +318,15 @@ export const OwnerOrganizationPage: React.FC = () => {
       return;
     }
 
-    const { ids, invalid } = parsePropertyIdList(invitePropsInput);
-    if (invalid.length > 0) {
-      setInviteError(`Invalid property UUID(s): ${invalid.join(', ')}`);
-      return;
-    }
-
     setSendingInvite(true);
     try {
-      const created = await createStaffInvitation(token, trimmedEmail, ids);
+      const created = await createStaffInvitation(token, trimmedEmail, []);
       setLatestCreatedInvite(created);
       setCopiedLink(false);
       setInviteEmail('');
-      setInvitePropsInput('');
       const refreshed = await fetchOwnerInvitations(token);
       setInvitations(refreshed);
+      invalidateCache('owner:org:');
       showToast({
         variant: 'success',
         title: `Invitation sent to ${created.email}`,
@@ -344,6 +370,7 @@ export const OwnerOrganizationPage: React.FC = () => {
       await revokeStaffInvitation(token, invitation.id);
       const refreshed = await fetchOwnerInvitations(token);
       setInvitations(refreshed);
+      invalidateCache('owner:org:');
       showToast({
         variant: 'info',
         title: 'Invitation revoked',
@@ -373,6 +400,7 @@ export const OwnerOrganizationPage: React.FC = () => {
       setMembers((prev) =>
         prev.map((m) => (m.userId === updated.userId ? updated : m)),
       );
+      invalidateCache('owner:org:');
       setEditingMemberId(null);
       showToast({
         variant: 'success',
@@ -404,7 +432,6 @@ export const OwnerOrganizationPage: React.FC = () => {
 
   const prefillReinvite = (invitation: StaffInvitation) => {
     setInviteEmail(invitation.email);
-    setInvitePropsInput(invitation.propertyIds.join(', '));
     setInviteError(null);
     showToast({
       variant: 'info',
@@ -419,7 +446,7 @@ export const OwnerOrganizationPage: React.FC = () => {
 
   if (loadError) {
     return (
-      <div className="space-y-4 rounded-2xl border border-status-error-border bg-surface-card p-6">
+      <div className="space-y-4 rounded-3xl border border-status-error-border bg-surface-card p-6 shadow-md">
         <StatusBadge variant="error" label="Could not load owner profile" />
         <p className="text-body-2 text-earth/80">{loadError}</p>
         <button
@@ -434,184 +461,257 @@ export const OwnerOrganizationPage: React.FC = () => {
     );
   }
 
-  const vBadge = org ? verificationBadge(org.verificationStatus) : null;
-
   return (
-    <div className="w-full min-w-0 space-y-3.5 sm:space-y-4">
-      {vBadge && activeSection !== 'verification' ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <StatusBadge variant={vBadge.variant} label={vBadge.label} />
-          {canViewVerification ? (
-            <button
-              type="button"
-              onClick={() => setSearchParams({ tab: 'verification' }, { replace: true })}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth shadow-sm hover:bg-surface-hover sm:px-3.5 sm:text-caption"
-            >
-              <BadgeCheck className="h-3.5 w-3.5 text-olive" weight="duotone" aria-hidden="true" />
-              <span>
-                {org?.verificationStatus === 'NOT_SUBMITTED'
-                  ? 'Start verification'
-                  : 'View verification'}
-              </span>
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
+    <div className="w-full min-w-0 space-y-5">
       {activeSection === 'verification' ? (
         <OwnerVerificationPage />
       ) : activeSection === 'business' ? (
         /* Section 1: Business Details Card */
         <section
           aria-labelledby="company-profile-heading"
-          className="max-w-3xl rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-5"
+          className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8"
         >
-          <div className="flex items-center gap-2">
-            <Suitcase className="h-4 w-4 text-olive" weight="duotone" aria-hidden="true" />
-            <h2
-              id="company-profile-heading"
-              className="font-display text-body-2 font-bold text-earth sm:text-body-1"
-            >
-              Business Details
-            </h2>
-          </div>
-
-          <form onSubmit={handleSaveOrg} className="mt-3 space-y-2.5 sm:space-y-3">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <FormField
-                id="org-legal-name"
-                label="Legal or Full Name"
-                required
-                disabled={!canEditOrg || savingOrg}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Full name or business name"
-              />
-              <FormField
-                id="org-display-name"
-                label="Public Name"
-                required
-                disabled={!canEditOrg || savingOrg}
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Shown to guests on listings"
-              />
+          <header className="border-b border-border-subtle/75 pb-4">
+            <div className="flex items-center gap-2.5">
+              <Suitcase className="h-5 w-5 text-olive" weight="duotone" aria-hidden="true" />
+              <h2
+                id="company-profile-heading"
+                className="font-display text-heading-5 font-bold text-earth sm:text-heading-4"
+              >
+                Business Details
+              </h2>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <FormField
-                id="org-contact-email"
-                label="Email"
-                type="email"
-                required
-                disabled={!canEditOrg || savingOrg}
-                value={contactEmail}
-                onChange={(e) => setContactEmail(e.target.value)}
-                placeholder="bookings@yourstay.gh"
-              />
-              <FormField
-                id="org-contact-phone"
-                label="Phone"
-                type="tel"
-                disabled={!canEditOrg || savingOrg}
-                value={contactPhone}
-                onChange={(e) => setContactPhone(e.target.value)}
-                placeholder="+233241234567"
-              />
+          </header>
+
+          <form onSubmit={handleSaveOrg} className="mt-2">
+            <div className="divide-y divide-border-subtle/75">
+              <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                <div className="sm:col-span-4">
+                  <label
+                    htmlFor="org-legal-name"
+                    className="block text-body-2 font-semibold text-earth"
+                  >
+                    Legal or Full Name <span className="text-status-error-fg">*</span>
+                  </label>
+                </div>
+                <div className="sm:col-span-8">
+                  <input
+                    id="org-legal-name"
+                    type="text"
+                    required
+                    disabled={!canEditOrg || savingOrg}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Full name or business name"
+                    className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60 sm:text-body-1"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                <div className="sm:col-span-4">
+                  <label
+                    htmlFor="org-display-name"
+                    className="block text-body-2 font-semibold text-earth"
+                  >
+                    Public Name <span className="text-status-error-fg">*</span>
+                  </label>
+                </div>
+                <div className="sm:col-span-8">
+                  <input
+                    id="org-display-name"
+                    type="text"
+                    required
+                    disabled={!canEditOrg || savingOrg}
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Shown to guests on listings"
+                    className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60 sm:text-body-1"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                <div className="sm:col-span-4">
+                  <label
+                    htmlFor="org-contact-email"
+                    className="block text-body-2 font-semibold text-earth"
+                  >
+                    Email Address <span className="text-status-error-fg">*</span>
+                  </label>
+                </div>
+                <div className="sm:col-span-8">
+                  <input
+                    id="org-contact-email"
+                    type="email"
+                    required
+                    disabled={!canEditOrg || savingOrg}
+                    value={contactEmail}
+                    onChange={(e) => setContactEmail(e.target.value)}
+                    placeholder="bookings@yourstay.gh"
+                    className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60 sm:text-body-1"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                <div className="sm:col-span-4">
+                  <label
+                    htmlFor="org-contact-phone"
+                    className="block text-body-2 font-semibold text-earth"
+                  >
+                    Phone Number
+                  </label>
+                </div>
+                <div className="sm:col-span-8">
+                  <input
+                    id="org-contact-phone"
+                    type="tel"
+                    disabled={!canEditOrg || savingOrg}
+                    value={contactPhone}
+                    onChange={(e) => setContactPhone(e.target.value)}
+                    onBlur={() => setContactPhone((prev) => formatGhanaPhoneDisplay(prev))}
+                    placeholder="+233 24 123 4567"
+                    className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60 sm:text-body-1"
+                  />
+                </div>
+              </div>
             </div>
 
             {orgFormError ? (
-              <InlineError id="org-profile-error" message={orgFormError} />
+              <div className="pb-4">
+                <InlineError id="org-profile-error" message={orgFormError} />
+              </div>
             ) : null}
 
             <PermissionGate requiredPermissions={['org.write']}>
-              <button
-                type="submit"
-                disabled={savingOrg}
-                className="inline-flex items-center justify-center rounded-full bg-olive px-3.5 py-1.5 text-micro font-semibold text-ivory transition-colors hover:bg-olive-hover disabled:opacity-60 sm:text-caption"
-              >
-                {savingOrg ? 'Saving…' : 'Save'}
-              </button>
+              <div className="flex items-center justify-end border-t border-border-subtle/75 pt-5">
+                <button
+                  type="submit"
+                  disabled={savingOrg}
+                  className="inline-flex items-center justify-center rounded-full bg-olive px-6 py-2.5 text-body-2 font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-60"
+                >
+                  {savingOrg ? 'Saving…' : 'Save changes'}
+                </button>
+              </div>
             </PermissionGate>
           </form>
         </section>
       ) : (
-        <div className="space-y-3.5 sm:space-y-4">
+        <div className="space-y-5">
           {/* Section 2: Invite a Team Member Card */}
           <PermissionGate requiredPermissions={['org.staff.manage']}>
             <section
               aria-labelledby="invite-staff-heading"
-              className="rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-5"
+              className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8"
             >
-            <div className="flex items-center gap-2">
-              <Send className="h-4 w-4 text-olive" weight="duotone" aria-hidden="true" />
-              <h2
-                id="invite-staff-heading"
-                className="font-display text-body-2 font-bold text-earth sm:text-body-1"
-              >
-                Invite a Team Member
-              </h2>
-            </div>
+              <header className="border-b border-border-subtle/75 pb-4">
+                <div className="flex items-center gap-2.5">
+                  <Send className="h-5 w-5 text-olive" weight="duotone" aria-hidden="true" />
+                  <h2
+                    id="invite-staff-heading"
+                    className="font-display text-heading-5 font-bold text-earth sm:text-heading-4"
+                  >
+                    Invite a Team Member
+                  </h2>
+                </div>
+              </header>
 
-            <p className="mt-1 text-nano text-earth/65 sm:text-micro">
-              Creates a private invite link (expires in 7 days).
-            </p>
+              <form onSubmit={handleSendInvite} className="mt-2">
+                <div className="divide-y divide-border-subtle/75">
+                  <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                    <div className="sm:col-span-4">
+                      <label
+                        htmlFor="invite-staff-email"
+                        className="block text-body-2 font-semibold text-earth"
+                      >
+                        Email Address <span className="text-status-error-fg">*</span>
+                      </label>
+                    </div>
+                    <div className="sm:col-span-8">
+                      <input
+                        id="invite-staff-email"
+                        type="email"
+                        required
+                        disabled={sendingInvite}
+                        value={inviteEmail}
+                        onChange={(e) => setInviteEmail(e.target.value)}
+                        placeholder="manager@example.com"
+                        className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60 sm:text-body-1"
+                      />
+                    </div>
+                  </div>
+                </div>
 
-            <form onSubmit={handleSendInvite} className="mt-2.5 space-y-2.5 sm:mt-3 sm:space-y-3">
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <FormField
-                  id="invite-staff-email"
-                  label="Email Address"
-                  type="email"
-                  required
-                  disabled={sendingInvite}
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="manager@example.com"
-                />
-                <FormField
-                  id="invite-property-ids"
-                  label="Properties they can manage"
-                  disabled={sendingInvite}
-                  value={invitePropsInput}
-                  onChange={(e) => setInvitePropsInput(e.target.value)}
-                  placeholder="Leave blank for all properties"
-                />
-              </div>
+                {inviteError ? (
+                  <div className="pb-4">
+                    <InlineError id="invite-staff-error" message={inviteError} />
+                  </div>
+                ) : null}
 
-              {inviteError ? (
-                <InlineError id="invite-staff-error" message={inviteError} />
-              ) : null}
-
-              <button
-                type="submit"
-                disabled={sendingInvite}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-olive px-3.5 py-1.5 text-micro font-semibold text-ivory transition-colors hover:bg-olive-hover disabled:opacity-60 sm:text-caption"
-              >
-                <Send className="h-3.5 w-3.5" weight="duotone" aria-hidden="true" />
-                <span>{sendingInvite ? 'Sending…' : 'Invite'}</span>
-              </button>
-            </form>
+                <div className="flex items-center justify-end border-t border-border-subtle/75 pt-5">
+                  <button
+                    type="submit"
+                    disabled={sendingInvite}
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-olive px-6 py-2.5 text-body-2 font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-60"
+                  >
+                    <Send className="h-4 w-4" weight="duotone" aria-hidden="true" />
+                    <span>{sendingInvite ? 'Sending…' : 'Send invite'}</span>
+                  </button>
+                </div>
+              </form>
 
             {latestCreatedInvite ? (
-              <div className="mt-3 rounded-xl border border-status-success-border bg-status-success-bg p-3">
-                <p className="text-micro font-semibold text-status-success-fg">
-                  Link ready for {latestCreatedInvite.email}
-                </p>
-                <p className="mt-0.5 break-all font-mono text-nano text-earth">
-                  {`${window.location.origin}/owner/invitations/${latestCreatedInvite.acceptToken}`}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => handleCopyInviteLink(latestCreatedInvite.acceptToken)}
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-earth px-3 py-1 text-micro font-semibold text-on-brand hover:bg-earth/90"
-                >
-                  {copiedLink ? (
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>{copiedLink ? 'Copied' : 'Copy'}</span>
-                </button>
+              <div className="mt-5 rounded-2xl border border-status-success-border bg-status-success-bg/70 p-4 sm:p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <CheckCircle2
+                      className="mt-0.5 h-5 w-5 shrink-0 text-status-success-fg"
+                      weight="duotone"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-body-2 font-semibold text-status-success-fg">
+                        Invite link ready for {latestCreatedInvite.email}
+                      </p>
+                      <p className="mt-0.5 text-caption text-earth/70">
+                        Single-use link · valid until{' '}
+                        {formatAccraDateTime(latestCreatedInvite.expiresAt)}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setLatestCreatedInvite(null)}
+                    aria-label="Dismiss invite link"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-earth/60 transition-colors hover:bg-surface-card hover:text-earth"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <input
+                    type="text"
+                    readOnly
+                    aria-label="Invite acceptance URL"
+                    value={`${window.location.origin}/owner/invitations/${latestCreatedInvite.acceptToken}`}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="min-w-0 flex-1 rounded-xl border border-border-subtle bg-surface-card px-3.5 py-2 font-mono text-caption text-earth focus:border-status-info-border focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleCopyInviteLink(latestCreatedInvite.acceptToken)}
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-olive px-4 py-2 text-caption font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover"
+                  >
+                    {copiedLink ? (
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    <span>{copiedLink ? 'Copied' : 'Copy link'}</span>
+                  </button>
+                </div>
               </div>
             ) : null}
           </section>
@@ -620,36 +720,36 @@ export const OwnerOrganizationPage: React.FC = () => {
       {/* Section 3: Team Members */}
       <section
         aria-labelledby="team-members-heading"
-        className="rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-5"
+        className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8"
       >
-        <div className="flex items-center gap-2">
-          <UsersThree className="h-4 w-4 text-olive" weight="duotone" aria-hidden="true" />
+        <div className="flex items-center gap-2.5">
+          <UsersThree className="h-5 w-5 text-olive" weight="duotone" aria-hidden="true" />
           <h2
             id="team-members-heading"
-            className="font-display text-body-2 font-bold text-earth sm:text-body-1"
+            className="font-display text-heading-5 font-bold text-earth sm:text-heading-4"
           >
             Team Members ({members.length})
           </h2>
         </div>
 
-        <div className="mt-2.5 space-y-2">
+        <div className="mt-4 space-y-3">
           {members.map((member) => {
             const isEditing = editingMemberId === member.userId;
             return (
               <div
                 key={member.membershipId}
-                className="rounded-xl border border-border-subtle bg-canvas p-3"
+                className="rounded-2xl border border-border-subtle bg-canvas p-4"
               >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-micro font-semibold text-earth">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="font-mono text-body-2 font-semibold text-earth">
                         {shortId(member.userId)}
                       </span>
                       {member.isPrimaryOwner || member.role === 'OWNER' ? (
                         <span
                           title={member.isPrimaryOwner ? 'Primary Owner' : 'Owner'}
-                          className="inline-flex items-center gap-1 text-micro font-semibold text-earth"
+                          className="inline-flex items-center gap-1 text-body-2 font-semibold text-earth"
                         >
                           <BadgeCheck
                             className="h-4 w-4 shrink-0 text-status-info-border"
@@ -661,13 +761,13 @@ export const OwnerOrganizationPage: React.FC = () => {
                       ) : (
                         <StatusBadge variant="info" label="Staff" />
                       )}
-                      <span className="text-nano text-earth/60">
+                      <span className="text-caption text-earth/60">
                         {member.role === 'OWNER'
                           ? 'All properties'
                           : `${member.propertyIds.length} ${member.propertyIds.length === 1 ? 'property' : 'properties'}`}
                       </span>
                     </div>
-                    <p className="text-nano text-earth/60">
+                    <p className="text-caption text-earth/60">
                       Joined {formatAccraDateTime(member.joinedAt)}
                     </p>
                     {member.role !== 'OWNER' && member.propertyIds.length > 0 ? (
@@ -745,37 +845,37 @@ export const OwnerOrganizationPage: React.FC = () => {
       <PermissionGate requiredPermissions={['org.staff.manage']}>
         <section
           aria-labelledby="invitations-heading"
-          className="rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-5"
+          className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8"
         >
-          <div className="flex items-center gap-2">
-            <Inbox className="h-4 w-4 text-olive" weight="duotone" aria-hidden="true" />
+          <div className="flex items-center gap-2.5">
+            <Inbox className="h-5 w-5 text-olive" weight="duotone" aria-hidden="true" />
             <h2
               id="invitations-heading"
-              className="font-display text-body-2 font-bold text-earth sm:text-body-1"
+              className="font-display text-heading-5 font-bold text-earth sm:text-heading-4"
             >
               Pending Invites ({invitations.length})
             </h2>
           </div>
 
           {invitations.length === 0 ? (
-            <p className="mt-2 text-micro text-earth/60">No pending invites.</p>
+            <p className="mt-3 text-body-2 text-earth/60">No pending invites.</p>
           ) : (
-            <div className="mt-2.5 space-y-2">
+            <div className="mt-4 space-y-3">
               {invitations.map((inv) => {
                 const badge = invitationBadge(inv.status);
                 return (
                   <div
                     key={inv.id}
-                    className="flex flex-col gap-2 rounded-xl border border-border-subtle bg-canvas p-3 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2 rounded-2xl border border-border-subtle bg-canvas p-4 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-micro font-semibold text-earth sm:text-caption">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-body-2 font-semibold text-earth">
                           {inv.email}
                         </span>
                         <StatusBadge variant={badge.variant} label={badge.label} />
                       </div>
-                      <p className="text-nano text-earth/65">
+                      <p className="text-caption text-earth/65">
                         {inv.status === 'ACCEPTED' && inv.acceptedAt
                           ? `Accepted ${formatAccraDateTime(inv.acceptedAt)}`
                           : `Expires ${formatAccraDateTime(inv.expiresAt)}`}

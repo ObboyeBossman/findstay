@@ -6,10 +6,10 @@ import {
   confirmMediaUpload,
   fetchPrivateSignedUrl,
   requestPresignedUpload,
-  resolveMediaUrl,
   uploadDirectlyToStorage,
 } from './api';
-import type { MediaAssetSummary } from './types';
+import { PrivateDocumentPreviewModal } from './PrivateDocumentPreviewModal';
+import type { MediaAssetSummary, SignedDownloadResponse } from './types';
 import { formatBytes, validateMediaFile } from './validation';
 
 interface DocumentUploaderProps {
@@ -44,6 +44,7 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
   const [uploadingName, setUploadingName] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [loadingPreview, setLoadingPreview] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState<SignedDownloadResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleFileSelected = async (file: File | undefined) => {
@@ -113,8 +114,7 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
     setError(null);
     try {
       const signed = await fetchPrivateSignedUrl(token, uploadedAsset.assetId);
-      const targetUrl = resolveMediaUrl(signed.downloadUrl) ?? signed.downloadUrl;
-      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      setPreviewDoc(signed);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to generate temporary document link.');
     } finally {
@@ -210,6 +210,12 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
           <InlineError id={errorId} message={error} />
         </div>
       ) : null}
+
+      <PrivateDocumentPreviewModal
+        document={previewDoc}
+        title={label}
+        onClose={() => setPreviewDoc(null)}
+      />
     </div>
   );
 };

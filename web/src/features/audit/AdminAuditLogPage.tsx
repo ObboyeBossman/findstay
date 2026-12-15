@@ -5,7 +5,6 @@ import {
   Clock,
   FileSearch,
   Filter,
-  Lock,
   RefreshCw,
   ShieldCheck,
   User,
@@ -27,6 +26,31 @@ import type { AuditFilterParams, AuditLogPageResponse } from './types';
 
 const PAGE_SIZE = 20;
 
+function formatEntityLabel(entityType: string): string {
+  switch (entityType) {
+    case 'VERIFICATION_CASE':
+      return 'Owner Verification';
+    case 'CONSENT_RECORD':
+      return 'Privacy Consent';
+    case 'PROPERTY_LISTING':
+    case 'LISTING':
+      return 'Property Listing';
+    case 'USER_ACCOUNT':
+    case 'USER':
+      return 'User Account';
+    case 'PLATFORM_SETTING':
+    case 'SETTING':
+      return 'Platform Setting';
+    case 'ORGANIZATION':
+      return 'Business Profile';
+    default:
+      return entityType
+        .toLowerCase()
+        .replace(/_/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+}
+
 /**
  * Admin Permanent Activity Log Viewer (`SCR-21C`, `S1-08-T5`).
  * Read-only paginated table/cards displaying immutable `audit.audit_log` entries in Ghana time.
@@ -36,7 +60,6 @@ export const AdminAuditLogPage: React.FC = () => {
 
   const actionId = useId();
   const entityTypeId = useId();
-  const actorIdField = useId();
   const fromDateId = useId();
   const toDateId = useId();
   const errorId = useId();
@@ -131,56 +154,30 @@ export const AdminAuditLogPage: React.FC = () => {
   const hasNext = offset + items.length < total;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-heading-2 font-bold text-earth">
-            Permanent Activity Log
-          </h1>
-          <p className="mt-1 text-body-2 text-earth/75">
-            Immutable platform audit trail of verification decisions, listing approvals, account suspensions, and settings changes.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => void loadLogs(true)}
-          className="inline-flex min-h-touch items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth hover:bg-surface-hover"
-        >
-          <RefreshCw className="h-4 w-4 text-olive" aria-hidden="true" />
-          Refresh
-        </button>
-      </div>
-
-      {/* Immutability Notice */}
-      <div
-        role="status"
-        className="flex items-start gap-3 rounded-2xl border border-status-info-border bg-status-info-bg p-4"
-      >
-        <Lock className="mt-0.5 h-5 w-5 shrink-0 text-status-info-fg" aria-hidden="true" />
-        <div>
-          <p className="text-body-2 font-semibold text-status-info-fg">
-            Append-only audit protection active
-          </p>
-          <p className="mt-0.5 text-caption text-earth/80">
-            Audit records cannot be edited or deleted by any application user or database role. All timestamps are stored in UTC and displayed in Ghana time (Africa/Accra).
-          </p>
-        </div>
-      </div>
-
+    <div className="space-y-5">
       {/* Filter Form */}
       <form
         onSubmit={handleApplyFilters}
-        className="rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-5"
+        className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md"
       >
-        <div className="mb-3 flex items-center gap-2">
-          <Filter className="h-4 w-4 text-olive" aria-hidden="true" />
-          <h2 className="font-display text-heading-5 font-bold text-earth">Filter Activity</h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Filter className="h-4 w-4 text-olive" aria-hidden="true" />
+            <h2 className="font-display text-heading-5 font-bold text-earth">Filter Activity</h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadLogs(true)}
+            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-4 py-1.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
+            Refresh
+          </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label htmlFor={actionId} className="block text-caption font-semibold text-earth">
+            <label htmlFor={actionId} className="block text-body-2 font-semibold text-earth">
               Action
             </label>
             <input
@@ -189,8 +186,8 @@ export const AdminAuditLogPage: React.FC = () => {
               type="text"
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
-              placeholder="e.g. listing.approved"
-              className="mt-1 min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-body-2 text-earth"
+              placeholder="All actions"
+              className="mt-1.5 w-full rounded-xl border border-border-subtle bg-canvas px-4 py-2.5 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
             />
             <datalist id="findstay-audit-actions">
               {COMMON_AUDIT_ACTIONS.map((a) => (
@@ -200,76 +197,62 @@ export const AdminAuditLogPage: React.FC = () => {
           </div>
 
           <div>
-            <label htmlFor={entityTypeId} className="block text-caption font-semibold text-earth">
-              Entity Type
+            <label htmlFor={entityTypeId} className="block text-body-2 font-semibold text-earth">
+              Category
             </label>
             <select
               id={entityTypeId}
               value={entityTypeFilter}
               onChange={(e) => setEntityTypeFilter(e.target.value)}
-              className="mt-1 min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-body-2 text-earth"
+              className="mt-1.5 w-full rounded-xl border border-border-subtle bg-canvas px-4 py-2.5 text-body-2 text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
             >
-              <option value="">All entities</option>
+              <option value="">All categories</option>
               {AUDIT_ENTITY_TYPES.map((t) => (
                 <option key={t} value={t}>
-                  {t}
+                  {formatEntityLabel(t)}
                 </option>
               ))}
             </select>
           </div>
 
           <div>
-            <label htmlFor={actorIdField} className="block text-caption font-semibold text-earth">
-              Actor User ID
-            </label>
-            <input
-              id={actorIdField}
-              type="text"
-              value={actorIdFilter}
-              onChange={(e) => setActorIdFilter(e.target.value)}
-              placeholder="UUID"
-              className="mt-1 min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-body-2 text-earth"
-            />
-          </div>
-
-          <div>
-            <label htmlFor={fromDateId} className="block text-caption font-semibold text-earth">
-              From (Ghana date)
+            <label htmlFor={fromDateId} className="block text-body-2 font-semibold text-earth">
+              From
             </label>
             <input
               id={fromDateId}
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="mt-1 min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-body-2 text-earth"
+              className="mt-1.5 w-full rounded-xl border border-border-subtle bg-canvas px-4 py-2.5 text-body-2 text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
             />
           </div>
 
           <div>
-            <label htmlFor={toDateId} className="block text-caption font-semibold text-earth">
-              To (Ghana date)
+            <label htmlFor={toDateId} className="block text-body-2 font-semibold text-earth">
+              To
             </label>
             <input
               id={toDateId}
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="mt-1 min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-body-2 text-earth"
+              className="mt-1.5 w-full rounded-xl border border-border-subtle bg-canvas px-4 py-2.5 text-body-2 text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
             />
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <div className="mt-4 flex flex-wrap justify-end gap-2.5">
           <button
             type="button"
             onClick={handleResetFilters}
-            className="inline-flex min-h-touch items-center rounded-xl border border-border-subtle bg-canvas px-4 py-2 text-caption font-semibold text-earth hover:bg-surface-hover"
+            className="inline-flex items-center rounded-full border border-border-subtle bg-canvas px-5 py-2 text-body-2 font-medium text-earth hover:bg-surface-hover"
           >
             Clear
           </button>
           <button
             type="submit"
-            className="inline-flex min-h-touch items-center gap-2 rounded-xl bg-olive px-5 py-2 text-body-2 font-semibold text-on-brand hover:bg-olive-hover"
+            className="inline-flex items-center gap-2 rounded-full bg-olive px-5 py-2 text-body-2 font-semibold text-on-brand shadow-sm hover:bg-olive-hover"
           >
             <FileSearch className="h-4 w-4" aria-hidden="true" />
             Apply Filters
@@ -305,46 +288,37 @@ export const AdminAuditLogPage: React.FC = () => {
               return (
                 <li
                   key={entry.id}
-                  className="rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm"
+                  className="rounded-3xl border border-border-subtle bg-surface-card p-5 shadow-md sm:p-6"
                 >
-                  <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2.5">
                         <span
-                          className={`inline-flex items-center rounded-full border px-3 py-0.5 text-micro font-bold ${meta.toneClass}`}
+                          className={`inline-flex items-center rounded-full border px-3 py-0.5 text-caption font-semibold ${meta.toneClass}`}
                         >
                           {meta.label}
                         </span>
-                        <code className="rounded-md bg-surface-muted px-2 py-0.5 font-mono text-micro text-earth/85">
-                          {entry.action}
-                        </code>
-                        <span className="text-caption font-semibold text-earth">
-                          {entry.entityType}
+                        <span className="text-body-2 font-semibold text-earth">
+                          {formatEntityLabel(entry.entityType)}
                         </span>
-                        <code className="font-mono text-micro text-earth/70">
-                          {entry.entityId}
-                        </code>
                       </div>
 
                       {reason ? (
-                        <p className="text-body-2 text-earth">
-                          <span className="font-semibold">Reason: </span>
+                        <p className="text-body-2 text-earth/85">
+                          <span className="font-semibold text-earth">Reason: </span>
                           {reason}
                         </p>
                       ) : null}
 
-                      <div className="flex flex-wrap items-center gap-4 text-caption text-earth/75">
-                        <span className="inline-flex items-center gap-1">
-                          <User className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
+                      <div className="flex flex-wrap items-center gap-4 text-caption text-earth/70">
+                        <span className="inline-flex items-center gap-1.5">
+                          <User className="h-4 w-4 text-olive" aria-hidden="true" />
                           <span className="font-medium text-earth">
-                            {entry.actorName ?? 'System / User'}
-                          </span>
-                          <span className="font-mono text-micro text-earth/60">
-                            ({entry.actorId.slice(0, 8)}…)
+                            {entry.actorName ?? 'System'}
                           </span>
                         </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock className="h-4 w-4 text-olive" aria-hidden="true" />
                           {formatAuditGhanaTime(entry.createdAt)}
                         </span>
                       </div>
@@ -353,9 +327,9 @@ export const AdminAuditLogPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setExpandedId(isExpanded ? null : entry.id)}
-                      className="inline-flex min-h-touch shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-canvas px-3 py-1.5 text-caption font-semibold text-earth hover:bg-surface-hover"
+                      className="inline-flex shrink-0 items-center justify-center rounded-full border border-border-subtle bg-canvas px-4 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
                     >
-                      {isExpanded ? 'Hide Details' : 'View Metadata'}
+                      {isExpanded ? 'Hide Details' : 'Details'}
                     </button>
                   </div>
 
@@ -382,12 +356,12 @@ export const AdminAuditLogPage: React.FC = () => {
           </ul>
 
           {/* Pagination Controls */}
-          <div className="flex items-center justify-between border-t border-border-subtle pt-4">
+          <div className="flex items-center justify-between pt-2">
             <button
               type="button"
               disabled={!hasPrev}
               onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
-              className="inline-flex min-h-touch items-center gap-1.5 rounded-xl border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth hover:bg-surface-hover disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth shadow-sm hover:bg-surface-hover disabled:opacity-50"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               Previous
@@ -396,7 +370,7 @@ export const AdminAuditLogPage: React.FC = () => {
               type="button"
               disabled={!hasNext}
               onClick={() => setOffset((o) => o + PAGE_SIZE)}
-              className="inline-flex min-h-touch items-center gap-1.5 rounded-xl border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth hover:bg-surface-hover disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth shadow-sm hover:bg-surface-hover disabled:opacity-50"
             >
               Next
               <ChevronRight className="h-4 w-4" aria-hidden="true" />

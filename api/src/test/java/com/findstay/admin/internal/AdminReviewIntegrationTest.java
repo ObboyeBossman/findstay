@@ -241,9 +241,8 @@ class AdminReviewIntegrationTest extends AbstractIntegrationTest {
     }
 
     private UUID submitVerificationCase(UUID userId) throws Exception {
-        JsonNode gc = presignVerDoc(userId, "GHANA_CARD", "gc.pdf");
-        JsonNode own = presignVerDoc(userId, "OWNERSHIP_PROOF", "deed.pdf");
-        JsonNode gta = presignVerDoc(userId, "GTA_LICENCE", "gta.pdf");
+        JsonNode front = presignVerDoc(userId, "GHANA_CARD_FRONT", "gc-front.pdf");
+        JsonNode back = presignVerDoc(userId, "GHANA_CARD_BACK", "gc-back.pdf");
 
         MvcResult res = mockMvc.perform(post("/api/v1/owner/verification/submit")
                         .with(jwt().jwt(j -> j.subject(userId.toString())))
@@ -252,15 +251,13 @@ class AdminReviewIntegrationTest extends AbstractIntegrationTest {
                                 {
                                   "ghanaCardNumber": "GHA-123456789-5",
                                   "documents": [
-                                    {"documentType": "GHANA_CARD", "documentId": "%s", "assetId": "%s"},
-                                    {"documentType": "OWNERSHIP_PROOF", "documentId": "%s", "assetId": "%s"},
-                                    {"documentType": "GTA_LICENCE", "documentId": "%s", "assetId": "%s"}
+                                    {"documentType": "GHANA_CARD_FRONT", "documentId": "%s", "assetId": "%s"},
+                                    {"documentType": "GHANA_CARD_BACK", "documentId": "%s", "assetId": "%s"}
                                   ]
                                 }
                                 """.formatted(
-                                gc.get("documentId").asText(), gc.get("upload").get("assetId").asText(),
-                                own.get("documentId").asText(), own.get("upload").get("assetId").asText(),
-                                gta.get("documentId").asText(), gta.get("upload").get("assetId").asText()
+                                front.get("documentId").asText(), front.get("upload").get("assetId").asText(),
+                                back.get("documentId").asText(), back.get("upload").get("assetId").asText()
                         )))
                 .andExpect(status().isCreated())
                 .andReturn();

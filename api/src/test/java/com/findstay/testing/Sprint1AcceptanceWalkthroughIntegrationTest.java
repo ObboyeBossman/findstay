@@ -152,9 +152,8 @@ class Sprint1AcceptanceWalkthroughIntegrationTest extends AbstractIntegrationTes
         // Step 3 — Verification uploads (encrypted Ghana Card) & Admin approval
         // =====================================================================
         String rawGhanaCard = "GHA-987654321-0";
-        PresignedSlot ghanaCardDoc = presignVerificationDoc(owner1Id, "GHANA_CARD", "ghana-card.pdf", "application/pdf", 280_000);
-        PresignedSlot ownershipDoc = presignVerificationDoc(owner1Id, "OWNERSHIP_PROOF", "indenture.pdf", "application/pdf", 350_000);
-        PresignedSlot gtaDoc = presignVerificationDoc(owner1Id, "GTA_LICENCE", "gta-licence.pdf", "application/pdf", 190_000);
+        PresignedSlot ghanaCardDoc = presignVerificationDoc(owner1Id, "GHANA_CARD_FRONT", "ghana-card-front.pdf", "application/pdf", 280_000);
+        PresignedSlot ghanaCardBack = presignVerificationDoc(owner1Id, "GHANA_CARD_BACK", "ghana-card-back.pdf", "application/pdf", 190_000);
 
         MvcResult verSubmitRes = mockMvc.perform(post("/api/v1/owner/verification/submit")
                         .with(jwt().jwt(j -> j.subject(owner1Id.toString()).claim("email", owner1Email)))
@@ -163,16 +162,14 @@ class Sprint1AcceptanceWalkthroughIntegrationTest extends AbstractIntegrationTes
                                 {
                                   "ghanaCardNumber": "%s",
                                   "documents": [
-                                    {"documentType": "GHANA_CARD", "documentId": "%s", "assetId": "%s"},
-                                    {"documentType": "OWNERSHIP_PROOF", "documentId": "%s", "assetId": "%s"},
-                                    {"documentType": "GTA_LICENCE", "documentId": "%s", "assetId": "%s"}
+                                    {"documentType": "GHANA_CARD_FRONT", "documentId": "%s", "assetId": "%s"},
+                                    {"documentType": "GHANA_CARD_BACK", "documentId": "%s", "assetId": "%s"}
                                   ]
                                 }
                                 """.formatted(
                                 rawGhanaCard,
                                 ghanaCardDoc.documentId(), ghanaCardDoc.assetId(),
-                                ownershipDoc.documentId(), ownershipDoc.assetId(),
-                                gtaDoc.documentId(), gtaDoc.assetId())))
+                                ghanaCardBack.documentId(), ghanaCardBack.assetId())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.maskedGhanaCardNumber").value("GHA-******321-0"))

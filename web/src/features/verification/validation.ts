@@ -6,9 +6,8 @@ import type {
 export const GHANA_CARD_REGEX = /^GHA-\d{9}-\d$/;
 
 export const REQUIRED_VERIFICATION_DOCS: readonly VerificationDocumentType[] = [
-  'GHANA_CARD',
-  'OWNERSHIP_PROOF',
-  'GTA_LICENCE',
+  'GHANA_CARD_FRONT',
+  'GHANA_CARD_BACK',
 ] as const;
 
 export function normalizeGhanaCardNumber(raw: string): string {
@@ -31,6 +30,10 @@ export function maskGhanaCardNumber(raw: string): string {
 
 export function getDocumentLabel(type: VerificationDocumentType): string {
   switch (type) {
+    case 'GHANA_CARD_FRONT':
+      return 'Ghana Card (Front)';
+    case 'GHANA_CARD_BACK':
+      return 'Ghana Card (Back)';
     case 'GHANA_CARD':
       return 'Ghana Card (National ID)';
     case 'OWNERSHIP_PROOF':
@@ -42,6 +45,10 @@ export function getDocumentLabel(type: VerificationDocumentType): string {
 
 export function getDocumentDescription(type: VerificationDocumentType): string {
   switch (type) {
+    case 'GHANA_CARD_FRONT':
+      return 'Clear photo or PDF scan of the front of your Ghana Card showing your photo and ID number.';
+    case 'GHANA_CARD_BACK':
+      return 'Clear photo or PDF scan of the back of your Ghana Card showing the barcode and details.';
     case 'GHANA_CARD':
       return 'Clear photo or PDF scan of your valid Ghana Card matching the number above.';
     case 'OWNERSHIP_PROOF':

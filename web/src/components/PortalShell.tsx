@@ -22,11 +22,57 @@ import { useAuth } from '../features/identity/AuthContext';
 import { filterNavItems } from '../features/identity/permissions';
 import type { AccessRequirement } from '../features/identity/types';
 import { useOwnerWorkspaceState } from '../features/listing/useOwnerWorkspaceState';
+import {
+  fetchNotifications,
+  NOTIFICATIONS_CHANGED_EVENT,
+} from '../features/notification/api';
 import { BrandMark } from './BrandMark';
 import { ScopedRouteLoader } from './FullScreenLoader';
 import { usePortalRightPanel } from './portalPanelStore';
-import { PortalExitingContext, usePortalSubnavValue } from './portalSubnavStore';
+import {
+  PortalExitingContext,
+  usePortalSubnavValue,
+  type PortalSubnavAttentionTone,
+} from './portalSubnavStore';
 import { useToast } from './ui';
+
+function attentionTileClass(
+  tone: PortalSubnavAttentionTone | undefined,
+  active: boolean,
+): string {
+  if (!tone) {
+    return active
+      ? 'border-border-subtle/75 bg-surface-card font-semibold text-earth shadow-sm'
+      : 'border-transparent font-medium text-earth/85 hover:bg-surface-card/80 hover:text-earth';
+  }
+  switch (tone) {
+    case 'error':
+      return active
+        ? 'border-status-error-border/25 bg-status-error-bg/80 font-semibold text-earth shadow-sm'
+        : 'border-transparent bg-status-error-bg/60 font-medium text-earth hover:bg-status-error-bg';
+    case 'info':
+    case 'warning':
+      return active
+        ? 'border-roadmap-ring/60 bg-status-info-bg font-semibold text-earth shadow-sm'
+        : 'border-transparent bg-status-info-bg font-medium text-earth hover:bg-roadmap-surface/70';
+  }
+}
+
+function attentionIconClass(
+  tone: PortalSubnavAttentionTone | undefined,
+  active: boolean,
+): string {
+  if (!tone) {
+    return active ? 'text-status-info-fg' : 'text-earth/75';
+  }
+  switch (tone) {
+    case 'error':
+      return 'text-status-error-fg/80';
+    case 'info':
+    case 'warning':
+      return 'text-status-info-fg/80';
+  }
+}
 
 export interface PortalNavItem extends AccessRequirement {
   to: string;
@@ -82,6 +128,70 @@ export const PortalShell: React.FC<PortalShellProps> = ({
 
   const isOwnerPortal = portalName === 'Owner Portal';
   const ownerWorkspace = useOwnerWorkspaceState(isOwnerPortal && Boolean(session));
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const canReadNotifications = Boolean(session?.access_token) && hasPermission('notification.read');
+
+  useEffect(() => {
+    const token = session?.access_token ?? '';
+    if (!canReadNotifications || !token) {
+      setUnreadNotifications(0);
+      return;
+    }
+
+    let cancelled = false;
+    const refresh = () => {
+      fetchNotifications(token, 1, 0)
+        .then((res) => {
+          if (!cancelled) setUnreadNotifications(res.unreadCount);
+        })
+        .catch(() => {
+          // Keep last known count on transient errors
+        });
+    };
+
+    refresh();
+
+    const handleChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ unreadCount?: number }>).detail;
+      if (typeof detail?.unreadCount === 'number') {
+        setUnreadNotifications(detail.unreadCount);
+      } else {
+        refresh();
+      }
+    };
+
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, handleChanged);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, handleChanged);
+    };
+  }, [canReadNotifications, session?.access_token]);
+
+  const getSidebarItemAttention = (item: PortalNavItem): {
+    attention?: PortalSubnavAttentionTone;
+    count?: number;
+  } => {
+    if (item.to === '/owner/notifications' || item.to === '/admin/notifications') {
+      return unreadNotifications > 0
+        ? { attention: 'warning', count: unreadNotifications }
+        : {};
+    }
+    if (isOwnerPortal && item.to === '/owner/org' && !ownerWorkspace.loading) {
+      if (ownerWorkspace.verificationStatus === 'NOT_SUBMITTED') {
+        return { attention: 'warning' };
+      }
+      if (
+        ownerWorkspace.verificationStatus === 'PARTIALLY_REJECTED' ||
+        ownerWorkspace.verificationStatus === 'REJECTED'
+      ) {
+        return { attention: 'error' };
+      }
+    }
+    if (typeof item.badgeCount === 'number' && item.badgeCount > 0) {
+      return { attention: 'warning', count: item.badgeCount };
+    }
+    return {};
+  };
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -392,32 +502,33 @@ export const PortalShell: React.FC<PortalShellProps> = ({
               ) : null}
               {visibleNavItems.map((item) => {
                 const Icon = item.icon;
+                const { attention, count } = getSidebarItemAttention(item);
                 return (
                   <NavLink
                     key={item.to}
                     to={item.to}
                     end={item.end}
                     className={({ isActive }) =>
-                      `flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-left text-body-2 transition-colors ${
-                        isActive
-                          ? 'bg-surface-card font-semibold text-earth shadow-sm'
-                          : 'font-medium text-earth/90 hover:bg-surface-card/80 hover:text-earth'
-                      }`
+                      `flex w-full items-center gap-3 rounded-full border px-3.5 py-2 text-left text-body-2 transition-colors ${attentionTileClass(
+                        attention,
+                        isActive,
+                      )}`
                     }
                   >
                     {({ isActive }) => (
                       <>
                         <Icon
-                          className={`h-5 w-5 shrink-0 transition-colors ${
-                            isActive ? 'text-status-info-fg' : 'text-earth/80'
-                          }`}
+                          className={`h-5 w-5 shrink-0 transition-colors ${attentionIconClass(
+                            attention,
+                            isActive,
+                          )}`}
                           weight="bold"
                           aria-hidden="true"
                         />
                         <span className="truncate">{item.label}</span>
-                        {typeof item.badgeCount === 'number' && item.badgeCount > 0 ? (
+                        {typeof count === 'number' && count > 0 ? (
                           <span className="ml-auto rounded-full bg-terracotta-dark px-1.5 py-0.5 text-nano font-bold text-on-brand">
-                            {item.badgeCount > 99 ? '99+' : item.badgeCount}
+                            {count > 99 ? '99+' : count}
                           </span>
                         ) : null}
                       </>
@@ -436,29 +547,35 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                 ) : null}
                 {portalSecondaryItems.map((item) => {
                   const Icon = item.icon;
+                  const { attention, count } = getSidebarItemAttention(item);
                   return (
                     <NavLink
                       key={item.to}
                       to={item.to}
                       end={item.end}
                       className={({ isActive }) =>
-                        `flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-left text-body-2 transition-colors ${
-                          isActive
-                            ? 'bg-surface-card font-semibold text-earth shadow-sm'
-                            : 'font-medium text-earth/90 hover:bg-surface-card/80 hover:text-earth'
-                        }`
+                        `flex w-full items-center gap-3 rounded-full border px-3.5 py-2 text-left text-body-2 transition-colors ${attentionTileClass(
+                          attention,
+                          isActive,
+                        )}`
                       }
                     >
                       {({ isActive }) => (
                         <>
                           <Icon
-                            className={`h-5 w-5 shrink-0 transition-colors ${
-                              isActive ? 'text-status-info-fg' : 'text-earth/80'
-                            }`}
+                            className={`h-5 w-5 shrink-0 transition-colors ${attentionIconClass(
+                              attention,
+                              isActive,
+                            )}`}
                             weight="bold"
                             aria-hidden="true"
                           />
                           <span className="truncate">{item.label}</span>
+                          {typeof count === 'number' && count > 0 ? (
+                            <span className="ml-auto rounded-full bg-terracotta-dark px-1.5 py-0.5 text-nano font-bold text-on-brand">
+                              {count > 99 ? '99+' : count}
+                            </span>
+                          ) : null}
                         </>
                       )}
                     </NavLink>
@@ -524,8 +641,15 @@ export const PortalShell: React.FC<PortalShellProps> = ({
         </nav>
       </aside>
 
-      {/* Right Workspace Column: Sticky Topbar + Focused Setup OR Optional Second Sidebar + Content */}
+      {/* Right Workspace Column: Focused Setup OR Sticky Topbar + Optional Second Sidebar + Content */}
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+        {isFocusedSetupRoute ? (
+          <main className="fs-wizard-slide-in relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface-card">
+            <ScopedRouteLoader />
+            {liveContent}
+          </main>
+        ) : (
+          <>
         <header
           className={`sticky top-0 z-sticky flex h-topbar w-full shrink-0 items-center justify-between gap-2 bg-surface-card px-3 sm:gap-5 sm:px-6 md:h-navbar lg:px-8 ${
             searchOpen ? 'shadow-sheet' : ''
@@ -929,13 +1053,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
           </div>
         </header>
 
-        {/* Workspace Split Body: Focused Setup OR Optional Second Sidebar + Main Content */}
-        {isFocusedSetupRoute ? (
-          <main className="fs-wizard-slide-in relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface-card">
-            <ScopedRouteLoader />
-            {liveContent}
-          </main>
-        ) : (
+        {/* Workspace Split Body: Optional Second Sidebar + Main Content */}
         <div className="flex min-h-0 flex-1 items-stretch">
           {activeSubnav ? (
             <aside
@@ -953,17 +1071,17 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                         type="button"
                         aria-current={active ? 'page' : undefined}
                         onClick={() => activeSubnav.onSelect(item.id)}
-                        className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-body-2 transition-all ${
-                          active
-                            ? 'border-border-subtle/75 bg-surface-card font-semibold text-earth shadow-sm'
-                            : 'border-transparent font-medium text-earth/75 hover:bg-surface-card/70 hover:text-earth'
-                        }`}
+                        className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-body-2 transition-all ${attentionTileClass(
+                          item.attention,
+                          active,
+                        )}`}
                       >
                         {Icon ? (
                           <Icon
-                            className={`h-5 w-5 shrink-0 transition-colors ${
-                              active ? 'text-status-info-fg' : 'text-earth/65'
-                            }`}
+                            className={`h-5 w-5 shrink-0 transition-colors ${attentionIconClass(
+                              item.attention,
+                              active,
+                            )}`}
                             weight="bold"
                             aria-hidden="true"
                           />
@@ -971,13 +1089,31 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                         <span className="truncate">{item.label}</span>
                         {item.badge !== undefined ? (
                           <span
-                            className={`ml-auto rounded-full px-2 py-0.5 text-nano font-bold ${
-                              active
-                                ? 'bg-ivory text-earth'
-                                : 'bg-surface-muted text-earth/70'
+                            className={`ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-nano font-bold ${
+                              item.badgeTone === 'warning'
+                                ? 'bg-status-warning-bg text-status-warning-fg'
+                                : item.badgeTone === 'error'
+                                  ? 'bg-status-error-bg text-status-error-fg'
+                                  : item.badgeTone === 'info'
+                                    ? 'bg-status-info-bg text-status-info-fg'
+                                    : item.badgeTone === 'success'
+                                      ? 'bg-status-success-bg text-status-success-fg'
+                                      : active
+                                        ? 'bg-ivory text-earth'
+                                        : 'bg-surface-muted text-earth/70'
                             }`}
                           >
-                            {item.badge}
+                            {item.badgeTone === 'warning' || item.badgeTone === 'error' ? (
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  item.badgeTone === 'error'
+                                    ? 'bg-status-error-fg'
+                                    : 'bg-status-warning-fg'
+                                }`}
+                                aria-hidden="true"
+                              />
+                            ) : null}
+                            <span>{item.badge}</span>
                           </span>
                         ) : null}
                       </button>
@@ -1018,15 +1154,29 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                       aria-current={active ? 'page' : undefined}
                       onClick={() => activeSubnav.onSelect(item.id)}
                       className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-micro font-semibold transition-colors sm:px-3.5 sm:py-1.5 sm:text-caption ${
-                        active
-                          ? 'border-earth bg-earth text-on-brand'
-                          : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
+                        item.attention
+                          ? attentionTileClass(item.attention, active)
+                          : active
+                            ? 'border-earth bg-earth text-on-brand'
+                            : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
                       }`}
                     >
                       {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : null}
                       <span>{item.label}</span>
                       {item.badge !== undefined ? (
-                        <span className="rounded-full bg-ivory/25 px-1.5 py-0.5 text-nano font-bold">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-nano font-bold ${
+                            item.badgeTone === 'warning'
+                              ? 'bg-status-warning-bg text-status-warning-fg'
+                              : item.badgeTone === 'error'
+                                ? 'bg-status-error-bg text-status-error-fg'
+                                : item.badgeTone === 'info'
+                                  ? 'bg-status-info-bg text-status-info-fg'
+                                  : item.badgeTone === 'success'
+                                    ? 'bg-status-success-bg text-status-success-fg'
+                                    : 'bg-ivory/25'
+                          }`}
+                        >
                           {item.badge}
                         </span>
                       ) : null}
@@ -1067,6 +1217,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
             </div>
           </main>
         </div>
+          </>
         )}
       </div>
 

@@ -1022,7 +1022,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
               (ownerDetail.status === 'DRAFT' ||
                 ownerDetail.status === 'CORRECTIONS_REQUESTED') ? (
                 <p className="text-center text-caption text-earth/65">
-                  Verify your owner account in Team &amp; Org before submitting live.
+                  Verify your owner account in My Business before submitting live.
                 </p>
               ) : null}
             </div>

@@ -98,25 +98,22 @@ class VerificationModuleIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.organizationVerificationStatus").value("NOT_SUBMITTED"))
                 .andExpect(jsonPath("$.verificationCase").doesNotExist());
 
-        // Presign all 3 required private documents
-        PresignedSlot ghanaCardDoc = presignDoc(ownerAId, "GHANA_CARD", "ghana-card.pdf", "application/pdf", 320_000);
-        PresignedSlot ownershipDoc = presignDoc(ownerAId, "OWNERSHIP_PROOF", "indenture.pdf", "application/pdf", 410_000);
-        PresignedSlot gtaDoc = presignDoc(ownerAId, "GTA_LICENCE", "gta-licence.pdf", "application/pdf", 215_000);
+        // Presign both required private Ghana Card documents (front & back)
+        PresignedSlot ghanaCardFront = presignDoc(ownerAId, "GHANA_CARD_FRONT", "ghana-card-front.pdf", "application/pdf", 320_000);
+        PresignedSlot ghanaCardBack = presignDoc(ownerAId, "GHANA_CARD_BACK", "ghana-card-back.pdf", "application/pdf", 215_000);
 
         String submitBody = """
                 {
                   "ghanaCardNumber": "%s",
                   "documents": [
-                    {"documentType": "GHANA_CARD", "documentId": "%s", "assetId": "%s"},
-                    {"documentType": "OWNERSHIP_PROOF", "documentId": "%s", "assetId": "%s"},
-                    {"documentType": "GTA_LICENCE", "documentId": "%s", "assetId": "%s"}
+                    {"documentType": "GHANA_CARD_FRONT", "documentId": "%s", "assetId": "%s"},
+                    {"documentType": "GHANA_CARD_BACK", "documentId": "%s", "assetId": "%s"}
                   ]
                 }
                 """.formatted(
                 rawGhanaCard,
-                ghanaCardDoc.documentId(), ghanaCardDoc.assetId(),
-                ownershipDoc.documentId(), ownershipDoc.assetId(),
-                gtaDoc.documentId(), gtaDoc.assetId()
+                ghanaCardFront.documentId(), ghanaCardFront.assetId(),
+                ghanaCardBack.documentId(), ghanaCardBack.assetId()
         );
 
         MvcResult submitRes = mockMvc.perform(post("/api/v1/owner/verification/submit")
@@ -126,7 +123,7 @@ class VerificationModuleIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.maskedGhanaCardNumber").value("GHA-******789-5"))
-                .andExpect(jsonPath("$.documents.length()").value(3))
+                .andExpect(jsonPath("$.documents.length()").value(2))
                 .andReturn();
 
         String rawResponseJson = submitRes.getResponse().getContentAsString();
@@ -159,14 +156,14 @@ class VerificationModuleIntegrationTest extends AbstractIntegrationTest {
                         .content(submitBody))
                 .andExpect(status().isConflict());
 
-        // Admin requests corrections on GTA_LICENCE only
+        // Admin requests corrections on GHANA_CARD_BACK only
         VerificationCaseView afterCorrectionReq = verificationReviewApi.decideVerificationCase(
                 caseId,
                 adminId,
                 ReviewDecisionType.REQUEST_CORRECTIONS,
-                "GTA licence scan is blurry",
-                List.of("Re-upload a clear colour scan of your 2026 GTA licence"),
-                List.of(VerificationDocumentType.GTA_LICENCE)
+                "Back of Ghana Card is blurry",
+                List.of("Re-upload a clear colour photo of the back of your Ghana Card"),
+                List.of(VerificationDocumentType.GHANA_CARD_BACK)
         );
         assertThat(afterCorrectionReq.status()).isEqualTo(VerificationCaseStatus.PARTIALLY_REJECTED);
 
@@ -179,9 +176,9 @@ class VerificationModuleIntegrationTest extends AbstractIntegrationTest {
                 .andReturn();
         assertThat(statusRes.getResponse().getContentAsString()).doesNotContain(rawGhanaCard);
 
-        // Owner presigns replacement GTA_LICENCE (reuses same document slot ID) and resubmits
-        PresignedSlot newGtaDoc = presignDoc(ownerAId, "GTA_LICENCE", "gta-licence-clear.pdf", "application/pdf", 280_000);
-        assertThat(newGtaDoc.documentId()).isEqualTo(gtaDoc.documentId());
+        // Owner presigns replacement GHANA_CARD_BACK (reuses same document slot ID) and resubmits
+        PresignedSlot newBackDoc = presignDoc(ownerAId, "GHANA_CARD_BACK", "ghana-card-back-clear.pdf", "application/pdf", 280_000);
+        assertThat(newBackDoc.documentId()).isEqualTo(ghanaCardBack.documentId());
 
         mockMvc.perform(post("/api/v1/owner/verification/resubmit")
                         .with(jwt().jwt(j -> j.subject(ownerAId.toString())))
@@ -189,10 +186,10 @@ class VerificationModuleIntegrationTest extends AbstractIntegrationTest {
                         .content("""
                                 {
                                   "documents": [
-                                    {"documentType": "GTA_LICENCE", "documentId": "%s", "assetId": "%s"}
+                                    {"documentType": "GHANA_CARD_BACK", "documentId": "%s", "assetId": "%s"}
                                   ]
                                 }
-                                """.formatted(newGtaDoc.documentId(), newGtaDoc.assetId())))
+                                """.formatted(newBackDoc.documentId(), newBackDoc.assetId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING"));
 
@@ -214,9 +211,8 @@ class VerificationModuleIntegrationTest extends AbstractIntegrationTest {
     @Test
     @Req("TA-09")
     void blocksStaffGuestsAndCrossOrgOwnersFromVerificationDocsWhileAllowingOwnerAndAdmin() throws Exception {
-        PresignedSlot ghanaCardDoc = presignDoc(ownerAId, "GHANA_CARD", "ghana-card.pdf", "application/pdf", 300_000);
-        PresignedSlot ownershipDoc = presignDoc(ownerAId, "OWNERSHIP_PROOF", "deed.pdf", "application/pdf", 300_000);
-        PresignedSlot gtaDoc = presignDoc(ownerAId, "GTA_LICENCE", "gta.pdf", "application/pdf", 300_000);
+        PresignedSlot ghanaCardDoc = presignDoc(ownerAId, "GHANA_CARD_FRONT", "ghana-card-front.pdf", "application/pdf", 300_000);
+        PresignedSlot ghanaCardBackDoc = presignDoc(ownerAId, "GHANA_CARD_BACK", "ghana-card-back.pdf", "application/pdf", 300_000);
 
         mockMvc.perform(post("/api/v1/owner/verification/submit")
                         .with(jwt().jwt(j -> j.subject(ownerAId.toString())))
@@ -225,15 +221,13 @@ class VerificationModuleIntegrationTest extends AbstractIntegrationTest {
                                 {
                                   "ghanaCardNumber": "GHA-987654321-0",
                                   "documents": [
-                                    {"documentType": "GHANA_CARD", "documentId": "%s", "assetId": "%s"},
-                                    {"documentType": "OWNERSHIP_PROOF", "documentId": "%s", "assetId": "%s"},
-                                    {"documentType": "GTA_LICENCE", "documentId": "%s", "assetId": "%s"}
+                                    {"documentType": "GHANA_CARD_FRONT", "documentId": "%s", "assetId": "%s"},
+                                    {"documentType": "GHANA_CARD_BACK", "documentId": "%s", "assetId": "%s"}
                                   ]
                                 }
                                 """.formatted(
                                 ghanaCardDoc.documentId(), ghanaCardDoc.assetId(),
-                                ownershipDoc.documentId(), ownershipDoc.assetId(),
-                                gtaDoc.documentId(), gtaDoc.assetId())))
+                                ghanaCardBackDoc.documentId(), ghanaCardBackDoc.assetId())))
                 .andExpect(status().isCreated());
 
         // Owner A can view signed URL for their own Ghana Card

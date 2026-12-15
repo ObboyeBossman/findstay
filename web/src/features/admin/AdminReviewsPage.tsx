@@ -20,7 +20,11 @@ import { EmptyState, InlineError, useToast } from '../../components/ui';
 import { invalidateCache, readCache, writeCache } from '../../lib/resourceCache';
 import { useAuth } from '../identity';
 import { formatGhsPesewas } from '../listing';
-import { fetchPrivateSignedUrl } from '../media';
+import {
+  fetchPrivateSignedUrl,
+  PrivateDocumentPreviewModal,
+  type SignedDownloadResponse,
+} from '../media';
 import { getDocumentLabel, type VerificationDocumentType } from '../verification';
 import {
   fetchAdminReviewDetail,
@@ -45,16 +49,24 @@ import {
 
 const STATUS_TABS: Array<{ key: ReviewQueueStatusTab; label: string }> = [
   { key: 'PENDING', label: 'Pending Review' },
-  { key: 'LIVE', label: 'Live & Suspended Listings' },
-  { key: 'DECIDED', label: 'Decided History' },
+  { key: 'LIVE', label: 'Published' },
+  { key: 'DECIDED', label: 'History' },
   { key: 'ALL', label: 'All' },
 ];
 
 const KIND_FILTERS: Array<{ key: 'ALL' | ReviewEntityKind; label: string }> = [
-  { key: 'ALL', label: 'All Items' },
-  { key: 'VERIFICATION', label: 'Owner Verifications' },
-  { key: 'LISTING', label: 'Property Listings' },
+  { key: 'ALL', label: 'All' },
+  { key: 'VERIFICATION', label: 'Verifications' },
+  { key: 'LISTING', label: 'Listings' },
 ];
+
+function formatEnumLabel(code: string | null | undefined): string {
+  if (!code) return '—';
+  return code
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 function formatAccraTime(iso: string | null | undefined): string {
   if (!iso) return '—';
@@ -110,6 +122,10 @@ export const AdminReviewsPage: React.FC = () => {
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [openingAssetId, setOpeningAssetId] = useState<string | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{
+    title: string;
+    signed: SignedDownloadResponse;
+  } | null>(null);
 
   const canDecide = hasPermission('admin.review.decide');
   const canModerate = hasPermission('admin.listing.moderate');
@@ -197,13 +213,13 @@ export const AdminReviewsPage: React.FC = () => {
     );
   };
 
-  const handleOpenPrivateDoc = async (assetId: string) => {
+  const handleOpenPrivateDoc = async (assetId: string, title: string) => {
     const token = session?.access_token;
     if (!token) return;
     setOpeningAssetId(assetId);
     try {
       const signed = await fetchPrivateSignedUrl(token, assetId);
-      window.open(signed.downloadUrl, '_blank', 'noopener,noreferrer');
+      setPreviewDoc({ title, signed });
     } catch (err) {
       showToast({
         variant: 'error',
@@ -313,42 +329,38 @@ export const AdminReviewsPage: React.FC = () => {
   });
 
   return (
-    <div className="w-full min-w-0 space-y-4 sm:space-y-5">
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-caption text-earth/70 sm:text-body-2">
-          Review owner verifications and submitted listings before publication.
-        </p>
+    <div className="w-full min-w-0 space-y-5">
+      {/* Kind Filters & Refresh */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2" aria-label="Filter by submission type">
+          {KIND_FILTERS.map((f) => {
+            const active = kindFilter === f.key;
+            return (
+              <button
+                key={f.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setKindFilter(f.key)}
+                className={`rounded-full border px-4 py-1.5 text-caption font-semibold transition-colors ${
+                  active
+                    ? 'border-earth bg-earth text-on-brand'
+                    : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:bg-surface-hover'
+                }`}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
 
         <button
           type="button"
           onClick={() => void loadQueue(true)}
-          className="inline-flex w-fit shrink-0 items-center justify-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth hover:bg-surface-hover"
+          className="inline-flex w-fit shrink-0 items-center justify-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-surface-hover"
         >
           <RefreshCw className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
           Refresh
         </button>
-      </div>
-
-      {/* Kind Filters */}
-      <div className="flex flex-wrap gap-1.5 sm:gap-2" aria-label="Filter by submission type">
-        {KIND_FILTERS.map((f) => {
-          const active = kindFilter === f.key;
-          return (
-            <button
-              key={f.key}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setKindFilter(f.key)}
-              className={`rounded-full border px-3 py-1 text-micro font-semibold transition-colors sm:py-1.5 sm:text-caption ${
-                active
-                  ? 'border-earth bg-earth text-on-brand'
-                  : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
-              }`}
-            >
-              {f.label}
-            </button>
-          );
-        })}
       </div>
 
       {queueError ? <InlineError id={queueErrorId} message={queueError} /> : null}
@@ -374,10 +386,10 @@ export const AdminReviewsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedKey({ kind: item.kind, id: item.id })}
-                    className={`w-full rounded-2xl border p-4 text-left transition-colors ${
+                    className={`w-full rounded-3xl border p-5 text-left transition-all ${
                       selected
-                        ? 'border-olive bg-ivory shadow-sm'
-                        : 'border-border-subtle bg-surface-card hover:bg-surface-hover'
+                        ? 'border-roadmap-ring bg-status-info-bg/60 shadow-md'
+                        : 'border-border-subtle bg-surface-card shadow-md hover:bg-surface-hover'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -421,22 +433,22 @@ export const AdminReviewsPage: React.FC = () => {
                 description="Choose an item from the queue to inspect documents, rooms, prices, and record a decision."
               />
             ) : (
-              <div className="space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 shadow-sm">
+              <div className="space-y-5 rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-7">
                 {/* Header */}
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-4">
                   <div>
                     <p className="text-micro font-bold uppercase tracking-wide text-olive">
                       {detail.kind === 'VERIFICATION'
-                        ? 'Owner Identity & Property Verification'
-                        : 'Property Listing Review'}
+                        ? 'Owner Verification'
+                        : 'Property Listing'}
                     </p>
                     <h2 className="mt-1 font-display text-heading-3 font-bold text-earth">
                       {detail.kind === 'VERIFICATION'
                         ? detail.organizationName
                         : (detail.listing?.name ?? detail.organizationName)}
                     </h2>
-                    <p className="mt-0.5 text-caption text-earth/75">
-                      Organisation: <strong className="font-semibold">{detail.organizationName}</strong>
+                    <p className="mt-0.5 text-body-2 text-earth/75">
+                      Business: <strong className="font-semibold text-earth">{detail.organizationName}</strong>
                     </p>
                   </div>
                   <span
@@ -449,9 +461,9 @@ export const AdminReviewsPage: React.FC = () => {
                 {/* Verification Detail */}
                 {detail.kind === 'VERIFICATION' && detail.verificationCase ? (
                   <div className="space-y-4">
-                    <div className="rounded-xl border border-border-subtle bg-canvas p-4">
-                      <p className="text-caption font-semibold text-earth/75">
-                        Masked Ghana Card Number (AES-256 encrypted at rest)
+                    <div className="rounded-2xl border border-border-subtle bg-canvas p-4">
+                      <p className="text-caption font-semibold text-earth/70">
+                        Ghana Card Number
                       </p>
                       <p className="mt-1 font-mono text-heading-5 font-bold text-earth">
                         {detail.verificationCase.maskedGhanaCardNumber}
@@ -459,8 +471,8 @@ export const AdminReviewsPage: React.FC = () => {
                     </div>
 
                     <div>
-                      <h3 className="text-label font-bold text-earth">
-                        Private Verification Documents (5-min expiring secure links)
+                      <h3 className="text-body-2 font-bold text-earth">
+                        Submitted Documents
                       </h3>
                       <ul className="mt-2 space-y-2">
                         {detail.verificationCase.documents.map((doc) => {
@@ -500,11 +512,16 @@ export const AdminReviewsPage: React.FC = () => {
                                   <button
                                     type="button"
                                     disabled={openingAssetId === doc.mediaAssetId}
-                                    onClick={() => void handleOpenPrivateDoc(doc.mediaAssetId as string)}
-                                    className="inline-flex min-h-touch items-center gap-1.5 rounded-xl border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth hover:bg-surface-hover disabled:opacity-50"
+                                    onClick={() =>
+                                      void handleOpenPrivateDoc(
+                                        doc.mediaAssetId as string,
+                                        getDocumentLabel(doc.documentType),
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-1.5 text-caption font-semibold text-earth shadow-sm hover:bg-surface-hover disabled:opacity-50"
                                   >
                                     <ExternalLink className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
-                                    {openingAssetId === doc.mediaAssetId ? 'Signing…' : 'Inspect Securely'}
+                                    {openingAssetId === doc.mediaAssetId ? 'Opening…' : 'View'}
                                   </button>
                                 ) : null}
                               </div>
@@ -542,8 +559,8 @@ export const AdminReviewsPage: React.FC = () => {
                           {formatGhsPesewas(detail.listing.fromPricePesewas)}
                         </p>
                         <p className="text-caption text-earth/75">
-                          Type: {detail.listing.accommodationTypeCode ?? '—'} ·{' '}
-                          {detail.units.length} unit(s)
+                          {formatEnumLabel(detail.listing.accommodationTypeCode)} ·{' '}
+                          {detail.units.length} {detail.units.length === 1 ? 'room' : 'rooms'}
                         </p>
                       </div>
                     </div>
@@ -768,6 +785,12 @@ export const AdminReviewsPage: React.FC = () => {
           </section>
         </div>
       )}
+
+      <PrivateDocumentPreviewModal
+        document={previewDoc?.signed ?? null}
+        title={previewDoc?.title ?? 'Verification Document'}
+        onClose={() => setPreviewDoc(null)}
+      />
     </div>
   );
 };

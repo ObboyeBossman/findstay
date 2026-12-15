@@ -1,14 +1,29 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
-import { Clock, Flag, Info, Save, Settings } from '../../components/icons';
+import { Flag, Save, Settings } from '../../components/icons';
 import { AdminListSkeleton } from '../../components/PortalShimmers';
 import { useRouteLoadingGate } from '../../components/routeLoaderStore';
 import { InlineError, useToast } from '../../components/ui';
 import { invalidateCache, readCache, writeCache } from '../../lib/resourceCache';
-import { formatAuditGhanaTime } from '../audit';
 import { useAuth } from '../identity';
 import { fetchPlatformSettings, updatePlatformSetting } from './api';
 import type { PlatformSettingItem } from './types';
 import { validatePlatformSettingValue } from './validation';
+
+function formatSettingTitle(key: string): string {
+  switch (key) {
+    case 'privacy.policy_version':
+      return 'Privacy Policy Version';
+    case 'flag.auth.sms_otp':
+      return 'SMS Verification Codes (OTP)';
+    case 'flag.notifications.sms':
+      return 'SMS Notifications';
+    default:
+      return key
+        .replace(/^flag\./, '')
+        .replace(/[._]/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+}
 
 /**
  * Admin Platform Settings & Feature Flags (`SCR-21B`, `S1-16-T5`):
@@ -120,87 +135,59 @@ export const AdminSettingsPage: React.FC = () => {
   const featureFlags = settings.filter((s) => s.isFeatureFlag);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-heading-2 font-bold text-earth">
-          Platform Settings &amp; Feature Flags
-        </h1>
-        <p className="mt-1 text-body-2 text-earth/75">
-          Manage Release 1 compliance parameters and dark-launched feature flags without code redeploys.
-        </p>
-      </div>
-
-      <div
-        role="status"
-        className="flex items-start gap-3 rounded-2xl border border-status-info-border bg-status-info-bg p-4"
-      >
-        <Info className="mt-0.5 h-5 w-5 shrink-0 text-status-info-fg" aria-hidden="true" />
-        <p className="text-body-2 text-status-info-fg">
-          Every change on this page is permanently recorded in the Audit Log with your admin ID, old value, and new value.
-        </p>
-      </div>
-
+    <div className="space-y-5">
       {error ? <InlineError id={errorId} message={error} /> : null}
 
       {loading ? (
         <AdminListSkeleton rows={4} />
       ) : (
         <>
-          {/* Section 1: Compliance & Platform Parameters */}
-          <section className="space-y-4 rounded-2xl border border-border-subtle bg-surface-card p-5 shadow-sm">
-            <div className="flex items-center gap-2">
+          {/* Section 1: Platform Parameters */}
+          <section className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8">
+            <header className="flex items-center gap-2.5 border-b border-border-subtle/75 pb-4">
               <Settings className="h-5 w-5 text-olive" aria-hidden="true" />
-              <h2 className="font-display text-heading-4 font-bold text-earth">
-                Compliance &amp; Platform Parameters
+              <h2 className="font-display text-heading-5 font-bold text-earth sm:text-heading-4">
+                Platform Parameters
               </h2>
-            </div>
+            </header>
 
-            <ul className="space-y-3">
+            <ul className="mt-2 divide-y divide-border-subtle/75">
               {parameters.map((item) => {
                 const currentDraft = draftValues[item.key] ?? item.value;
                 const isDirty = currentDraft.trim() !== item.value;
                 return (
                   <li
                     key={item.key}
-                    className="rounded-xl border border-border-subtle bg-canvas p-4"
+                    className="grid grid-cols-1 gap-3 py-5 lg:grid-cols-12 lg:items-center lg:gap-6"
                   >
-                    <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-                      <div className="flex-1 space-y-1">
-                        <code className="rounded-md bg-surface-muted px-2 py-0.5 font-mono text-caption font-bold text-earth">
-                          {item.key}
-                        </code>
-                        {item.description ? (
-                          <p className="text-caption text-earth/80">{item.description}</p>
-                        ) : null}
-                        <p className="inline-flex items-center gap-1 text-micro text-earth/60">
-                          <Clock className="h-3 w-3" aria-hidden="true" />
-                          Last updated: {formatAuditGhanaTime(item.updatedAt)}
-                        </p>
-                      </div>
+                    <div className="lg:col-span-6">
+                      <span className="block text-body-2 font-semibold text-earth">
+                        {formatSettingTitle(item.key)}
+                      </span>
+                    </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        <input
-                          type="text"
-                          aria-label={`Value for ${item.key}`}
-                          disabled={!canWrite}
-                          value={currentDraft}
-                          onChange={(e) =>
-                            setDraftValues((prev) => ({ ...prev, [item.key]: e.target.value }))
-                          }
-                          className="w-full rounded-xl border border-border-subtle bg-surface-card px-3 py-1.5 text-caption text-earth disabled:opacity-60 sm:min-h-touch sm:w-40 sm:py-2 sm:text-body-2"
-                        />
-                        {canWrite ? (
-                          <button
-                            type="button"
-                            disabled={!isDirty || savingKey === item.key}
-                            onClick={() => void handleSaveSetting(item, currentDraft)}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
-                          >
-                            <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                            {savingKey === item.key ? 'Saving…' : 'Update'}
-                          </button>
-                        ) : null}
-                      </div>
+                    <div className="flex flex-wrap items-center gap-2.5 lg:col-span-6 lg:justify-end">
+                      <input
+                        type="text"
+                        aria-label={`Value for ${item.key}`}
+                        disabled={!canWrite}
+                        value={currentDraft}
+                        onChange={(e) =>
+                          setDraftValues((prev) => ({ ...prev, [item.key]: e.target.value }))
+                        }
+                        className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-2.5 text-body-2 text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60 sm:w-52"
+                      />
+                      {canWrite ? (
+                        <button
+                          type="button"
+                          disabled={!isDirty || savingKey === item.key}
+                          onClick={() => void handleSaveSetting(item, currentDraft)}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-olive px-5 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
+                        >
+                          <Save className="h-4 w-4" aria-hidden="true" />
+                          {savingKey === item.key ? 'Saving…' : 'Update'}
+                        </button>
+                      ) : null}
                     </div>
                   </li>
                 );
@@ -209,44 +196,35 @@ export const AdminSettingsPage: React.FC = () => {
           </section>
 
           {/* Section 2: Feature Flags */}
-          <section className="space-y-4 rounded-2xl border border-border-subtle bg-surface-card p-5 shadow-sm">
-            <div className="flex items-center gap-2">
+          <section className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8">
+            <header className="flex items-center gap-2.5 border-b border-border-subtle/75 pb-4">
               <Flag className="h-5 w-5 text-olive" aria-hidden="true" />
-              <h2 className="font-display text-heading-4 font-bold text-earth">
-                Feature Flags (C7 Dark Launches)
+              <h2 className="font-display text-heading-5 font-bold text-earth sm:text-heading-4">
+                Feature Flags
               </h2>
-            </div>
+            </header>
 
-            <ul className="space-y-3">
+            <ul className="mt-2 divide-y divide-border-subtle/75">
               {featureFlags.map((flag) => {
                 const enabled = flag.value.toLowerCase() === 'true';
                 return (
                   <li
                     key={flag.key}
-                    className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-canvas p-4 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <code className="rounded-md bg-surface-muted px-2 py-0.5 font-mono text-caption font-bold text-earth">
-                          {flag.key}
-                        </code>
-                        <span
-                          className={`rounded-full border px-2.5 py-0.5 text-micro font-bold ${
-                            enabled
-                              ? 'border-status-success-border bg-status-success-bg text-status-success-fg'
-                              : 'border-border-subtle bg-surface-muted text-earth'
-                          }`}
-                        >
-                          {enabled ? 'ON' : 'OFF'}
-                        </span>
-                      </div>
-                      {flag.description ? (
-                        <p className="text-caption text-earth/80">{flag.description}</p>
-                      ) : null}
-                      <p className="inline-flex items-center gap-1 text-micro text-earth/60">
-                        <Clock className="h-3 w-3" aria-hidden="true" />
-                        Last updated: {formatAuditGhanaTime(flag.updatedAt)}
-                      </p>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-body-2 font-semibold text-earth">
+                        {formatSettingTitle(flag.key)}
+                      </span>
+                      <span
+                        className={`rounded-full px-3 py-0.5 text-caption font-semibold ${
+                          enabled
+                            ? 'bg-status-success-bg text-status-success-fg'
+                            : 'bg-surface-muted text-earth/75'
+                        }`}
+                      >
+                        {enabled ? 'On' : 'Off'}
+                      </span>
                     </div>
 
                     {canWrite ? (
@@ -256,17 +234,17 @@ export const AdminSettingsPage: React.FC = () => {
                         aria-checked={enabled}
                         disabled={savingKey === flag.key}
                         onClick={() => void handleSaveSetting(flag, enabled ? 'false' : 'true')}
-                        className={`inline-flex min-h-touch shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-caption font-semibold transition-colors disabled:opacity-50 ${
+                        className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-5 py-2.5 text-body-2 font-semibold shadow-sm transition-colors disabled:opacity-50 ${
                           enabled
                             ? 'border-olive bg-olive text-on-brand hover:bg-olive-hover'
-                            : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
+                            : 'border-border-subtle bg-canvas text-earth hover:bg-surface-hover'
                         }`}
                       >
                         {savingKey === flag.key
                           ? 'Updating…'
                           : enabled
-                            ? 'Disable Flag'
-                            : 'Enable Flag'}
+                            ? 'Disable'
+                            : 'Enable'}
                       </button>
                     ) : null}
                   </li>

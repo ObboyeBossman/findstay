@@ -70,9 +70,6 @@ export const NotificationsPage: React.FC = () => {
   const [preferences, setPreferences] = useState<NotificationPreferenceItem[]>(
     () => initialCached?.preferences ?? [],
   );
-  const [smsChannelActive, setSmsChannelActive] = useState(
-    () => initialCached?.smsChannelActive ?? false,
-  );
   const [savingPrefs, setSavingPrefs] = useState(false);
 
   useRouteLoadingGate(loading);
@@ -89,7 +86,6 @@ export const NotificationsPage: React.FC = () => {
           setItems(cached.items);
           setUnreadCount(cached.unreadCount);
           setPreferences(cached.preferences);
-          setSmsChannelActive(cached.smsChannelActive);
           setLoading(false);
           return;
         }
@@ -104,7 +100,6 @@ export const NotificationsPage: React.FC = () => {
         setItems(inbox.items);
         setUnreadCount(inbox.unreadCount);
         setPreferences(prefs.preferences);
-        setSmsChannelActive(prefs.smsChannelActive);
         writeCache<CachedNotifications>(cacheKey, {
           items: inbox.items,
           unreadCount: inbox.unreadCount,
@@ -224,7 +219,6 @@ export const NotificationsPage: React.FC = () => {
         { eventType, channel, enabled: !currentEnabled },
       ]);
       setPreferences(updated.preferences);
-      setSmsChannelActive(updated.smsChannelActive);
       const cached = readCache<CachedNotifications>(cacheKey);
       if (cached) {
         writeCache(cacheKey, {
@@ -254,9 +248,16 @@ export const NotificationsPage: React.FC = () => {
     label: string;
     icon: LucideIcon;
     badge?: number;
+    attention?: 'warning' | 'error' | 'info';
   }> = [
     { id: 'all', label: 'All', icon: Inbox, badge: items.length },
-    { id: 'unread', label: 'Unread', icon: Mail, badge: unreadCount },
+    {
+      id: 'unread',
+      label: 'Unread',
+      icon: Mail,
+      badge: unreadCount > 0 ? unreadCount : undefined,
+      attention: unreadCount > 0 ? 'warning' : undefined,
+    },
     { id: 'read', label: 'Read', icon: MailCheck, badge: readCount },
     { id: 'preferences', label: 'Options', icon: Sliders },
   ];
@@ -283,7 +284,7 @@ export const NotificationsPage: React.FC = () => {
 
   if (error) {
     return (
-      <div className="space-y-4 rounded-2xl border border-status-error-border bg-surface-card p-6">
+      <div className="space-y-4 rounded-3xl border border-status-error-border bg-surface-card p-6 shadow-md">
         <StatusBadge variant="error" label="Could not load notifications" />
         <p className="text-body-2 text-earth/80">{error}</p>
         <button
@@ -302,25 +303,26 @@ export const NotificationsPage: React.FC = () => {
     activeTab === 'preferences' ? (
       <section
         aria-label="Notification channel preferences"
-        className="space-y-4 rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:rounded-3xl sm:p-8"
+        className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8"
       >
-        {!smsChannelActive ? (
-          <div className="rounded-xl border border-status-info-border/50 bg-status-info-bg/50 p-3 text-micro text-earth sm:rounded-2xl sm:p-4 sm:text-caption">
-            SMS alerts are in fallback mode; alerts deliver via In-App Inbox and Email.
-          </div>
-        ) : null}
+        <header className="border-b border-border-subtle/75 pb-4">
+          <h2 className="font-display text-heading-5 font-bold text-earth sm:text-heading-4">
+            Notification Preferences
+          </h2>
+        </header>
 
-        <div className="divide-y divide-border-subtle/75">
+        <div className="mt-2 divide-y divide-border-subtle/75">
           {groupedPreferences.map(([eventType, channelMap]) => (
             <div
               key={eventType}
-              className="flex flex-col gap-2.5 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-4"
+              className="grid grid-cols-1 gap-3 py-5 sm:grid-cols-12 sm:items-center sm:gap-6"
             >
-              <div className="min-w-0">
-                <p className="text-caption font-semibold text-earth sm:text-body-2">{formatEventLabel(eventType)}</p>
-                <p className="truncate font-mono text-nano text-earth/55 sm:text-micro">{eventType}</p>
+              <div className="min-w-0 sm:col-span-5">
+                <p className="text-body-2 font-semibold text-earth">
+                  {formatEventLabel(eventType)}
+                </p>
               </div>
-              <div className="flex flex-wrap gap-1.5 sm:gap-2">
+              <div className="flex flex-wrap gap-2 sm:col-span-7 sm:justify-end">
                 {CHANNELS.map((channel) => {
                   const item = channelMap.get(channel);
                   if (!item) return null;
@@ -333,9 +335,9 @@ export const NotificationsPage: React.FC = () => {
                       onClick={() =>
                         handleTogglePreference(eventType, channel, item.enabled)
                       }
-                      className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-micro font-semibold transition-colors disabled:opacity-60 sm:px-3.5 sm:py-1.5 sm:text-caption ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-caption font-semibold transition-colors disabled:opacity-60 ${
                         item.enabled
-                          ? 'border-status-info-border bg-status-info-border text-earth shadow-sm hover:bg-status-info-fg hover:text-on-brand'
+                          ? 'border-olive bg-olive text-ivory shadow-sm hover:bg-olive-hover'
                           : 'border-border-subtle bg-canvas text-earth/75 hover:bg-surface-hover'
                       }`}
                     >
@@ -368,16 +370,16 @@ export const NotificationsPage: React.FC = () => {
         </h2>
       </section>
     ) : (
-      <div className="space-y-3">
+      <div className="space-y-4">
         {displayedItems.map((item) => {
           const isUnread = item.readAt === null;
           return (
             <article
               key={item.id}
-              className={`rounded-3xl border p-5 transition-colors sm:p-6 ${
+              className={`rounded-3xl border p-6 shadow-md transition-colors sm:p-7 ${
                 isUnread
-                  ? 'border-status-info-border/60 bg-surface-card shadow-sm'
-                  : 'border-border-subtle bg-surface-card/70'
+                  ? 'border-roadmap-ring bg-surface-card'
+                  : 'border-border-subtle bg-surface-card'
               }`}
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -422,7 +424,7 @@ export const NotificationsPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {!inPortalShell ? (
-        <div className="overflow-hidden rounded-3xl border border-border-subtle bg-surface-card shadow-sm">
+        <div className="overflow-hidden rounded-3xl border border-border-subtle bg-surface-card shadow-md">
           <div className="grid grid-cols-1 lg:grid-cols-12">
             {/* Left Notification Rail matching PortalShell second sidebar */}
             <aside

@@ -47,9 +47,8 @@ class VerificationService implements VerificationReviewApi {
 
     private static final Set<VerificationDocumentType> REQUIRED_DOCUMENT_TYPES =
             EnumSet.of(
-                    VerificationDocumentType.GHANA_CARD,
-                    VerificationDocumentType.OWNERSHIP_PROOF,
-                    VerificationDocumentType.GTA_LICENCE
+                    VerificationDocumentType.GHANA_CARD_FRONT,
+                    VerificationDocumentType.GHANA_CARD_BACK
             );
 
     private final VerificationCaseRepository caseRepository;
@@ -469,7 +468,7 @@ class VerificationService implements VerificationReviewApi {
         }
         if (!missing.isEmpty()) {
             throw AppException.validation(
-                    "All three verification documents (Ghana Card, Ownership Proof, GTA Licence) are required",
+                    "Both front and back images of your Ghana Card are required",
                     missing
             );
         }

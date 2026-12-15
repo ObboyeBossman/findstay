@@ -1,5 +1,6 @@
 export { PhotoUploader } from './PhotoUploader';
 export { DocumentUploader } from './DocumentUploader';
+export { PrivateDocumentPreviewModal } from './PrivateDocumentPreviewModal';
 export {
   confirmMediaUpload,
   deleteOwnerMedia,

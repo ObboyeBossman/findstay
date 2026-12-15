@@ -2,11 +2,17 @@ import { createContext, useContext, useLayoutEffect, useRef, useSyncExternalStor
 import { useLocation } from 'react-router-dom';
 import type { LucideIcon } from './icons';
 
+export type PortalSubnavBadgeTone = 'default' | 'info' | 'warning' | 'error' | 'success';
+export type PortalSubnavAttentionTone = 'warning' | 'error' | 'info';
+
 export interface PortalSubnavItem {
   id: string;
   label: string;
   icon?: LucideIcon;
   badge?: string | number;
+  badgeTone?: PortalSubnavBadgeTone;
+  /** Highlights the entire tile background when this section needs user attention. */
+  attention?: PortalSubnavAttentionTone;
 }
 
 export interface PortalSubnavFooterAction {
@@ -89,7 +95,13 @@ export function usePortalSubnav(
           path: normalizedPath,
           ariaLabel: config.ariaLabel,
           activeId: config.activeId,
-          items: config.items.map((item) => [item.id, item.label, item.badge ?? null]),
+          items: config.items.map((item) => [
+            item.id,
+            item.label,
+            item.badge ?? null,
+            item.badgeTone ?? null,
+            item.attention ?? null,
+          ]),
           footer: config.footerAction
             ? [itemLabel(config.footerAction.label), Boolean(config.footerAction.disabled)]
             : null,

@@ -27,6 +27,36 @@ import { validateSuspensionReason } from './validation';
 
 const PAGE_SIZE = 20;
 
+function formatGhanaPhone(raw: string | null | undefined): string {
+  if (!raw) return '';
+  const cleaned = raw.replace(/[\s\-()]/g, '').trim();
+  const normalized = /^0\d{9}$/.test(cleaned)
+    ? `+233${cleaned.slice(1)}`
+    : /^233\d{9}$/.test(cleaned)
+      ? `+${cleaned}`
+      : cleaned;
+  if (/^\+233\d{9}$/.test(normalized)) {
+    const local = normalized.slice(4);
+    return `+233 ${local.slice(0, 2)} ${local.slice(2, 5)} ${local.slice(5)}`;
+  }
+  return raw;
+}
+
+function formatRoleLabel(roleCode: string): string {
+  switch (roleCode) {
+    case 'OWNER':
+      return 'Owner';
+    case 'ADMIN':
+      return 'Admin';
+    case 'STAFF':
+      return 'Team Member';
+    case 'GUEST':
+      return 'Guest';
+    default:
+      return roleCode;
+  }
+}
+
 /**
  * Admin User Management (`SCR-21A`, `S1-16-T5`):
  * Searchable user list, Create User panel, Suspend User confirmation with mandatory >= 10 char
@@ -236,11 +266,26 @@ export const AdminUsersPage: React.FC = () => {
   });
 
   return (
-    <div className="w-full min-w-0 space-y-4 sm:space-y-5">
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-caption text-earth/70 sm:text-body-2">
-          Search accounts, provision users, and manage access with full audit trails.
-        </p>
+    <div className="w-full min-w-0 space-y-5">
+      {/* Search & Create Bar */}
+      <div className="flex flex-col gap-3 rounded-3xl border border-border-subtle bg-surface-card p-4 shadow-md sm:flex-row sm:items-center sm:p-5">
+        <div className="relative flex-1">
+          <Search
+            className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-earth/55"
+            aria-hidden="true"
+          />
+          <label htmlFor={searchId} className="sr-only">
+            Search users by name or email
+          </label>
+          <input
+            id={searchId}
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search by name or email…"
+            className="w-full rounded-xl border border-border-subtle bg-canvas py-3 pl-11 pr-4 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 sm:text-body-1"
+          />
+        </div>
 
         {canManage ? (
           <button
@@ -249,9 +294,9 @@ export const AdminUsersPage: React.FC = () => {
               setModalError(null);
               setShowCreateForm((prev) => !prev);
             }}
-            className="inline-flex w-fit shrink-0 items-center justify-center gap-1.5 rounded-full bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand hover:bg-olive-hover"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-olive px-5 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover"
           >
-            <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
             {showCreateForm ? 'Close' : 'Create User'}
           </button>
         ) : null}
@@ -261,91 +306,110 @@ export const AdminUsersPage: React.FC = () => {
       {showCreateForm && canManage ? (
         <form
           onSubmit={(e) => void handleCreateUser(e)}
-          className="rounded-2xl border border-border-subtle bg-surface-card p-5 shadow-sm"
+          className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8"
         >
-          <h2 className="font-display text-heading-4 font-bold text-earth">
-            Provision New User Account
-          </h2>
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor={newEmailId} className="block text-caption font-semibold text-earth">
-                Email Address *
-              </label>
-              <input
-                id={newEmailId}
-                type="email"
-                required
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="name@example.com"
-                className="mt-1 min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-body-2 text-earth"
-              />
+          <header className="border-b border-border-subtle/75 pb-4">
+            <h2 className="font-display text-heading-5 font-bold text-earth sm:text-heading-4">
+              Create User
+            </h2>
+          </header>
+
+          <div className="mt-2 divide-y divide-border-subtle/75">
+            <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+              <div className="sm:col-span-4">
+                <label htmlFor={newEmailId} className="block text-body-2 font-semibold text-earth">
+                  Email Address <span className="text-status-error-fg">*</span>
+                </label>
+              </div>
+              <div className="sm:col-span-8">
+                <input
+                  id={newEmailId}
+                  type="email"
+                  required
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 sm:text-body-1"
+                />
+              </div>
             </div>
 
-            <div>
-              <label htmlFor={newNameId} className="block text-caption font-semibold text-earth">
-                Full Name *
-              </label>
-              <input
-                id={newNameId}
-                type="text"
-                required
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="e.g. Kofi Mensah"
-                className="mt-1 min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-body-2 text-earth"
-              />
+            <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+              <div className="sm:col-span-4">
+                <label htmlFor={newNameId} className="block text-body-2 font-semibold text-earth">
+                  Full Name <span className="text-status-error-fg">*</span>
+                </label>
+              </div>
+              <div className="sm:col-span-8">
+                <input
+                  id={newNameId}
+                  type="text"
+                  required
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="e.g. Kofi Mensah"
+                  className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 sm:text-body-1"
+                />
+              </div>
             </div>
 
-            <div>
-              <label htmlFor={newPhoneId} className="block text-caption font-semibold text-earth">
-                Phone Number (optional)
-              </label>
-              <input
-                id={newPhoneId}
-                type="tel"
-                value={newPhone}
-                onChange={(e) => setNewPhone(e.target.value)}
-                placeholder="+233244000000"
-                className="mt-1 min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-body-2 text-earth"
-              />
+            <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+              <div className="sm:col-span-4">
+                <label htmlFor={newPhoneId} className="block text-body-2 font-semibold text-earth">
+                  Phone Number
+                </label>
+              </div>
+              <div className="sm:col-span-8">
+                <input
+                  id={newPhoneId}
+                  type="tel"
+                  value={newPhone}
+                  onChange={(e) => setNewPhone(e.target.value)}
+                  placeholder="+233 24 400 0000"
+                  className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 sm:text-body-1"
+                />
+              </div>
             </div>
 
-            <div>
-              <label htmlFor={newRoleId} className="block text-caption font-semibold text-earth">
-                Role *
-              </label>
-              <select
-                id={newRoleId}
-                value={newRole}
-                onChange={(e) => setNewRole(e.target.value as 'GUEST' | 'OWNER' | 'ADMIN')}
-                className="mt-1 min-h-touch w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-body-2 text-earth"
-              >
-                <option value="GUEST">Guest</option>
-                <option value="OWNER">Property Owner</option>
-                <option value="ADMIN">Administrator</option>
-              </select>
+            <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+              <div className="sm:col-span-4">
+                <label htmlFor={newRoleId} className="block text-body-2 font-semibold text-earth">
+                  Role <span className="text-status-error-fg">*</span>
+                </label>
+              </div>
+              <div className="sm:col-span-8">
+                <select
+                  id={newRoleId}
+                  value={newRole}
+                  onChange={(e) => setNewRole(e.target.value as 'GUEST' | 'OWNER' | 'ADMIN')}
+                  className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 sm:text-body-1"
+                >
+                  <option value="GUEST">Guest</option>
+                  <option value="OWNER">Owner</option>
+                  <option value="ADMIN">Admin</option>
+                </select>
+              </div>
             </div>
           </div>
 
           {modalError ? (
-            <div className="mt-3">
+            <div className="pb-4">
               <InlineError id={modalErrorId} message={modalError} />
             </div>
           ) : null}
 
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="flex justify-end gap-3 border-t border-border-subtle/75 pt-5">
             <button
               type="button"
               onClick={() => setShowCreateForm(false)}
-              className="inline-flex min-h-touch items-center rounded-xl border border-border-subtle bg-canvas px-4 py-2 text-caption font-semibold text-earth hover:bg-surface-hover"
+              className="inline-flex items-center rounded-full border border-border-subtle bg-canvas px-5 py-2.5 text-body-2 font-medium text-earth hover:bg-surface-hover"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex min-h-touch items-center rounded-xl bg-olive px-5 py-2 text-body-2 font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
+              className="inline-flex items-center rounded-full bg-olive px-6 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm hover:bg-olive-hover disabled:opacity-50"
             >
               {busy ? 'Creating…' : 'Create Account'}
             </button>
@@ -357,29 +421,24 @@ export const AdminUsersPage: React.FC = () => {
       {suspendTarget ? (
         <form
           onSubmit={(e) => void handleSuspendUser(e)}
-          className="rounded-2xl border border-status-warning-border bg-status-warning-bg p-5 shadow-sm"
+          className="rounded-3xl border border-status-warning-border bg-status-warning-bg p-6 shadow-md"
         >
           <div className="flex items-start gap-3">
             <AlertTriangle
               className="mt-0.5 h-5 w-5 shrink-0 text-status-warning-fg"
               aria-hidden="true"
             />
-            <div className="flex-1 space-y-3">
-              <div>
-                <h2 className="font-display text-heading-4 font-bold text-status-warning-fg">
-                  Suspend {suspendTarget.displayName} ({suspendTarget.email})
-                </h2>
-                <p className="mt-1 text-caption text-earth/85">
-                  Suspending this account immediately blocks active sessions and future sign-ins, notifies the user, and records a permanent entry in the activity log.
-                </p>
-              </div>
+            <div className="flex-1 space-y-4">
+              <h2 className="font-display text-heading-5 font-bold text-status-warning-fg">
+                Suspend {suspendTarget.displayName} ({suspendTarget.email})
+              </h2>
 
               <div>
                 <label
                   htmlFor={suspendReasonId}
-                  className="block text-caption font-semibold text-earth"
+                  className="block text-body-2 font-semibold text-earth"
                 >
-                  Reason for Suspension (minimum 10 characters) *
+                  Reason for Suspension <span className="text-status-error-fg">*</span>
                 </label>
                 <textarea
                   id={suspendReasonId}
@@ -387,14 +446,14 @@ export const AdminUsersPage: React.FC = () => {
                   required
                   value={suspendReason}
                   onChange={(e) => setSuspendReason(e.target.value)}
-                  placeholder="e.g. Repeated policy violation or fraudulent verification documents"
-                  className="mt-1 w-full rounded-xl border border-border-subtle bg-surface-card px-3 py-2 text-body-2 text-earth"
+                  placeholder="Minimum 10 characters"
+                  className="mt-2 w-full rounded-xl border border-border-subtle bg-surface-card px-4 py-3 text-body-2 text-earth"
                 />
               </div>
 
               {modalError ? <InlineError id={modalErrorId} message={modalError} /> : null}
 
-              <div className="flex flex-wrap justify-end gap-2">
+              <div className="flex flex-wrap justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -402,14 +461,14 @@ export const AdminUsersPage: React.FC = () => {
                     setSuspendReason('');
                     setModalError(null);
                   }}
-                  className="inline-flex min-h-touch items-center rounded-xl border border-border-subtle bg-surface-card px-4 py-2 text-caption font-semibold text-earth hover:bg-surface-hover"
+                  className="inline-flex items-center rounded-full border border-border-subtle bg-surface-card px-5 py-2.5 text-body-2 font-medium text-earth hover:bg-surface-hover"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={busy}
-                  className="inline-flex min-h-touch items-center gap-2 rounded-xl bg-terracotta-dark px-5 py-2 text-body-2 font-semibold text-on-brand hover:bg-terracotta disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-full bg-terracotta-dark px-6 py-2.5 text-body-2 font-semibold text-on-brand hover:bg-terracotta disabled:opacity-50"
                 >
                   <ShieldBan className="h-4 w-4" aria-hidden="true" />
                   {busy ? 'Suspending…' : 'Confirm Suspension'}
@@ -424,25 +483,22 @@ export const AdminUsersPage: React.FC = () => {
       {restoreTarget ? (
         <form
           onSubmit={(e) => void handleRestoreUser(e)}
-          className="rounded-2xl border border-olive bg-ivory p-5 shadow-sm"
+          className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md"
         >
-          <h2 className="font-display text-heading-4 font-bold text-earth">
+          <h2 className="font-display text-heading-5 font-bold text-earth">
             Restore {restoreTarget.displayName} ({restoreTarget.email})
           </h2>
-          <p className="mt-1 text-caption text-earth/80">
-            They will regain access immediately and the restoration will be recorded in the permanent activity log.
-          </p>
-          <div className="mt-3">
-            <label htmlFor={restoreNoteId} className="block text-caption font-semibold text-earth">
-              Restoration Note (optional)
+          <div className="mt-4">
+            <label htmlFor={restoreNoteId} className="block text-body-2 font-semibold text-earth">
+              Restoration Note
             </label>
             <input
               id={restoreNoteId}
               type="text"
               value={restoreNote}
               onChange={(e) => setRestoreNote(e.target.value)}
-              placeholder="e.g. Verification documents clarified"
-              className="mt-1 min-h-touch w-full rounded-xl border border-border-subtle bg-surface-card px-3 py-2 text-body-2 text-earth"
+              placeholder="Optional note"
+              className="mt-2 w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth"
             />
           </div>
           {modalError ? (
@@ -450,7 +506,7 @@ export const AdminUsersPage: React.FC = () => {
               <InlineError id={modalErrorId} message={modalError} />
             </div>
           ) : null}
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="mt-5 flex justify-end gap-3">
             <button
               type="button"
               onClick={() => {
@@ -458,14 +514,14 @@ export const AdminUsersPage: React.FC = () => {
                 setRestoreNote('');
                 setModalError(null);
               }}
-              className="inline-flex min-h-touch items-center rounded-xl border border-border-subtle bg-surface-card px-4 py-2 text-caption font-semibold text-earth hover:bg-surface-hover"
+              className="inline-flex items-center rounded-full border border-border-subtle bg-canvas px-5 py-2.5 text-body-2 font-medium text-earth hover:bg-surface-hover"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex min-h-touch items-center gap-2 rounded-xl bg-olive px-5 py-2 text-body-2 font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full bg-olive px-6 py-2.5 text-body-2 font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               {busy ? 'Restoring…' : 'Restore Account'}
@@ -473,27 +529,6 @@ export const AdminUsersPage: React.FC = () => {
           </div>
         </form>
       ) : null}
-
-      {/* Search Bar */}
-      <div className="rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm">
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-earth/60"
-            aria-hidden="true"
-          />
-          <label htmlFor={searchId} className="sr-only">
-            Search users by name or email
-          </label>
-          <input
-            id={searchId}
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name or email…"
-            className="min-h-touch w-full rounded-xl border border-border-subtle bg-canvas py-2 pl-10 pr-3.5 text-body-2 text-earth"
-          />
-        </div>
-      </div>
 
       {listError ? <InlineError id={listErrorId} message={listError} /> : null}
 
@@ -507,38 +542,38 @@ export const AdminUsersPage: React.FC = () => {
         />
       ) : (
         <div className="space-y-4">
-          <ul className="space-y-3">
+          <ul className="space-y-4">
             {items.map((user) => {
               const isSelf = currentUserId === user.id;
               const isSuspended = user.status === 'SUSPENDED';
               return (
                 <li
                   key={user.id}
-                  className="flex flex-col gap-3 rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 rounded-3xl border border-border-subtle bg-surface-card p-5 shadow-md sm:flex-row sm:items-center sm:justify-between sm:p-6"
                 >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <p className="font-display text-heading-5 font-bold text-earth">
                         {user.displayName}
                       </p>
-                      <span className="rounded-full border border-border-subtle bg-surface-muted px-2.5 py-0.5 text-micro font-bold text-earth">
-                        {user.roleCode}
+                      <span className="rounded-full bg-surface-muted px-3 py-0.5 text-caption font-semibold text-earth/80">
+                        {formatRoleLabel(user.roleCode)}
                       </span>
                       <span
-                        className={`rounded-full border px-2.5 py-0.5 text-micro font-bold ${
+                        className={`rounded-full px-3 py-0.5 text-caption font-semibold ${
                           isSuspended
-                            ? 'border-status-error-border bg-status-error-bg text-status-error-fg'
-                            : 'border-status-success-border bg-status-success-bg text-status-success-fg'
+                            ? 'bg-status-error-bg text-status-error-fg'
+                            : 'bg-status-success-bg text-status-success-fg'
                         }`}
                       >
                         {isSuspended ? 'Suspended' : 'Active'}
                       </span>
                     </div>
-                    <p className="text-caption text-earth/80">
+                    <p className="text-body-2 text-earth/80">
                       {user.email}
-                      {user.phone ? ` · ${user.phone}` : ''}
+                      {user.phone ? ` · ${formatGhanaPhone(user.phone)}` : ''}
                     </p>
-                    <p className="text-micro text-earth/65">
+                    <p className="text-caption text-earth/60">
                       Joined {formatAuditGhanaTime(user.createdAt)}
                       {isSuspended && user.suspensionReason
                         ? ` · Reason: ${user.suspensionReason}`
@@ -547,7 +582,7 @@ export const AdminUsersPage: React.FC = () => {
                   </div>
 
                   {canManage ? (
-                    <div className="flex flex-col items-start gap-1 sm:items-end">
+                    <div className="flex flex-col items-start gap-1.5 sm:items-end">
                       {isSuspended ? (
                         <button
                           type="button"
@@ -556,7 +591,7 @@ export const AdminUsersPage: React.FC = () => {
                             setRestoreTarget(user);
                             setModalError(null);
                           }}
-                          className="inline-flex min-h-touch items-center gap-1.5 rounded-xl bg-olive px-4 py-2 text-caption font-semibold text-on-brand hover:bg-olive-hover"
+                          className="inline-flex items-center gap-2 rounded-full bg-olive px-5 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover"
                         >
                           <RotateCcw className="h-4 w-4" aria-hidden="true" />
                           Restore User
@@ -571,17 +606,12 @@ export const AdminUsersPage: React.FC = () => {
                             setSuspendTarget(user);
                             setModalError(null);
                           }}
-                          className="inline-flex min-h-touch items-center gap-1.5 rounded-xl border border-status-error-border bg-status-error-bg px-4 py-2 text-caption font-semibold text-status-error-fg hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+                          className="inline-flex items-center gap-2 rounded-full border border-status-error-border/50 bg-status-error-bg px-5 py-2.5 text-body-2 font-semibold text-status-error-fg transition-colors hover:bg-status-error-bg/80 disabled:cursor-not-allowed disabled:opacity-45"
                         >
                           <ShieldBan className="h-4 w-4" aria-hidden="true" />
                           Suspend User
                         </button>
                       )}
-                      {isSelf ? (
-                        <span className="text-micro text-earth/65">
-                          You cannot suspend your own admin account
-                        </span>
-                      ) : null}
                     </div>
                   ) : null}
                 </li>
@@ -589,8 +619,8 @@ export const AdminUsersPage: React.FC = () => {
             })}
           </ul>
 
-          <div className="flex items-center justify-between border-t border-border-subtle pt-4">
-            <span className="text-caption text-earth/75">
+          <div className="flex items-center justify-between pt-2">
+            <span className="text-body-2 text-earth/70">
               Showing {offset + 1}–{offset + items.length} of {total}
             </span>
             <div className="flex items-center gap-2">
@@ -598,7 +628,7 @@ export const AdminUsersPage: React.FC = () => {
                 type="button"
                 disabled={offset === 0}
                 onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
-                className="inline-flex min-h-touch items-center gap-1 rounded-xl border border-border-subtle bg-surface-card px-3.5 py-2 text-caption font-semibold text-earth hover:bg-surface-hover disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth shadow-sm hover:bg-surface-hover disabled:opacity-50"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 Previous
@@ -607,7 +637,7 @@ export const AdminUsersPage: React.FC = () => {
                 type="button"
                 disabled={offset + items.length >= total}
                 onClick={() => setOffset((o) => o + PAGE_SIZE)}
-                className="inline-flex min-h-touch items-center gap-1 rounded-xl border border-border-subtle bg-surface-card px-3.5 py-2 text-caption font-semibold text-earth hover:bg-surface-hover disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth shadow-sm hover:bg-surface-hover disabled:opacity-50"
               >
                 Next
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />

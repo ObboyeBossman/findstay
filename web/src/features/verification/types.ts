@@ -7,6 +7,8 @@ export type VerificationCaseStatus =
   | 'APPROVED';
 
 export type VerificationDocumentType =
+  | 'GHANA_CARD_FRONT'
+  | 'GHANA_CARD_BACK'
   | 'GHANA_CARD'
   | 'OWNERSHIP_PROOF'
   | 'GTA_LICENCE';
