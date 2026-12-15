@@ -364,15 +364,15 @@ export const OwnerCalendarPage: React.FC = () => {
           <div className="w-full min-w-0 flex-1">
             <section
               aria-label="Calendar setup"
-              className="flex min-h-96 flex-col items-center justify-center px-4 py-12 text-center sm:py-20"
+              className="flex flex-col items-center justify-center px-3 py-6 text-center sm:min-h-96 sm:px-4 sm:py-20"
             >
               <img
                 src={ownerBeaverCalendarUrl}
                 alt="3D beaver sitting beside a desk calendar"
-                className="fs-beaver-float h-44 w-44 object-contain sm:h-52 sm:w-52"
+                className="fs-beaver-float h-32 w-32 object-contain sm:h-52 sm:w-52"
               />
 
-              <h1 className="mt-4 font-ui text-heading-5 font-medium tracking-tight text-earth sm:text-heading-4">
+              <h1 className="mt-3 font-ui text-body-1 font-medium tracking-tight text-earth sm:mt-4 sm:text-heading-4">
                 {properties.length === 0
                   ? 'Add a property to set your calendar'
                   : 'Add rooms to open dates'}
@@ -380,12 +380,12 @@ export const OwnerCalendarPage: React.FC = () => {
 
               <Link
                 to={properties.length === 0 ? '/owner/listings' : `${unitEditPath}#section-units`}
-                className="mt-6 inline-flex min-h-touch items-center gap-2 rounded-full border border-earth/20 bg-surface-card px-5 py-2.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-earth/20 bg-surface-card px-3.5 py-1.5 text-caption font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover sm:mt-5"
               >
                 <span>
-                  {properties.length === 0 ? 'Go to My Properties' : 'Add rooms & prices'}
+                  {properties.length === 0 ? 'Properties' : 'Add rooms'}
                 </span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </section>
           </div>
@@ -424,13 +424,13 @@ export const OwnerCalendarPage: React.FC = () => {
             <h1 className="font-ui text-heading-5 font-medium text-earth">Calendar</h1>
             <Link
               to="/owner/listings"
-              className="inline-flex min-h-touch items-center rounded-full border border-earth/20 bg-surface-card px-4 py-2 text-caption font-semibold text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+              className="inline-flex items-center rounded-full border border-earth/20 bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
             >
-              My Properties
+              Properties
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 rounded-3xl border border-border-subtle bg-surface-card p-5 shadow-sm sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:grid-cols-2 sm:gap-4 sm:rounded-3xl sm:p-5">
             <div>
               <label htmlFor={propertySelectId} className="mb-1.5 block text-caption font-semibold text-earth">
                 Property
@@ -482,7 +482,7 @@ export const OwnerCalendarPage: React.FC = () => {
 
           <div className="flex flex-col items-start gap-6 lg:flex-row lg:gap-0">
             {/* Monthly Calendar Grid */}
-            <section className="w-full min-w-0 flex-1 rounded-3xl border border-border-subtle bg-surface-card p-5 shadow-sm sm:p-6">
+            <section className="w-full min-w-0 flex-1 rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:rounded-3xl sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="font-display text-body-1 font-bold text-earth sm:text-heading-5">

@@ -270,14 +270,14 @@ export const GuestHomePage: React.FC = () => {
                         navigate('/auth/sign-up?role=owner');
                       }
                     }}
-                    className="mt-4 inline-flex min-h-touch items-center gap-2 rounded-full bg-olive px-5 py-2 text-caption font-semibold text-on-brand transition-colors hover:bg-olive-hover"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand transition-colors hover:bg-olive-hover"
                   >
                     <span>
                       {hasActiveFilters
-                        ? 'Reset Filters'
+                        ? 'Reset'
                         : canAccessOwnerPortal
-                          ? 'Add a Listing'
-                          : 'List Your Property'}
+                          ? 'Add stay'
+                          : 'List stay'}
                     </span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -298,14 +298,14 @@ export const GuestHomePage: React.FC = () => {
                       aria-label={`Stays in ${group.place}`}
                       className="space-y-3"
                     >
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
+                      <div className="flex items-center justify-between gap-2 sm:gap-4">
+                        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                           <button
                             type="button"
                             disabled={!canGoPrev}
                             onClick={() => stepPlaceRow(group.place, -1, group.items.length)}
                             aria-label={`Previous stays in ${group.place}`}
-                            className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
+                            className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all sm:inline-flex ${
                               canGoPrev
                                 ? 'border-earth/35 bg-surface-card text-earth shadow-sm hover:border-earth hover:bg-olive hover:text-on-brand'
                                 : 'cursor-not-allowed border-earth/15 bg-surface-card/75 text-earth/35'
@@ -314,7 +314,7 @@ export const GuestHomePage: React.FC = () => {
                             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                           </button>
 
-                          <h2 className="font-display text-subtitle font-semibold tracking-tight text-earth">
+                          <h2 className="truncate font-display text-body-1 font-semibold tracking-tight text-earth sm:text-subtitle">
                             {savedOnly ? `Saved stays in ${group.place}` : `Stays in ${group.place}`}
                           </h2>
 
@@ -323,7 +323,7 @@ export const GuestHomePage: React.FC = () => {
                             disabled={!canGoNext}
                             onClick={() => stepPlaceRow(group.place, 1, group.items.length)}
                             aria-label={`Next stays in ${group.place}`}
-                            className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
+                            className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all sm:inline-flex ${
                               canGoNext
                                 ? 'border-earth/35 bg-surface-card text-earth shadow-sm hover:border-earth hover:bg-olive hover:text-on-brand'
                                 : 'cursor-not-allowed border-earth/15 bg-surface-card/75 text-earth/35'
@@ -335,7 +335,7 @@ export const GuestHomePage: React.FC = () => {
 
                         <Link
                           to={`/stays/${encodeURIComponent(group.place.toLowerCase())}`}
-                          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-earth/35 bg-surface-card px-4 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:border-earth hover:bg-olive hover:text-on-brand"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-earth/35 bg-surface-card px-3 py-1 text-micro font-semibold text-earth shadow-sm transition-colors hover:border-earth hover:bg-olive hover:text-on-brand sm:gap-1.5 sm:px-4 sm:py-1.5 sm:text-caption"
                         >
                           <span>See All</span>
                           <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />

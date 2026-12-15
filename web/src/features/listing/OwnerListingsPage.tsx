@@ -435,7 +435,7 @@ export const OwnerListingsPage: React.FC = () => {
           {!loading && (properties.length > 0 || effectiveShowCreateForm) ? (
             <div className="flex flex-wrap items-center justify-end gap-2.5">
               {properties.length > 0 ? (
-                <div className="relative mr-auto w-52 sm:w-60">
+                <div className="relative mr-auto w-full sm:w-60">
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-earth/55"
                     aria-hidden="true"
@@ -453,7 +453,7 @@ export const OwnerListingsPage: React.FC = () => {
               {canWrite && hasOngoingSetup ? (
                 <Link
                   to="/owner/listings/setup"
-                  className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-earth px-4 py-2 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-earth px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark sm:min-h-touch sm:px-4 sm:py-2"
                 >
                   <span>Complete property setup</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -461,7 +461,7 @@ export const OwnerListingsPage: React.FC = () => {
               ) : canWrite ? (
                 <Link
                   to="/owner/listings/setup"
-                  className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-status-info-border px-4 py-2 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-status-info-border px-3.5 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand sm:min-h-touch sm:px-4 sm:py-2"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Add property</span>
@@ -493,7 +493,7 @@ export const OwnerListingsPage: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   to="/owner/listings/setup"
-                  className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-earth px-4 py-2 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-earth px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark sm:min-h-touch sm:px-4 sm:py-2"
                 >
                   <span>Complete property setup</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -597,11 +597,11 @@ export const OwnerListingsPage: React.FC = () => {
                 </div>
               ) : null}
 
-              <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-border-subtle/75 pt-5">
+              <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-border-subtle/75 pt-4">
                 <button
                   type="button"
                   onClick={() => setShowCreateForm(false)}
-                  className="inline-flex min-h-touch items-center justify-center rounded-full border border-border-subtle bg-canvas px-5 py-2 text-body-2 font-medium text-earth hover:bg-surface-hover"
+                  className="inline-flex items-center justify-center rounded-full border border-border-subtle bg-canvas px-3.5 py-1.5 text-caption font-medium text-earth hover:bg-surface-hover"
                 >
                   Cancel
                 </button>
@@ -609,9 +609,9 @@ export const OwnerListingsPage: React.FC = () => {
                   type="submit"
                   disabled={creating}
                   aria-busy={creating}
-                  className="inline-flex min-h-touch items-center justify-center rounded-full bg-status-info-border px-6 py-2 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:opacity-50"
+                  className="inline-flex items-center justify-center rounded-full bg-status-info-border px-4 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:opacity-50"
                 >
-                  {creating ? 'Creating draft…' : 'Create & Open Editor'}
+                  {creating ? 'Creating…' : 'Create draft'}
                 </button>
               </div>
             </form>
@@ -623,15 +623,15 @@ export const OwnerListingsPage: React.FC = () => {
             /* Serene Centered Empty State matching Overview */
             <section
               aria-label="Properties empty state"
-              className="flex min-h-96 flex-col items-center justify-center px-4 py-12 text-center sm:py-20"
+              className="flex flex-col items-center justify-center px-3 py-6 text-center sm:min-h-96 sm:px-4 sm:py-20"
             >
               <img
                 src={ownerBeaverHouseUrl}
                 alt="3D beaver sitting beside a cozy cottage"
-                className="fs-beaver-float h-44 w-44 object-contain sm:h-52 sm:w-52"
+                className="fs-beaver-float h-32 w-32 object-contain sm:h-52 sm:w-52"
               />
 
-              <h1 className="mt-4 font-ui text-heading-5 font-medium tracking-tight text-earth sm:text-heading-4">
+              <h1 className="mt-3 font-ui text-body-1 font-medium tracking-tight text-earth sm:mt-4 sm:text-heading-4">
                 {hasOngoingSetup
                   ? localDraft?.name.trim()
                     ? `Resume ${localDraft.name.trim()}`
@@ -643,7 +643,7 @@ export const OwnerListingsPage: React.FC = () => {
                 hasOngoingSetup ? (
                   <Link
                     to="/owner/listings/setup"
-                    className="mt-6 inline-flex min-h-touch items-center gap-2 rounded-full bg-earth px-5 py-2.5 text-body-2 font-medium text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-earth px-4 py-2 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark sm:mt-6 sm:min-h-touch sm:px-5 sm:py-2.5 sm:text-body-2"
                   >
                     <span>Complete property setup</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -651,9 +651,9 @@ export const OwnerListingsPage: React.FC = () => {
                 ) : (
                   <Link
                     to="/owner/listings/setup"
-                    className="mt-6 inline-flex min-h-touch items-center gap-2 rounded-full border border-earth/20 bg-surface-card px-5 py-2.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-earth/20 bg-surface-card px-3.5 py-1.5 text-caption font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover sm:mt-5 sm:min-h-touch sm:gap-2 sm:px-5 sm:py-2.5 sm:text-body-2"
                   >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
                     <span>Add a property</span>
                   </Link>
                 )

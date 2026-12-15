@@ -468,7 +468,7 @@ export const ProfilePage: React.FC = () => {
         onChange={handlePhotoSelect}
       />
 
-      <div className="overflow-hidden rounded-3xl border border-border-subtle bg-surface-card shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface-card shadow-sm sm:rounded-3xl">
         <div className={inPortalShell ? 'block' : 'grid grid-cols-1 lg:grid-cols-12'}>
           {/* Left Secondary Settings Rail (only when standalone outside PortalShell) */}
           {!inPortalShell ? (
@@ -518,60 +518,60 @@ export const ProfilePage: React.FC = () => {
           ) : null}
 
           {/* Right Account / Settings Pane */}
-          <div className={`bg-surface-card ${inPortalShell ? '' : 'lg:col-span-9'}`}>
+          <div className={`min-w-0 bg-surface-card ${inPortalShell ? '' : 'lg:col-span-9'}`}>
             {/* Clean Top Header Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-6 py-4 sm:px-8">
-              <h2 className="font-display text-heading-5 font-semibold text-earth">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-3 sm:gap-3 sm:px-8 sm:py-4">
+              <h2 className="font-display text-body-1 font-semibold text-earth sm:text-heading-5">
                 {activeNavTitle}
               </h2>
               <StatusBadge variant="info" label={`${activeRole} Member`} />
             </div>
 
             {activeTab === 'profile' ? (
-              <form onSubmit={handleSaveProfile} className="space-y-8 p-6 sm:p-8">
-                {/* Circular Profile Picture Upload Block (matching reference screenshot) */}
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <form onSubmit={handleSaveProfile} className="space-y-5 p-4 sm:space-y-8 sm:p-8">
+                {/* Circular Profile Picture Upload Block */}
+                <div className="flex items-center gap-3.5 sm:gap-5">
                   {avatarUrl ? (
                     <img
                       src={avatarUrl}
                       alt={trimmedFullName}
-                      className="h-20 w-20 shrink-0 rounded-full border border-border-subtle object-cover shadow-sm"
+                      className="h-14 w-14 shrink-0 rounded-full border border-border-subtle object-cover shadow-sm sm:h-20 sm:w-20"
                     />
                   ) : (
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-olive font-display text-heading-5 font-bold text-on-brand shadow-sm">
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-olive font-display text-body-1 font-bold text-on-brand shadow-sm sm:h-20 sm:w-20 sm:text-heading-5">
                       {getInitials(trimmedFullName)}
                     </div>
                   )}
 
-                  <div className="space-y-2">
-                    <p className="text-body-2 font-semibold text-earth">Profile Picture</p>
-                    <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-2">
+                    <p className="text-caption font-semibold text-earth sm:text-body-2">Profile Picture</p>
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex min-h-touch items-center gap-2 rounded-xl bg-status-info-border px-4 py-2 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-status-info-border px-3 py-1.5 text-micro font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand sm:px-3.5 sm:text-caption"
                       >
-                        <Upload className="h-4 w-4" aria-hidden="true" />
-                        <span>Upload Image</span>
+                        <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Upload</span>
                       </button>
                       <button
                         type="button"
                         disabled={!avatarUrl}
                         onClick={handleRemovePhoto}
-                        className="inline-flex min-h-touch items-center gap-1.5 rounded-xl border border-border-subtle bg-canvas px-4 py-2 text-caption font-semibold text-earth transition-colors hover:border-earth/40 hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3 py-1.5 text-micro font-semibold text-earth transition-colors hover:border-earth/40 hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45 sm:px-3.5 sm:text-caption"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Remove</span>
                       </button>
                     </div>
-                    <p className="text-caption text-earth/60">
-                      We support PNGs, JPEGs and WebPs under 5MB.
+                    <p className="text-nano text-earth/60 sm:text-caption">
+                      PNG, JPEG or WebP under 5MB.
                     </p>
                   </div>
                 </div>
 
-                {/* Stacked single-column fields with generous vertical spacing */}
-                <div className="space-y-7 border-t border-border-subtle/75 pt-7">
+                {/* Stacked single-column fields */}
+                <div className="space-y-4 border-t border-border-subtle/75 pt-5 sm:space-y-7 sm:pt-7">
                   <div>
                     <label
                       htmlFor="account-full-name"
@@ -599,8 +599,8 @@ export const ProfilePage: React.FC = () => {
                     <label className="mb-2 block text-caption font-semibold text-earth">
                       Email
                     </label>
-                    <div className="flex min-h-touch items-center justify-between gap-2 rounded-xl border border-border-subtle bg-ivory/70 px-3.5 py-2">
-                      <span className="truncate font-mono text-body-2 text-earth">
+                    <div className="flex min-h-touch flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-ivory/70 px-3 py-2 sm:px-3.5">
+                      <span className="min-w-0 truncate font-mono text-caption text-earth sm:text-body-2">
                         {activeEmail}
                       </span>
                       <div className="flex shrink-0 items-center gap-1.5">
@@ -661,12 +661,12 @@ export const ProfilePage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-3 border-t border-border-subtle/75 pt-6">
+                <div className="flex items-center justify-end gap-2.5 border-t border-border-subtle/75 pt-5">
                   <button
                     type="button"
                     disabled={saving}
                     onClick={syncFormFromContext}
-                    className="inline-flex min-h-touch items-center justify-center rounded-full border border-border-subtle bg-canvas px-5 py-2 text-body-2 font-medium text-earth transition-colors hover:bg-surface-hover disabled:opacity-50"
+                    className="inline-flex items-center justify-center rounded-full border border-border-subtle bg-canvas px-3.5 py-1.5 text-caption font-medium text-earth transition-colors hover:bg-surface-hover disabled:opacity-50"
                   >
                     Cancel
                   </button>
@@ -674,7 +674,7 @@ export const ProfilePage: React.FC = () => {
                     type="submit"
                     disabled={saving}
                     aria-busy={saving}
-                    className="inline-flex min-h-touch items-center justify-center rounded-full bg-status-info-border px-6 py-2 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:opacity-50"
+                    className="inline-flex items-center justify-center rounded-full bg-status-info-border px-4 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:opacity-50"
                   >
                     {saving ? 'Saving...' : 'Save'}
                   </button>
@@ -683,7 +683,7 @@ export const ProfilePage: React.FC = () => {
             ) : null}
 
             {activeTab === 'notifications' ? (
-              <section className="divide-y divide-border-subtle/75 p-6 sm:p-8">
+              <section className="divide-y divide-border-subtle/75 p-4 sm:p-8">
                 <div className="flex items-center justify-between gap-4 pb-5">
                   <div>
                     <p className="text-body-2 font-semibold text-earth">Email Notifications</p>
@@ -735,7 +735,7 @@ export const ProfilePage: React.FC = () => {
             ) : null}
 
             {activeTab === 'organisation' ? (
-              <section className="space-y-6 p-6 sm:p-8">
+              <section className="space-y-5 p-4 sm:space-y-6 sm:p-8">
                 <div className="rounded-2xl border border-border-subtle bg-ivory/60 p-5">
                   <p className="text-caption font-semibold text-earth/60">Current Workspace</p>
                   <p className="mt-1 font-display text-heading-5 font-semibold text-earth">
@@ -763,39 +763,39 @@ export const ProfilePage: React.FC = () => {
                       disabled={upgradingToOwner}
                       aria-busy={upgradingToOwner}
                       onClick={() => void handleBecomeOwner()}
-                      className="inline-flex min-h-touch shrink-0 items-center gap-2 rounded-full bg-status-info-border px-5 py-2 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:opacity-50"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-status-info-border px-3.5 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-status-info-fg hover:text-on-brand disabled:opacity-50"
                     >
-                      <Building2 className="h-4 w-4" aria-hidden="true" />
+                      <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
-                        {upgradingToOwner ? 'Activating workspace…' : 'Activate owner account'}
+                        {upgradingToOwner ? 'Activating…' : 'Become owner'}
                       </span>
                     </button>
                   </div>
                 ) : null}
 
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2">
                   <Link
                     to="/"
-                    className="inline-flex min-h-touch items-center gap-2 rounded-xl border border-border-subtle bg-canvas px-4 py-2 text-caption font-semibold text-earth transition-colors hover:border-earth/40 hover:bg-surface-hover"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3.5 py-1.5 text-caption font-semibold text-earth transition-colors hover:border-earth/40 hover:bg-surface-hover"
                   >
-                    <span>Guest Marketplace</span>
+                    <span>Marketplace</span>
                     <ExternalLink className="h-3.5 w-3.5 text-earth/60" aria-hidden="true" />
                   </Link>
                   {isOwnerOrStaff ? (
                     <Link
                       to="/owner"
-                      className="inline-flex min-h-touch items-center gap-2 rounded-xl border border-border-subtle bg-canvas px-4 py-2 text-caption font-semibold text-earth transition-colors hover:border-earth/40 hover:bg-surface-hover"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3.5 py-1.5 text-caption font-semibold text-earth transition-colors hover:border-earth/40 hover:bg-surface-hover"
                     >
-                      <span>Owner Portal</span>
+                      <span>Owner</span>
                       <ExternalLink className="h-3.5 w-3.5 text-earth/60" aria-hidden="true" />
                     </Link>
                   ) : null}
                   {isAdmin ? (
                     <Link
                       to="/admin"
-                      className="inline-flex min-h-touch items-center gap-2 rounded-xl border border-border-subtle bg-canvas px-4 py-2 text-caption font-semibold text-earth transition-colors hover:border-earth/40 hover:bg-surface-hover"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3.5 py-1.5 text-caption font-semibold text-earth transition-colors hover:border-earth/40 hover:bg-surface-hover"
                     >
-                      <span>Admin Portal</span>
+                      <span>Admin</span>
                       <ExternalLink className="h-3.5 w-3.5 text-earth/60" aria-hidden="true" />
                     </Link>
                   ) : null}
@@ -804,7 +804,7 @@ export const ProfilePage: React.FC = () => {
             ) : null}
 
             {activeTab === 'security' ? (
-              <section className="space-y-6 p-6 sm:p-8">
+              <section className="space-y-5 p-4 sm:space-y-6 sm:p-8">
                 <div>
                   <h3 className="font-display text-body-1 font-semibold text-earth">
                     Password

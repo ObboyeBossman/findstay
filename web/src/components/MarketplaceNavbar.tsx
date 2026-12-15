@@ -471,8 +471,8 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
         isDark ? 'is-dark' : isWarm ? 'is-warm' : ''
       } ${isAnyPopoverOpen ? 'shadow-sheet' : ''} ${hidden ? 'is-hidden-on-hero' : ''}`}
     >
-      {/* Row 1: Brand Left + Centered Compact Pinterest Search Bar + Trailing Avatar & Hamburger */}
-      <div className="fs-navbar-row relative mx-auto w-full max-w-8xl items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:px-8">
+      {/* Row 1: Brand Left + Centered Compact Search Bar + Trailing Controls */}
+      <div className="fs-navbar-row relative mx-auto w-full max-w-8xl items-center gap-2 px-3 sm:gap-5 sm:px-6 lg:px-8">
         {/* Left: FindStay Brand (scrolls to top when on `/`) */}
         <div
           className="shrink-0"
@@ -486,12 +486,12 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
         </div>
 
         {/* Center: Stretched Search Bar (dedicated Search popover; filter button moved outside) */}
-        <div className="mx-auto w-full max-w-2xl">
+        <div className="mx-auto w-full min-w-0 max-w-2xl">
           <form
             onSubmit={handleTopSearchSubmit}
             role="search"
             aria-label="Search stays across Ghana"
-            className={`flex h-11 w-full items-center gap-2.5 rounded-full border pl-4 pr-3 transition-all ${
+            className={`flex h-9 w-full items-center gap-1.5 rounded-full border pl-3 pr-2 transition-all sm:h-11 sm:gap-2.5 sm:pl-4 sm:pr-3 ${
               isSearchOpen
                 ? 'border-earth bg-surface-card text-earth shadow-md'
                 : isDark
@@ -502,7 +502,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
             }`}
           >
             <Search
-              className={`h-4 w-4 shrink-0 ${
+              className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
                 isSearchOpen || !isDark ? 'text-earth/75' : 'text-on-brand/85'
               }`}
               aria-hidden="true"
@@ -523,12 +523,12 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
               onChange={(e) => handleTopSearchChange(e.target.value)}
               placeholder={
                 hasAnyFilter
-                  ? 'Search within active filters...'
-                  : 'Search city or stay...'
+                  ? 'Search filters...'
+                  : 'Search stays...'
               }
               aria-label="Search city or stay"
               aria-expanded={isSearchOpen}
-              className={`w-full min-w-0 bg-transparent text-body-2 font-medium focus:outline-none ${
+              className={`w-full min-w-0 bg-transparent text-caption font-medium focus:outline-none sm:text-body-2 ${
                 isSearchOpen || !isDark
                   ? 'text-earth placeholder:text-earth/75'
                   : 'text-on-brand placeholder:text-on-brand/75'
@@ -554,7 +554,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
             <div
               role="region"
               aria-label="Search results and recent searches"
-              className="fs-search-popover absolute inset-x-4 top-full z-top mt-2.5 flex flex-col justify-between overflow-y-auto rounded-3xl border border-border-subtle bg-surface-card p-6 text-earth shadow-2xl sm:inset-x-8 sm:p-8 lg:inset-x-10"
+              className="fs-search-popover absolute inset-x-3 top-full z-top mt-2 flex flex-col justify-between overflow-y-auto rounded-2xl border border-border-subtle bg-surface-card p-4 text-earth shadow-2xl sm:inset-x-8 sm:mt-2.5 sm:rounded-3xl sm:p-8 lg:inset-x-10"
             >
               <div className="space-y-6">
                 {/* Active Filter Scope Banner when filters from Filter popup are applied */}
@@ -839,7 +839,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
             <div
               role="region"
               aria-label="Filter stays by destination, property type, and budget"
-              className="fs-search-popover absolute inset-x-4 top-full z-top mt-2.5 flex flex-col justify-between overflow-y-auto rounded-3xl border border-border-subtle bg-surface-card p-6 text-earth shadow-2xl sm:inset-x-8 sm:p-8 lg:inset-x-10"
+              className="fs-search-popover absolute inset-x-3 top-full z-top mt-2 flex flex-col justify-between overflow-y-auto rounded-2xl border border-border-subtle bg-surface-card p-4 text-earth shadow-2xl sm:inset-x-8 sm:mt-2.5 sm:rounded-3xl sm:p-8 lg:inset-x-10"
             >
               <div className="space-y-7">
                 {/* Popular Cities */}
@@ -1048,10 +1048,10 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
           ) : null}
         </div>
 
-        {/* Right: Categories Dropdown + Standalone Filter Button (plus Mobile-Only Hamburger) */}
-        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-          {/* Categories Dropdown Button */}
-          <div className="relative">
+        {/* Right: Categories Dropdown (sm+) + Standalone Filter Button + Mobile Hamburger */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          {/* Categories Dropdown Button (shown on sm+; mobile accesses categories via Filters) */}
+          <div className="relative hidden sm:block">
             <button
               type="button"
               onClick={() => {
@@ -1153,7 +1153,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
             }}
             aria-label="Toggle search filters"
             aria-expanded={isFilterOpen}
-            className={`relative inline-flex h-10 items-center justify-center gap-2 rounded-full border px-3.5 text-body-2 font-semibold transition-all ${
+            className={`relative inline-flex h-9 w-9 items-center justify-center gap-2 rounded-full border text-body-2 font-semibold transition-all sm:h-10 sm:w-auto sm:px-3.5 ${
               isFilterOpen || hasAnyFilter
                 ? 'border-olive bg-olive text-on-brand shadow-sm'
                 : isDark
@@ -1164,7 +1164,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
             <Sliders className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="hidden md:inline">Filters</span>
             {hasAnyFilter ? (
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-surface-card px-1.5 text-nano font-bold text-earth">
+              <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-terracotta-dark px-1 text-nano font-bold text-on-brand sm:static sm:h-5 sm:min-w-5 sm:bg-surface-card sm:px-1.5 sm:text-earth">
                 {activeFilterCount}
               </span>
             ) : null}
@@ -1181,20 +1181,20 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
               aria-label="Main menu"
               aria-expanded={menuOpen}
               aria-haspopup="menu"
-              className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition-all ${
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-all sm:h-10 sm:w-10 ${
                 isDark
                   ? 'border-on-brand/25 bg-olive text-on-brand hover:bg-on-brand/15'
                   : 'border-earth/25 bg-surface-card text-earth shadow-sm hover:border-earth/50 hover:bg-surface-hover'
               }`}
             >
-              <MenuTwoLine className="h-5 w-5" aria-hidden="true" />
+              <MenuTwoLine className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
             </button>
 
             {menuOpen ? (
               <div
                 role="menu"
                 aria-label="FindStay menu"
-                className="absolute right-0 top-full z-top mt-2.5 w-64 overflow-hidden rounded-2xl border border-border-subtle bg-surface-card py-2 text-earth shadow-xl"
+                className="absolute right-0 top-full z-top mt-2.5 w-60 overflow-hidden rounded-2xl border border-border-subtle bg-surface-card py-2 text-earth shadow-xl sm:w-64"
               >
                 {session ? (
                   <>

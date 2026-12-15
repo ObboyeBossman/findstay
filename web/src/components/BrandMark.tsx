@@ -73,9 +73,9 @@ export const BrandMark: React.FC<BrandMarkProps> = ({
         : 'text-earth hover:bg-surface-hover/50'
     } ${className}`}
   >
-    <FindStayLogoMark tone={tone} className="fs-brand-mark h-8 w-8 sm:h-9 sm:w-9" />
+    <FindStayLogoMark tone={tone} className="fs-brand-mark h-7 w-7 sm:h-9 sm:w-9" />
     {!compact ? (
-      <span className="font-display text-body-2 font-bold leading-none tracking-tight sm:text-body-1">
+      <span className="font-display text-caption font-bold leading-none tracking-tight sm:text-body-1">
         FindStay
       </span>
     ) : null}
