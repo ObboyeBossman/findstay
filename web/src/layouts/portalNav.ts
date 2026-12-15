@@ -140,8 +140,8 @@ export function buildUnifiedPortalConfig(params: {
       secondaryItems: [
         {
           to: '/owner/org',
-          label: 'Team & Org',
-          shortLabel: 'Team',
+          label: 'Owner Profile & Team',
+          shortLabel: 'Profile',
           icon: UsersThree,
           requiredPermissions: ['org.staff.manage'],
         },

@@ -309,8 +309,8 @@ export const App: React.FC = () => (
                 element={
                   <RequireAccess
                     requiredPermissions={['org.staff.manage']}
-                    areaName="Team & Organisation Management"
-                    deniedReason="Only property owners with staff management permissions can manage organisation settings and team invitations."
+                    areaName="Owner Profile & Team"
+                    deniedReason="Only property owners with team management permissions can manage owner profile details and team invitations."
                   >
                     <OwnerOrganizationPage />
                   </RequireAccess>

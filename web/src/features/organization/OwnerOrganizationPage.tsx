@@ -55,13 +55,13 @@ function verificationBadge(status: VerificationStatus): {
     case 'APPROVED':
       return { variant: 'success', label: 'Verified Owner' };
     case 'PENDING':
-      return { variant: 'warning', label: 'Pending Review' };
+      return { variant: 'warning', label: 'Verification pending' };
     case 'PARTIALLY_REJECTED':
-      return { variant: 'error', label: 'Action Required' };
+      return { variant: 'error', label: 'Verification action needed' };
     case 'REJECTED':
-      return { variant: 'error', label: 'Rejected' };
+      return { variant: 'error', label: 'Verification rejected' };
     default:
-      return { variant: 'info', label: 'Not Submitted' };
+      return { variant: 'info', label: 'Verification not submitted' };
   }
 }
 
@@ -106,23 +106,32 @@ export const OwnerOrganizationPage: React.FC = () => {
   const canManageStaff = hasPermission('org.staff.manage');
   const canViewVerification = hasPermission('verification.read');
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeSection: 'team' | 'verification' =
-    searchParams.get('tab') === 'verification' && canViewVerification ? 'verification' : 'team';
+  const requestedTab = searchParams.get('tab');
+  const activeSection: 'business' | 'members' | 'verification' =
+    requestedTab === 'verification' && canViewVerification
+      ? 'verification'
+      : requestedTab === 'members'
+        ? 'members'
+        : 'business';
 
-  usePortalSubnav(
-    canViewVerification
-      ? {
-          ariaLabel: 'Organisation and verification sections',
-          items: [
-            { id: 'team', label: 'Team', icon: UsersThree },
-            { id: 'verification', label: 'Verification', icon: BadgeCheck },
-          ],
-          activeId: activeSection,
-          onSelect: (id) =>
-            setSearchParams(id === 'verification' ? { tab: 'verification' } : {}, { replace: true }),
-        }
-      : null,
-  );
+  const subnavItems = [
+    { id: 'business', label: 'Business', icon: Suitcase },
+    { id: 'members', label: 'Team Members', icon: UsersThree },
+    ...(canViewVerification
+      ? [{ id: 'verification', label: 'Verification', icon: BadgeCheck }]
+      : []),
+  ];
+
+  usePortalSubnav({
+    ariaLabel: 'Business, team members, and verification sections',
+    items: subnavItems,
+    activeId: activeSection,
+    onSelect: (id) =>
+      setSearchParams(
+        id === 'business' ? {} : { tab: id },
+        { replace: true },
+      ),
+  });
 
   const [loading, setLoading] = useState(!initialCached && Boolean(token));
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -157,7 +166,7 @@ export const OwnerOrganizationPage: React.FC = () => {
   const [savingMember, setSavingMember] = useState(false);
   const [revokingInviteId, setRevokingInviteId] = useState<string | null>(null);
 
-  useRouteLoadingGate(loading && activeSection === 'team');
+  useRouteLoadingGate(loading && activeSection !== 'verification');
 
   const loadAll = useCallback(
     async (force = false) => {
@@ -222,15 +231,15 @@ export const OwnerOrganizationPage: React.FC = () => {
     setOrgFormError(null);
 
     if (!name.trim()) {
-      setOrgFormError('Enter your company or business name.');
+      setOrgFormError('Enter your legal or full name.');
       return;
     }
     if (!displayName.trim()) {
-      setOrgFormError('Enter a public display name for guest listings.');
+      setOrgFormError('Enter a public name shown to guests.');
       return;
     }
     if (!contactEmail.trim() || !contactEmail.includes('@')) {
-      setOrgFormError('Enter a valid business contact email.');
+      setOrgFormError('Enter a valid contact email.');
       return;
     }
     if (contactPhone.trim() && !GHANA_E164.test(contactPhone.trim())) {
@@ -253,12 +262,12 @@ export const OwnerOrganizationPage: React.FC = () => {
       invalidateCache('owner:listings:');
       showToast({
         variant: 'success',
-        title: 'Company profile updated',
-        message: 'Your organisation details have been saved.',
+        title: 'Owner profile updated',
+        message: 'Your owner profile details have been saved.',
       });
     } catch (err) {
       const msg =
-        err instanceof ApiClientError ? err.message : 'Could not update company profile.';
+        err instanceof ApiClientError ? err.message : 'Could not update owner profile.';
       setOrgFormError(msg);
       showToast({ variant: 'error', title: 'Save failed', message: msg });
     } finally {
@@ -273,7 +282,7 @@ export const OwnerOrganizationPage: React.FC = () => {
 
     const trimmedEmail = inviteEmail.trim();
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setInviteError('Enter a valid staff email address.');
+      setInviteError('Enter a valid email address.');
       return;
     }
 
@@ -301,7 +310,7 @@ export const OwnerOrganizationPage: React.FC = () => {
       const msg =
         err instanceof ApiClientError
           ? err.message
-          : 'Unable to send staff invitation.';
+          : 'Unable to send invitation.';
       setInviteError(msg);
       showToast({ variant: 'error', title: 'Invitation failed', message: msg });
     } finally {
@@ -317,7 +326,7 @@ export const OwnerOrganizationPage: React.FC = () => {
       showToast({
         variant: 'success',
         title: 'Invite link copied',
-        message: 'Share this link securely with your invited staff member.',
+        message: 'Share this link securely with your invited team member.',
       });
     } catch {
       showToast({
@@ -367,15 +376,16 @@ export const OwnerOrganizationPage: React.FC = () => {
       setEditingMemberId(null);
       showToast({
         variant: 'success',
-        title: propertyIds.length === 0 ? 'All property access revoked' : 'Staff access updated',
+        title:
+          propertyIds.length === 0 ? 'All property access revoked' : 'Team member access updated',
         message:
           propertyIds.length === 0
-            ? 'This staff member no longer has access to any properties.'
+            ? 'This team member no longer has access to any properties.'
             : `Assigned ${propertyIds.length} ${propertyIds.length === 1 ? 'property' : 'properties'}.`,
       });
     } catch (err) {
       const msg =
-        err instanceof ApiClientError ? err.message : 'Unable to update staff access.';
+        err instanceof ApiClientError ? err.message : 'Unable to update team member access.';
       setMemberEditError(msg);
       showToast({ variant: 'error', title: 'Update failed', message: msg });
     } finally {
@@ -403,14 +413,14 @@ export const OwnerOrganizationPage: React.FC = () => {
     });
   };
 
-  if (loading && activeSection === 'team') {
+  if (loading && activeSection !== 'verification') {
     return <OwnerOrgSkeleton />;
   }
 
   if (loadError) {
     return (
       <div className="space-y-4 rounded-2xl border border-status-error-border bg-surface-card p-6">
-        <StatusBadge variant="error" label="Could not load organisation" />
+        <StatusBadge variant="error" label="Could not load owner profile" />
         <p className="text-body-2 text-earth/80">{loadError}</p>
         <button
           type="button"
@@ -439,7 +449,9 @@ export const OwnerOrganizationPage: React.FC = () => {
             >
               <BadgeCheck className="h-3.5 w-3.5 text-olive" weight="duotone" aria-hidden="true" />
               <span>
-                {org?.verificationStatus === 'NOT_SUBMITTED' ? 'Verify' : 'Verification'}
+                {org?.verificationStatus === 'NOT_SUBMITTED'
+                  ? 'Start verification'
+                  : 'View verification'}
               </span>
             </button>
           ) : null}
@@ -448,13 +460,11 @@ export const OwnerOrganizationPage: React.FC = () => {
 
       {activeSection === 'verification' ? (
         <OwnerVerificationPage />
-      ) : (
-        <>
-          <div className="grid grid-cols-1 gap-3.5 sm:gap-5 lg:grid-cols-12">
-        {/* Section 1: Company Card */}
+      ) : activeSection === 'business' ? (
+        /* Section 1: Business Details Card */
         <section
           aria-labelledby="company-profile-heading"
-          className="rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-5 lg:col-span-6"
+          className="max-w-3xl rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-5"
         >
           <div className="flex items-center gap-2">
             <Suitcase className="h-4 w-4 text-olive" weight="duotone" aria-hidden="true" />
@@ -462,7 +472,7 @@ export const OwnerOrganizationPage: React.FC = () => {
               id="company-profile-heading"
               className="font-display text-body-2 font-bold text-earth sm:text-body-1"
             >
-              Company
+              Business Details
             </h2>
           </div>
 
@@ -470,21 +480,21 @@ export const OwnerOrganizationPage: React.FC = () => {
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <FormField
                 id="org-legal-name"
-                label="Legal Name"
+                label="Legal or Full Name"
                 required
                 disabled={!canEditOrg || savingOrg}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Company name"
+                placeholder="Full name or business name"
               />
               <FormField
                 id="org-display-name"
-                label="Display Name"
+                label="Public Name"
                 required
                 disabled={!canEditOrg || savingOrg}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Public name"
+                placeholder="Shown to guests on listings"
               />
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -496,7 +506,7 @@ export const OwnerOrganizationPage: React.FC = () => {
                 disabled={!canEditOrg || savingOrg}
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
-                placeholder="bookings@company.gh"
+                placeholder="bookings@yourstay.gh"
               />
               <FormField
                 id="org-contact-phone"
@@ -524,35 +534,33 @@ export const OwnerOrganizationPage: React.FC = () => {
             </PermissionGate>
           </form>
         </section>
-
-        {/* Section 2: Invite Staff Card */}
-        <PermissionGate requiredPermissions={['org.staff.manage']}>
-          <section
-            aria-labelledby="invite-staff-heading"
-            className="rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-5 lg:col-span-6"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Send className="h-4 w-4 text-olive" weight="duotone" aria-hidden="true" />
-                <h2
-                  id="invite-staff-heading"
-                  className="font-display text-body-2 font-bold text-earth sm:text-body-1"
-                >
-                  Invite Staff
-                </h2>
-              </div>
-              <StatusBadge variant="info" label="Staff" />
+      ) : (
+        <div className="space-y-3.5 sm:space-y-4">
+          {/* Section 2: Invite a Team Member Card */}
+          <PermissionGate requiredPermissions={['org.staff.manage']}>
+            <section
+              aria-labelledby="invite-staff-heading"
+              className="rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-5"
+            >
+            <div className="flex items-center gap-2">
+              <Send className="h-4 w-4 text-olive" weight="duotone" aria-hidden="true" />
+              <h2
+                id="invite-staff-heading"
+                className="font-display text-body-2 font-bold text-earth sm:text-body-1"
+              >
+                Invite a Team Member
+              </h2>
             </div>
 
             <p className="mt-1 text-nano text-earth/65 sm:text-micro">
-              7-day single-use invite link.
+              Creates a private invite link (expires in 7 days).
             </p>
 
             <form onSubmit={handleSendInvite} className="mt-2.5 space-y-2.5 sm:mt-3 sm:space-y-3">
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <FormField
                   id="invite-staff-email"
-                  label="Staff Email"
+                  label="Email Address"
                   type="email"
                   required
                   disabled={sendingInvite}
@@ -562,11 +570,11 @@ export const OwnerOrganizationPage: React.FC = () => {
                 />
                 <FormField
                   id="invite-property-ids"
-                  label="Property IDs"
+                  label="Properties they can manage"
                   disabled={sendingInvite}
                   value={invitePropsInput}
                   onChange={(e) => setInvitePropsInput(e.target.value)}
-                  placeholder="Optional UUIDs"
+                  placeholder="Leave blank for all properties"
                 />
               </div>
 
@@ -608,9 +616,8 @@ export const OwnerOrganizationPage: React.FC = () => {
             ) : null}
           </section>
         </PermissionGate>
-      </div>
 
-      {/* Section 3: Members */}
+      {/* Section 3: Team Members */}
       <section
         aria-labelledby="team-members-heading"
         className="rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-5"
@@ -621,7 +628,7 @@ export const OwnerOrganizationPage: React.FC = () => {
             id="team-members-heading"
             className="font-display text-body-2 font-bold text-earth sm:text-body-1"
           >
-            Members ({members.length})
+            Team Members ({members.length})
           </h2>
         </div>
 
@@ -655,7 +662,9 @@ export const OwnerOrganizationPage: React.FC = () => {
                         <StatusBadge variant="info" label="Staff" />
                       )}
                       <span className="text-nano text-earth/60">
-                        {member.role === 'OWNER' ? 'All stays' : `${member.propertyIds.length} stays`}
+                        {member.role === 'OWNER'
+                          ? 'All properties'
+                          : `${member.propertyIds.length} ${member.propertyIds.length === 1 ? 'property' : 'properties'}`}
                       </span>
                     </div>
                     <p className="text-nano text-earth/60">
@@ -705,10 +714,10 @@ export const OwnerOrganizationPage: React.FC = () => {
                   <div className="mt-2.5 space-y-2 border-t border-border-subtle pt-2.5">
                     <FormField
                       id={`member-props-${member.userId}`}
-                      label="Property IDs"
+                      label="Properties they can manage"
                       value={memberPropsInput}
                       onChange={(e) => setMemberPropsInput(e.target.value)}
-                      placeholder="Comma-separated UUIDs"
+                      placeholder="Leave blank for all properties"
                     />
                     {memberEditError ? (
                       <InlineError
@@ -732,7 +741,7 @@ export const OwnerOrganizationPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Section 4: Invites */}
+      {/* Section 4: Pending Invites */}
       <PermissionGate requiredPermissions={['org.staff.manage']}>
         <section
           aria-labelledby="invitations-heading"
@@ -744,7 +753,7 @@ export const OwnerOrganizationPage: React.FC = () => {
               id="invitations-heading"
               className="font-display text-body-2 font-bold text-earth sm:text-body-1"
             >
-              Invites ({invitations.length})
+              Pending Invites ({invitations.length})
             </h2>
           </div>
 
@@ -772,7 +781,7 @@ export const OwnerOrganizationPage: React.FC = () => {
                           : `Expires ${formatAccraDateTime(inv.expiresAt)}`}
                         {' · '}
                         {inv.propertyIds.length}{' '}
-                        {inv.propertyIds.length === 1 ? 'stay' : 'stays'}
+                        {inv.propertyIds.length === 1 ? 'property' : 'properties'}
                       </p>
                     </div>
 
@@ -804,7 +813,7 @@ export const OwnerOrganizationPage: React.FC = () => {
           )}
         </section>
       </PermissionGate>
-        </>
+        </div>
       )}
     </div>
   );
