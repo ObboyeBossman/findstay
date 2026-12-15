@@ -914,16 +914,16 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                   aria-pressed={rightPanelOpen}
                   aria-label={rightPanelOpen ? 'Close side panel' : 'Open side panel'}
                   title={rightPanelOpen ? 'Close side panel' : 'Open side panel'}
-                  className={`fs-right-panel-shell hidden h-9 shrink-0 items-center justify-center overflow-hidden rounded-xl active:scale-95 lg:inline-flex ${
+                  className={`fs-right-panel-shell hidden h-10 shrink-0 items-center justify-center overflow-hidden rounded-xl active:scale-95 lg:inline-flex ${
                     hasRightPanel
                       ? rightPanelOpen
-                        ? 'ml-2 w-9 border border-earth/20 bg-surface-card text-earth opacity-100 shadow-sm hover:bg-surface-hover'
-                        : 'ml-2 w-9 border border-transparent text-earth/65 opacity-100 hover:bg-surface-card/80 hover:text-earth'
+                        ? 'ml-2 w-10 border border-earth/30 bg-surface-card text-earth opacity-100 shadow-sm hover:bg-surface-hover'
+                        : 'ml-2 w-10 border border-earth/25 bg-surface-card text-earth opacity-100 shadow-sm hover:bg-surface-hover'
                       : 'pointer-events-none ml-0 w-0 border-0 opacity-0'
                   }`}
                 >
                   <PanelRight
-                    className="h-4 w-4 shrink-0"
+                    className="h-5 w-5 shrink-0"
                     weight={rightPanelOpen ? 'duotone' : 'regular'}
                     aria-hidden="true"
                   />

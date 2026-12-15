@@ -1,15 +1,19 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../features/identity/AuthContext';
+import { scrollPageToTop } from '../lib/scroll';
+import { BrandMark } from './BrandMark';
 import {
   Bell,
   Heart,
+  Home,
   LogIn,
   LogOut,
   MessageCircle,
   Settings,
   type LucideIcon,
 } from './icons';
+import { useMarketplaceSidebar } from './portalPanelStore';
 import { useToast } from './ui';
 
 interface MarketplaceSidebarProps {
@@ -31,6 +35,7 @@ interface SidebarNavRow {
  */
 export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface = 'warm' }) => {
   const { session, hasPermission, signOut } = useAuth();
+  const { sidebarOpen } = useMarketplaceSidebar();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -47,6 +52,7 @@ export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface 
       id: 'accommodation',
       label: 'Accommodation',
       items: [
+        { id: 'home', label: 'Home', icon: Home, to: '/' },
         { id: 'wishlists', label: 'Wishlists', icon: Heart, to: '/wishlists' },
         {
           id: 'messages',
@@ -98,11 +104,30 @@ export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface 
   };
 
   return (
-    <aside
-      aria-label="Account and navigation menu"
-      className="fs-sidebar-panel sticky top-topbar z-raised hidden w-52 shrink-0 self-start overflow-hidden pb-5 pt-4 md:top-navbar md:flex md:flex-col"
+    <div
+      aria-hidden={!sidebarOpen}
+      className={`fs-right-panel-shell sticky top-0 z-raised hidden shrink-0 self-start overflow-hidden md:block ${
+        sidebarOpen
+          ? 'w-52 translate-x-0 opacity-100'
+          : 'pointer-events-none w-0 -translate-x-4 opacity-0'
+      }`}
     >
-      <nav aria-label="Sidebar menu" className="flex min-h-0 flex-1 flex-col">
+      <aside
+        aria-label="Account and navigation menu"
+        className="fs-warm-section fs-portal-rail flex w-52 flex-col overflow-hidden"
+      >
+        <div
+          className="flex h-navbar shrink-0 items-center px-4"
+          onClick={() => {
+            if (pathname === '/') {
+              scrollPageToTop();
+            }
+          }}
+        >
+          <BrandMark />
+        </div>
+
+        <nav aria-label="Sidebar menu" className="flex min-h-0 flex-1 flex-col px-3 pb-5 pt-3">
         <div className="min-h-0 overflow-y-auto pr-1">
           {sections.map((section, idx) => (
             <div
@@ -170,5 +195,6 @@ export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface 
         </div>
       </nav>
     </aside>
+    </div>
   );
 };

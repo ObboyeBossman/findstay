@@ -538,6 +538,19 @@ export const ProfilePage: React.FC = () => {
                     <ExternalLink className="h-3.5 w-3.5 text-earth/60" aria-hidden="true" />
                   </Link>
                 </div>
+              ) : canUpgradeToOwner ? (
+                <div className="mt-6 border-t border-border-subtle pt-4">
+                  <button
+                    type="button"
+                    disabled={upgradingToOwner}
+                    aria-busy={upgradingToOwner}
+                    onClick={() => void handleBecomeOwner()}
+                    className="inline-flex min-h-touch w-full items-center justify-between rounded-xl bg-status-info-fg px-3.5 py-2.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90 disabled:opacity-50"
+                  >
+                    <span>{upgradingToOwner ? 'Activating…' : 'Become an owner'}</span>
+                    <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  </button>
+                </div>
               ) : null}
             </aside>
           ) : null}
@@ -809,10 +822,10 @@ export const ProfilePage: React.FC = () => {
                         disabled={upgradingToOwner}
                         aria-busy={upgradingToOwner}
                         onClick={() => void handleBecomeOwner()}
-                        className="inline-flex items-center gap-2 rounded-full bg-olive px-5 py-2.5 text-body-2 font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
+                        className="inline-flex items-center gap-2 rounded-full bg-status-info-fg px-5 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90 disabled:opacity-50"
                       >
                         <Building2 className="h-4 w-4" aria-hidden="true" />
-                        <span>{upgradingToOwner ? 'Activating…' : 'Become owner'}</span>
+                        <span>{upgradingToOwner ? 'Activating…' : 'Become an owner'}</span>
                       </button>
                     </div>
                   </div>

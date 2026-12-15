@@ -216,6 +216,42 @@ export const MenuTwoLine: LucideIcon = ({ className, ...props }) => (
 );
 export const PauseCircle = withPhosphorWeight(PhosphorPauseCircle);
 
+/** Minimal left-hand sidebar toggle icon matching the prototype right-panel icon. */
+export const PanelLeft: LucideIcon = ({ className, weight, ...props }) => (
+  <svg
+    viewBox="0 0 256 256"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    {...props}
+  >
+    {weight === 'duotone' ? (
+      <path
+        d="M98 44H74C53.0132 44 36 61.0132 36 82V174C36 194.987 53.0132 212 74 212H98V44Z"
+        fill="currentColor"
+        fillOpacity="0.16"
+      />
+    ) : null}
+    <rect
+      x="36"
+      y="44"
+      width="184"
+      height="168"
+      rx="38"
+      stroke="currentColor"
+      strokeWidth="18"
+    />
+    <line
+      x1="98"
+      y1="44"
+      x2="98"
+      y2="212"
+      stroke="currentColor"
+      strokeWidth="18"
+    />
+  </svg>
+);
+
 /** Minimal right-hand side-panel toggle icon styled like the prototype toolbar. */
 export const PanelRight: LucideIcon = ({ className, weight, ...props }) => (
   <svg

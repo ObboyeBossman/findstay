@@ -17,6 +17,7 @@ import {
   LogOut,
   MapPin,
   MenuTwoLine,
+  PanelLeft,
   Search,
   Settings,
   ShieldCheck,
@@ -35,6 +36,7 @@ import {
 import { useAuth } from '../features/identity/AuthContext';
 import { useBecomeHost } from '../features/identity/useBecomeHost';
 import { scrollPageToTop } from '../lib/scroll';
+import { useMarketplaceSidebar } from './portalPanelStore';
 import { fetchPublicProperties } from '../features/listing/api';
 import {
   filterPublicListings,
@@ -169,6 +171,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
     hasPermission,
     signOut,
   } = useAuth();
+  const { sidebarOpen, toggleSidebar } = useMarketplaceSidebar();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -474,16 +477,41 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
     >
       {/* Row 1: Brand Left + Centered Compact Search Bar + Trailing Controls */}
       <div className="fs-navbar-row relative mx-auto w-full max-w-8xl items-center gap-2 px-3 sm:gap-5 sm:px-6 lg:px-8">
-        {/* Left: FindStay Brand (scrolls to top when on `/`) */}
-        <div
-          className="shrink-0"
-          onClick={() => {
-            if (isExploreView) {
-              scrollPageToTop();
-            }
-          }}
-        >
-          <BrandMark tone={isDark ? 'dark' : 'light'} />
+        {/* Left: Mobile Brand (< md) + Desktop Sidebar Toggle (FindStay lives in sidebar on md+) */}
+        <div className="flex shrink-0 items-center gap-2">
+          <div
+            onClick={() => {
+              if (isExploreView) {
+                scrollPageToTop();
+              }
+            }}
+            className="md:hidden"
+          >
+            <BrandMark tone={isDark ? 'dark' : 'light'} />
+          </div>
+
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-pressed={sidebarOpen}
+            aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+            title={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+            className={`fs-right-panel-shell hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm active:scale-95 md:inline-flex ${
+              sidebarOpen
+                ? isDark
+                  ? 'border border-on-brand/35 bg-on-brand/20 text-on-brand hover:bg-on-brand/25'
+                  : 'border border-earth/30 bg-surface-card text-earth hover:bg-surface-hover'
+                : isDark
+                  ? 'border border-on-brand/25 bg-olive text-on-brand hover:bg-on-brand/15'
+                  : 'border border-earth/25 bg-surface-card text-earth hover:bg-surface-hover'
+            }`}
+          >
+            <PanelLeft
+              className="h-5 w-5 shrink-0"
+              weight={sidebarOpen ? 'duotone' : 'regular'}
+              aria-hidden="true"
+            />
+          </button>
         </div>
 
         {/* Center: Stretched Search Bar (dedicated Search popover; filter button moved outside) */}

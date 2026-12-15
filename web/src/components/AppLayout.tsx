@@ -46,19 +46,18 @@ export const AppLayout: React.FC = () => {
 
   return (
     <div
-      className={`relative flex min-h-screen w-full flex-col overflow-x-clip text-earth ${
+      className={`relative flex min-h-screen w-full overflow-x-clip text-earth ${
         isWarmMarketplace ? 'fs-warm-section' : 'bg-canvas'
       }`}
     >
-      <MarketplaceNavbar surface={navbarSurface} />
+      <MarketplaceSidebar surface={navbarSurface} />
 
-      <div className="mx-auto flex w-full max-w-8xl flex-1 items-start gap-0 px-3 sm:px-6 md:gap-6 lg:gap-8 lg:px-8">
-        <MarketplaceSidebar surface={navbarSurface} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <MarketplaceNavbar surface={navbarSurface} />
+
         <main
-          className={`relative self-stretch ${
-            isWarmMarketplace
-              ? 'min-w-0 flex-1'
-              : 'min-w-0 flex-1 py-4 pb-24 sm:py-6 sm:pb-8'
+          className={`relative mx-auto w-full max-w-8xl flex-1 px-3 sm:px-6 lg:px-8 ${
+            isWarmMarketplace ? 'min-w-0' : 'min-w-0 py-4 pb-24 sm:py-6 sm:pb-8'
           }`}
         >
           <ScopedRouteLoader
