@@ -8,6 +8,7 @@ import {
   Send,
   Trash2,
   Users,
+  X,
 } from '../../components/icons';
 import { InlineError, SkeletonCard, useToast } from '../../components/ui';
 import { invalidateCache } from '../../lib/resourceCache';
@@ -118,7 +119,7 @@ const ORDER: StepPageId[] = STEPS.flatMap(pagesOf);
 
 const COPY: Record<StepPageId, [string, string]> = {
   name: ['What is your property called?', 'Guests will see this name in search results.'],
-  accommodation: ['What kind of place is it?', 'Choose the accommodation type and bedroom count.'],
+  accommodation: ['What kind of place is it?', ''],
   location: ['Where is it located?', 'Add the town and address so guests can find you.'],
   settings: ['Set your house rules', 'Add a description, check-in times, rules and amenities.'],
   rooms: ['Add your rooms & pricing', 'Add each room and set a nightly rate in GH₵.'],
@@ -126,7 +127,37 @@ const COPY: Record<StepPageId, [string, string]> = {
   review: ['Review & finish', 'Check everything before you save or submit.'],
 };
 
-const BEDROOMS = ['Studio', '1', '2', '3', '4'];
+const BEDROOM_OPTIONS: ReadonlyArray<{
+  value: string;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: 'Studio',
+    label: 'Studio',
+    description: 'Open-plan living and sleeping space with no separate bedroom',
+  },
+  {
+    value: '1',
+    label: '1 Bedroom',
+    description: 'One private bedroom for solo guests or couples',
+  },
+  {
+    value: '2',
+    label: '2 Bedrooms',
+    description: 'Two separate bedrooms for families or small groups',
+  },
+  {
+    value: '3',
+    label: '3 Bedrooms',
+    description: 'Three private bedrooms for larger families or groups',
+  },
+  {
+    value: '4',
+    label: '4+ Bedrooms',
+    description: 'Four or more bedrooms for big group stays or retreats',
+  },
+];
 const QUICK_RULES = [
   'No smoking',
   'No parties or events',
@@ -137,20 +168,29 @@ const QUICK_RULES = [
 
 function getAccommodationHint(code: string): string {
   const upper = code.toUpperCase();
-  if (upper.includes('HOUSE') || upper.includes('VILLA')) {
-    return 'Full private home with outdoor space';
+  if (upper.includes('ONE_BEDROOM') || upper.includes('1_BEDROOM')) {
+    return 'Private apartment with one separate bedroom & kitchen';
   }
-  if (upper.includes('APARTMENT') || upper.includes('STUDIO')) {
-    return 'Self-contained living space & kitchenette';
+  if (upper.includes('TWO_BEDROOM') || upper.includes('2_BEDROOM')) {
+    return 'Spacious apartment with two bedrooms & living area';
+  }
+  if (upper.includes('STUDIO')) {
+    return 'Open-plan single space with sleeping & kitchenette';
   }
   if (upper.includes('SUITE')) {
-    return 'Spacious private suite with lounge area';
+    return 'Spacious private suite with sleeping & lounge areas';
+  }
+  if (upper.includes('HOUSE') || upper.includes('VILLA')) {
+    return 'Entire standalone home with private living & outdoor space';
   }
   if (upper.includes('DOUBLE')) {
-    return 'Comfortable private room for two';
+    return 'Comfortable private room furnished with a double bed';
   }
   if (upper.includes('SINGLE')) {
-    return 'Cozy private room for solo stays';
+    return 'Cozy private room set up for one guest';
+  }
+  if (upper.includes('APARTMENT')) {
+    return 'Self-contained private apartment with kitchen access';
   }
   return 'Welcoming private guest accommodation';
 }
@@ -281,6 +321,48 @@ const AccommodationCardIllustration: React.FC<{ code: string; active: boolean }>
   );
 };
 
+const BedroomIllustration: React.FC<{ active: boolean }> = ({ active }) => {
+  const accentFill = active ? 'fill-surface-card' : 'fill-status-info-border';
+  return (
+    <svg viewBox="0 0 64 52" fill="none" aria-hidden="true" className="h-10 w-12 shrink-0">
+      <path d="M8 44H56" className="stroke-earth" strokeWidth="1.6" strokeLinecap="round" />
+      <path
+        d="M15 44V19C15 17.3 16.3 16 18 16H46C47.7 16 49 17.3 49 19V44"
+        className="fill-surface-card stroke-earth"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <rect
+        x="19"
+        y="21"
+        width="11"
+        height="7"
+        rx="2.5"
+        className={`${accentFill} stroke-earth`}
+        strokeWidth="1.5"
+      />
+      <rect
+        x="34"
+        y="21"
+        width="11"
+        height="7"
+        rx="2.5"
+        className={`${accentFill} stroke-earth`}
+        strokeWidth="1.5"
+      />
+      <rect
+        x="12"
+        y="30"
+        width="40"
+        height="14"
+        rx="3"
+        className={`${accentFill} stroke-earth`}
+        strokeWidth="1.6"
+      />
+    </svg>
+  );
+};
+
 const formatClock = (value: string): string => {
   const [hRaw, mRaw] = value.split(':').map(Number);
   const h = Number.isFinite(hRaw) ? hRaw : 14;
@@ -361,6 +443,47 @@ export const PropertySetupJourneyPage: React.FC = () => {
   const [discarding, setDiscarding] = useState(false);
   const [roadmapScrolling, setRoadmapScrolling] = useState(false);
   const roadmapScrollTimerRef = useRef<number | null>(null);
+  const [activePicker, setActivePicker] = useState<'type' | 'bedrooms' | null>(null);
+  const [closingPicker, setClosingPicker] = useState(false);
+  const pickerTimerRef = useRef<number | null>(null);
+
+  const openPickerModal = useCallback((kind: 'type' | 'bedrooms') => {
+    if (pickerTimerRef.current !== null) {
+      window.clearTimeout(pickerTimerRef.current);
+      pickerTimerRef.current = null;
+    }
+    setClosingPicker(false);
+    setActivePicker(kind);
+  }, []);
+
+  const closePickerModal = useCallback(() => {
+    if (closingPicker) return;
+    setClosingPicker(true);
+    pickerTimerRef.current = window.setTimeout(() => {
+      pickerTimerRef.current = null;
+      setActivePicker(null);
+      setClosingPicker(false);
+    }, 180);
+  }, [closingPicker]);
+
+  useEffect(() => {
+    if (!activePicker) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closePickerModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activePicker, closePickerModal]);
+
+  useEffect(() => {
+    return () => {
+      if (pickerTimerRef.current !== null) {
+        window.clearTimeout(pickerTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleRoadmapScroll = useCallback(() => {
     setRoadmapScrolling(true);
@@ -411,7 +534,6 @@ export const PropertySetupJourneyPage: React.FC = () => {
         setReference(refData);
         setVerificationStatus(orgProfile?.verificationStatus ?? 'NOT_SUBMITTED');
 
-        const defaultType = refData.accommodationTypes[0]?.code ?? 'SUITE';
         const cached = readLocalPropertyDraft(userId);
         const remoteDraftSummary = propsList.find((p) => p.status === 'DRAFT') ?? null;
 
@@ -424,7 +546,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
           if (!active) return;
           setDraft({
             ...cached,
-            accommodationTypeCode: cached.accommodationTypeCode || defaultType,
+            accommodationTypeCode: cached.accommodationTypeCode || '',
             remotePropertyId: detail?.id ?? cached.remotePropertyId ?? null,
           });
           setRemoteUnits(detail?.units ?? []);
@@ -438,7 +560,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
           setManagedPhotos(toManagedPhotos(detail.photos ?? []));
           writeLocalPropertyDraft(userId, resumed);
         } else {
-          setDraft(createEmptyPropertySetupDraft(defaultType));
+          setDraft(createEmptyPropertySetupDraft(''));
           setRemoteUnits([]);
           setManagedPhotos([]);
         }
@@ -788,12 +910,19 @@ export const PropertySetupJourneyPage: React.FC = () => {
     }
   };
 
-  const selectedTypeName = useMemo(() => {
-    const found = reference?.accommodationTypes.find(
-      (t) => t.code === draft.accommodationTypeCode,
-    );
-    return found?.name ?? draft.accommodationTypeCode;
-  }, [draft.accommodationTypeCode, reference?.accommodationTypes]);
+  const selectedType = useMemo(
+    () =>
+      reference?.accommodationTypes.find(
+        (t) => t.code === draft.accommodationTypeCode,
+      ) ?? null,
+    [draft.accommodationTypeCode, reference?.accommodationTypes],
+  );
+  const selectedTypeName = selectedType?.name ?? draft.accommodationTypeCode;
+
+  const selectedBedroom = useMemo(
+    () => BEDROOM_OPTIONS.find((opt) => opt.value === draft.bedrooms) ?? null,
+    [draft.bedrooms],
+  );
 
   const selectedAreaName = useMemo(() => {
     const found = reference?.areas.find((a) => a.id === draft.areaId);
@@ -804,7 +933,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
 
   const isDone: Record<StepPageId, boolean> = {
     name: Boolean(draft.name.trim()),
-    accommodation: Boolean(draft.accommodationTypeCode),
+    accommodation: Boolean(draft.accommodationTypeCode && draft.bedrooms),
     location: Boolean(draft.town.trim() && draft.areaId && draft.address.trim()),
     settings: Boolean(draft.description.trim() && compiledRulesText),
     rooms: remoteUnits.length + draft.pendingUnits.length > 0,
@@ -847,13 +976,14 @@ export const PropertySetupJourneyPage: React.FC = () => {
         list: [],
       },
       accommodation: {
-        text: selectedTypeName
-          ? [
-              `${
-                draft.bedrooms === 'Studio' ? 'Studio' : `${draft.bedrooms}-Bedroom`
-              } ${selectedTypeName}`,
-            ]
-          : [],
+        text:
+          selectedTypeName && selectedBedroom
+            ? [`${selectedTypeName} · ${selectedBedroom.label}`]
+            : selectedTypeName
+              ? [selectedTypeName]
+              : selectedBedroom
+                ? [selectedBedroom.label]
+                : [],
         list: [],
       },
       location: {
@@ -892,7 +1022,6 @@ export const PropertySetupJourneyPage: React.FC = () => {
   }, [
     draft.address,
     draft.amenityCodes.length,
-    draft.bedrooms,
     draft.checkin,
     draft.checkout,
     draft.description,
@@ -904,6 +1033,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
     managedPhotos,
     remoteUnits,
     selectedAreaName,
+    selectedBedroom,
     selectedTypeName,
   ]);
 
@@ -995,7 +1125,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
               <h1 className="font-sans text-heading-4 font-semibold tracking-tight text-earth sm:text-heading-3">
                 {title}
               </h1>
-              <p className="mt-3 text-body-2 text-earth/65">{subtitle}</p>
+              {subtitle ? <p className="mt-3 text-body-2 text-earth/65">{subtitle}</p> : null}
             </div>
 
             {saveError ? <InlineError id="setup-save-error" message={saveError} /> : null}
@@ -1016,88 +1146,120 @@ export const PropertySetupJourneyPage: React.FC = () => {
             ) : null}
 
             {page === 'accommodation' ? (
-              <div className="space-y-5">
-                <div>
-                  <span className="mb-2.5 block text-caption font-medium text-earth/75">
-                    Type
-                  </span>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {(reference?.accommodationTypes ?? []).map((type) => {
-                      const isSelected = draft.accommodationTypeCode === type.code;
-                      return (
-                        <button
-                          key={type.id}
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() =>
-                            updateDraft((prev) => ({
-                              ...prev,
-                              accommodationTypeCode: type.code,
-                            }))
-                          }
-                          className={`group relative flex items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
-                            isSelected
-                              ? 'border-status-info-border bg-status-info-border text-earth shadow-md'
-                              : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-status-info-border/80 hover:shadow-md'
-                          }`}
-                        >
-                          <AccommodationCardIllustration code={type.code} active={isSelected} />
-
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate font-sans text-caption font-semibold text-earth">
-                              {type.name}
-                            </p>
-                            <p
-                              className={`mt-0.5 line-clamp-1 text-micro ${
-                                isSelected ? 'text-earth/85' : 'text-earth/60'
-                              }`}
-                            >
-                              {getAccommodationHint(type.code)}
-                            </p>
-                          </div>
-
-                          <span
-                            aria-hidden="true"
-                            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                              isSelected
-                                ? 'border-earth bg-earth text-on-brand'
-                                : 'border-border-subtle bg-surface-card'
-                            }`}
-                          >
-                            {isSelected ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
-                          </span>
-                        </button>
-                      );
-                    })}
+              <div className="space-y-7">
+                {/* 1. Accommodation type tile + Change button */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-ui-title font-medium text-earth">
+                      1. Choose the accommodation type
+                    </span>
+                    {selectedType ? (
+                      <button
+                        type="button"
+                        onClick={() => openPickerModal('type')}
+                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                      >
+                        Change
+                      </button>
+                    ) : null}
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openPickerModal('type')}
+                    className={`group relative flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition-all sm:p-5 ${
+                      selectedType
+                        ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/30 hover:shadow-md'
+                        : 'border-dashed border-earth/25 bg-surface-muted/45 text-earth hover:border-earth/45 hover:bg-surface-hover'
+                    }`}
+                  >
+                    <div className={selectedType ? '' : 'opacity-60'}>
+                      <AccommodationCardIllustration
+                        code={selectedType?.code ?? 'SUITE'}
+                        active={false}
+                      />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="font-sans text-subtitle font-semibold text-earth">
+                        {selectedType
+                          ? selectedType.name
+                          : 'Click here to select accommodation type'}
+                      </p>
+                      <p className="mt-1 text-body-2 leading-snug text-earth/70">
+                        {selectedType
+                          ? getAccommodationHint(selectedType.code)
+                          : 'Choose from apartment, house, studio, suite, or private room'}
+                      </p>
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                        selectedType
+                          ? 'border-status-info-fg/25 bg-status-info-bg text-status-info-fg'
+                          : 'border-border-subtle bg-surface-card'
+                      }`}
+                    >
+                      {selectedType ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+                    </span>
+                  </button>
                 </div>
 
-                <div>
-                  <span className="mb-2.5 block text-caption font-medium text-earth/75">
-                    Bedrooms
-                  </span>
-                  <div className="grid grid-cols-5 gap-2">
-                    {BEDROOMS.map((count) => {
-                      const isSelected = draft.bedrooms === count;
-                      return (
-                        <button
-                          key={count}
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() =>
-                            updateDraft((prev) => ({ ...prev, bedrooms: count }))
-                          }
-                          className={`relative flex min-h-touch items-center justify-center rounded-2xl border px-2 py-2.5 text-caption font-semibold transition-all ${
-                            isSelected
-                              ? 'border-status-info-border bg-status-info-border text-earth shadow-md'
-                              : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-status-info-border/80 hover:shadow-md'
-                          }`}
-                        >
-                          <span>{count}</span>
-                        </button>
-                      );
-                    })}
+                {/* 2. Bedroom count tile + Change button */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-ui-title font-medium text-earth">
+                      2. Choose the number of bedrooms
+                    </span>
+                    {selectedBedroom ? (
+                      <button
+                        type="button"
+                        onClick={() => openPickerModal('bedrooms')}
+                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                      >
+                        Change
+                      </button>
+                    ) : null}
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openPickerModal('bedrooms')}
+                    className={`group relative flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition-all sm:p-5 ${
+                      selectedBedroom
+                        ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/30 hover:shadow-md'
+                        : 'border-dashed border-earth/25 bg-surface-muted/45 text-earth hover:border-earth/45 hover:bg-surface-hover'
+                    }`}
+                  >
+                    <div className={selectedBedroom ? '' : 'opacity-60'}>
+                      <BedroomIllustration active={false} />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="font-sans text-subtitle font-semibold text-earth">
+                        {selectedBedroom
+                          ? selectedBedroom.label
+                          : 'Click here to select number of bedrooms'}
+                      </p>
+                      <p className="mt-1 text-body-2 leading-snug text-earth/70">
+                        {selectedBedroom
+                          ? selectedBedroom.description
+                          : 'Pick studio or the number of private bedrooms available to guests'}
+                      </p>
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                        selectedBedroom
+                          ? 'border-status-info-fg/25 bg-status-info-bg text-status-info-fg'
+                          : 'border-border-subtle bg-surface-card'
+                      }`}
+                    >
+                      {selectedBedroom ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+                    </span>
+                  </button>
                 </div>
               </div>
             ) : null}
@@ -1687,6 +1849,143 @@ export const PropertySetupJourneyPage: React.FC = () => {
           </div>
         </div>
       </aside>
+
+      {/* Accommodation Type / Bedroom Count Selection Popup Modal */}
+      {activePicker ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="property-picker-dialog-title"
+          onClick={() => closePickerModal()}
+          className={`fs-modal-backdrop fixed inset-0 z-top flex items-center justify-center bg-earth/45 p-3 backdrop-blur sm:p-4 ${
+            closingPicker ? 'is-closing' : ''
+          }`}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`fs-modal-panel relative flex max-h-full w-full max-w-sm flex-col overflow-hidden rounded-3xl border border-border-subtle bg-ivory p-4 text-earth shadow-2xl sm:max-w-2xl sm:p-6 ${
+              closingPicker ? 'is-closing' : ''
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => closePickerModal()}
+              aria-label="Close selection dialog"
+              className="absolute right-3.5 top-3.5 inline-flex h-7 w-7 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth/75 transition-colors hover:border-earth hover:bg-surface-hover hover:text-earth"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+
+            <div className="px-6 pt-1 text-center">
+              <h2
+                id="property-picker-dialog-title"
+                className="font-sans text-subtitle font-medium tracking-normal text-earth sm:text-heading-5"
+              >
+                {activePicker === 'type'
+                  ? 'Select accommodation type'
+                  : 'Select number of bedrooms'}
+              </h2>
+              <p className="mt-1 text-caption text-earth/65 sm:text-body-2">
+                {activePicker === 'type'
+                  ? 'Choose the type of stay that best matches your property.'
+                  : 'Choose how many private bedrooms guests will have access to.'}
+              </p>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+              {activePicker === 'type'
+                ? (reference?.accommodationTypes ?? []).map((type) => {
+                    const isSelected = draft.accommodationTypeCode === type.code;
+                    return (
+                      <button
+                        key={type.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          updateDraft((prev) => ({
+                            ...prev,
+                            accommodationTypeCode: type.code,
+                          }));
+                          closePickerModal();
+                        }}
+                        className={`group relative flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all ${
+                          isSelected
+                            ? 'border-status-info-fg bg-status-info-bg text-earth shadow-sm'
+                            : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/35 hover:shadow-md'
+                        }`}
+                      >
+                        <AccommodationCardIllustration code={type.code} active={false} />
+
+                        <div className="min-w-0 flex-1">
+                          <p className="font-sans text-ui-title font-semibold text-earth">
+                            {type.name}
+                          </p>
+                          <p className="mt-1 text-body-2 leading-snug text-earth/70">
+                            {getAccommodationHint(type.code)}
+                          </p>
+                        </div>
+
+                        <span
+                          aria-hidden="true"
+                          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                            isSelected
+                              ? 'border-status-info-fg bg-status-info-fg text-on-brand'
+                              : 'border-border-subtle bg-surface-card'
+                          }`}
+                        >
+                          {isSelected ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
+                        </span>
+                      </button>
+                    );
+                  })
+                : BEDROOM_OPTIONS.map((opt) => {
+                    const isSelected = draft.bedrooms === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          updateDraft((prev) => ({
+                            ...prev,
+                            bedrooms: opt.value,
+                          }));
+                          closePickerModal();
+                        }}
+                        className={`group relative flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all ${
+                          isSelected
+                            ? 'border-status-info-fg bg-status-info-bg text-earth shadow-sm'
+                            : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/35 hover:shadow-md'
+                        }`}
+                      >
+                        <BedroomIllustration active={false} />
+
+                        <div className="min-w-0 flex-1">
+                          <p className="font-sans text-ui-title font-semibold text-earth">
+                            {opt.label}
+                          </p>
+                          <p className="mt-1 text-body-2 leading-snug text-earth/70">
+                            {opt.description}
+                          </p>
+                        </div>
+
+                        <span
+                          aria-hidden="true"
+                          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                            isSelected
+                              ? 'border-status-info-fg bg-status-info-fg text-on-brand'
+                              : 'border-border-subtle bg-surface-card'
+                          }`}
+                        >
+                          {isSelected ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
+                        </span>
+                      </button>
+                    );
+                  })}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 };

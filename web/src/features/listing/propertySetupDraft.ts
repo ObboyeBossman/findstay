@@ -33,21 +33,22 @@ export interface LocalPropertySetupDraft {
   updatedAt: string;
 }
 
-const KEY_PREFIX = 'findstay:property_setup_draft:';
+const LEGACY_KEY_PREFIX = 'findstay:property_setup_draft:';
+const KEY_PREFIX = 'findstay:property_setup_draft_v2:';
 
 function draftStorageKey(userId: string): string {
   return `${KEY_PREFIX}${userId}`;
 }
 
 export function createEmptyPropertySetupDraft(
-  defaultTypeCode = 'SUITE',
+  defaultTypeCode = '',
 ): LocalPropertySetupDraft {
   return {
     remotePropertyId: null,
     currentStep: 0,
     name: '',
     accommodationTypeCode: defaultTypeCode,
-    bedrooms: '1',
+    bedrooms: '',
     town: 'Takoradi',
     areaId: '',
     address: '',
@@ -83,8 +84,8 @@ export function readLocalPropertyDraft(
       accommodationTypeCode:
         typeof parsed.accommodationTypeCode === 'string'
           ? parsed.accommodationTypeCode
-          : 'SUITE',
-      bedrooms: typeof parsed.bedrooms === 'string' ? parsed.bedrooms : '1',
+          : '',
+      bedrooms: typeof parsed.bedrooms === 'string' ? parsed.bedrooms : '',
       town: typeof parsed.town === 'string' ? parsed.town : 'Takoradi',
       areaId: typeof parsed.areaId === 'string' ? parsed.areaId : '',
       address: typeof parsed.address === 'string' ? parsed.address : '',
@@ -128,6 +129,7 @@ export function clearLocalPropertyDraft(userId?: string | null): void {
   if (!userId || typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(draftStorageKey(userId));
+    window.localStorage.removeItem(`${LEGACY_KEY_PREFIX}${userId}`);
     window.dispatchEvent(new CustomEvent(PROPERTY_DRAFT_CHANGED_EVENT));
   } catch {
     // Ignore storage removal errors cleanly.
@@ -141,6 +143,8 @@ export function hasLocalDraftContent(
   return Boolean(
     draft.remotePropertyId ||
       draft.name.trim() ||
+      draft.accommodationTypeCode ||
+      draft.bedrooms ||
       draft.areaId ||
       draft.address.trim() ||
       draft.latitude.trim() ||
@@ -182,8 +186,8 @@ export function toDraftFromRemoteDetail(
     remotePropertyId: detail.id,
     currentStep: stepOverride ?? computeResumeStepFromRemote(detail),
     name: detail.name,
-    accommodationTypeCode: detail.accommodationTypeCode ?? 'SUITE',
-    bedrooms: '1',
+    accommodationTypeCode: detail.accommodationTypeCode ?? '',
+    bedrooms: '',
     town: detail.town || 'Takoradi',
     areaId: detail.areaId ?? '',
     address: detail.address ?? '',
