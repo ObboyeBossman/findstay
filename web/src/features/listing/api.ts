@@ -1,5 +1,4 @@
 import { apiFetch } from '../../lib/api';
-import { DEMO_MOCK_LISTINGS, findDemoPropertyDetail } from './demoStays';
 import type {
   CatalogReferenceResponse,
   CreatePropertyPayload,
@@ -26,7 +25,7 @@ export interface PublicPropertyQuery {
   maxPesewas?: number;
 }
 
-export async function fetchPublicProperties(
+export function fetchPublicProperties(
   query: PublicPropertyQuery = {},
 ): Promise<PublicListingProjection[]> {
   const params = new URLSearchParams();
@@ -35,32 +34,12 @@ export async function fetchPublicProperties(
   if (typeof query.minPesewas === 'number') params.set('minPesewas', String(query.minPesewas));
   if (typeof query.maxPesewas === 'number') params.set('maxPesewas', String(query.maxPesewas));
   const suffix = params.toString() ? `?${params.toString()}` : '';
-
-  let apiItems: PublicListingProjection[] = [];
-  try {
-    apiItems = await apiFetch<PublicListingProjection[]>(`/properties${suffix}`);
-  } catch {
-    // Allow demo preview stays to still render if backend API is temporarily unavailable
-  }
-
-  const demoMatches = DEMO_MOCK_LISTINGS.filter((item) => {
-    if (query.town && item.town.toLowerCase() !== query.town.toLowerCase()) return false;
-    if (query.area && item.areaName?.toLowerCase() !== query.area.toLowerCase()) return false;
-    if (typeof query.minPesewas === 'number' && item.fromPricePesewas < query.minPesewas) return false;
-    if (typeof query.maxPesewas === 'number' && item.fromPricePesewas > query.maxPesewas) return false;
-    return true;
-  });
-
-  return [...apiItems, ...demoMatches];
+  return apiFetch<PublicListingProjection[]>(`/properties${suffix}`);
 }
 
 export function fetchPublicPropertyDetail(
   propertyId: string,
 ): Promise<PublicPropertyDetailResponse> {
-  const demo = findDemoPropertyDetail(propertyId);
-  if (demo) {
-    return Promise.resolve(demo);
-  }
   return apiFetch<PublicPropertyDetailResponse>(
     `/properties/${encodeURIComponent(propertyId)}`,
   );

@@ -198,6 +198,9 @@ class R2S3StorageUrlSigner implements StorageUrlSigner, AutoCloseable {
 
     @Override
     public String resolvePublicUrl(String storageKey) {
+        if (storageKey != null && (storageKey.startsWith("https://") || storageKey.startsWith("http://"))) {
+            return storageKey;
+        }
         String base = properties.getPublicCdnUrl();
         if (base == null || base.isBlank()) {
             base = properties.getEndpoint().replaceAll("/+$", "") + "/" + properties.getPublicBucket();
@@ -296,6 +299,9 @@ class LocalStubStorageUrlSigner implements StorageUrlSigner {
 
     @Override
     public String resolvePublicUrl(String storageKey) {
+        if (storageKey != null && (storageKey.startsWith("https://") || storageKey.startsWith("http://"))) {
+            return storageKey;
+        }
         String base = properties.getPublicCdnUrl();
         if (base != null && !base.isBlank()) {
             return base.replaceAll("/+$", "") + "/" + storageKey;
