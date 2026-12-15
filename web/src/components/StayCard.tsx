@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { shortAccommodationTypeLabel } from '../features/listing/filters';
 import type { PublicListingProjection } from '../features/listing/types';
+import { resolveMediaUrl } from '../features/media';
 import {
   BadgeCheck,
   BedDouble,
@@ -34,6 +35,8 @@ interface StayCardProps {
  * 1-line description + hairline divider + 3-slot icon spec bar.
  */
 export const StayCard: React.FC<StayCardProps> = ({ stay, isSaved, onToggleSaved }) => {
+  const [imageBroken, setImageBroken] = useState(false);
+  const coverUrl = resolveMediaUrl(stay.coverPhotoUrl);
   const hasWifi = stay.amenities?.includes('WIFI');
   const hasAc = stay.amenities?.includes('AIR_CONDITIONING');
   const hasPower = stay.amenities?.includes('BACKUP_POWER');
@@ -51,12 +54,13 @@ export const StayCard: React.FC<StayCardProps> = ({ stay, isSaved, onToggleSaved
     >
       <article className="rounded-3xl border border-border-subtle bg-surface-card p-2 shadow-sm transition-all hover:border-earth/30 hover:shadow-md">
         <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-surface-muted">
-          {stay.coverPhotoUrl ? (
+          {coverUrl && !imageBroken ? (
             <img
-              src={stay.coverPhotoUrl}
+              src={coverUrl}
               alt={stay.name}
               loading="lazy"
               referrerPolicy="no-referrer"
+              onError={() => setImageBroken(true)}
               className="h-full w-full object-cover transition-transform duration-base group-hover:scale-105"
             />
           ) : (

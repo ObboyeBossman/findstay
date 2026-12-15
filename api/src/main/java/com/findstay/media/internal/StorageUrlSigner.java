@@ -19,11 +19,17 @@ import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequ
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
@@ -220,9 +226,17 @@ class R2S3StorageUrlSigner implements StorageUrlSigner, AutoCloseable {
 class LocalStubStorageUrlSigner implements StorageUrlSigner {
 
     private final R2Properties properties;
+    private final Path localRoot;
+    private final String hmacSecret;
 
     LocalStubStorageUrlSigner(R2Properties properties) {
         this.properties = properties;
+        this.localRoot = Path.of(System.getProperty("java.io.tmpdir"), "findstay-local-media")
+                .toAbsolutePath()
+                .normalize();
+        byte[] random = new byte[32];
+        new SecureRandom().nextBytes(random);
+        this.hmacSecret = HexFormat.of().formatHex(random);
     }
 
     @Override
@@ -238,7 +252,7 @@ class LocalStubStorageUrlSigner implements StorageUrlSigner {
         String bucketName = bucketName(bucket);
         String sig = signature("PUT", bucketName, storageKey, expiresAt.getEpochSecond());
         String url = String.format(
-                "https://r2-stub.findstay.local/%s/%s?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=%d&X-Amz-Expires-At=%d&X-Amz-Signature=%s",
+                "/api/v1/media/local/%s/%s?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=%d&X-Amz-Expires-At=%d&X-Amz-Signature=%s",
                 bucketName,
                 encodeKey(storageKey),
                 ttl.toSeconds(),
@@ -255,7 +269,7 @@ class LocalStubStorageUrlSigner implements StorageUrlSigner {
         String bucketName = bucketName(bucket);
         String sig = signature("GET", bucketName, storageKey, expiresAt.getEpochSecond());
         String url = String.format(
-                "https://r2-stub.findstay.local/%s/%s?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=%d&X-Amz-Expires-At=%d&X-Amz-Signature=%s",
+                "/api/v1/media/local/%s/%s?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=%d&X-Amz-Expires-At=%d&X-Amz-Signature=%s",
                 bucketName,
                 encodeKey(storageKey),
                 ttl.toSeconds(),
@@ -267,21 +281,82 @@ class LocalStubStorageUrlSigner implements StorageUrlSigner {
 
     @Override
     public void promoteObjectToPublic(String sourceKey, String targetPublicKey, String contentType) {
-        // No-op in local stub mode; DB key and CDN URL are promoted cleanly.
+        Path source = resolveSafePath(properties.getPublicBucket(), sourceKey);
+        Path target = resolveSafePath(properties.getPublicBucket(), targetPublicKey);
+        if (!Files.isRegularFile(source)) {
+            return;
+        }
+        try {
+            Files.createDirectories(target.getParent());
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Failed to promote local media asset", ex);
+        }
     }
 
     @Override
     public String resolvePublicUrl(String storageKey) {
         String base = properties.getPublicCdnUrl();
-        if (base == null || base.isBlank()) {
-            base = "https://cdn-stub.findstay.local/" + properties.getPublicBucket();
+        if (base != null && !base.isBlank()) {
+            return base.replaceAll("/+$", "") + "/" + storageKey;
         }
-        return base.replaceAll("/+$", "") + "/" + storageKey;
+        return "/api/v1/media/local/" + properties.getPublicBucket() + "/" + encodeKey(storageKey);
     }
 
     @Override
     public boolean verifyUrlNotExpired(Instant expiresAt, Instant now) {
         return expiresAt != null && now.isBefore(expiresAt);
+    }
+
+    boolean verifySignedRequest(String method, String bucket, String storageKey, Long expiresAtEpoch, String sig, Instant now) {
+        if (expiresAtEpoch == null || sig == null || sig.isBlank()) {
+            return false;
+        }
+        if (!verifyUrlNotExpired(Instant.ofEpochSecond(expiresAtEpoch), now)) {
+            return false;
+        }
+        String expected = signature(method, bucket, storageKey, expiresAtEpoch);
+        return MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8),
+                sig.getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
+    void writeObject(String bucket, String storageKey, byte[] bytes) {
+        Path target = resolveSafePath(bucket, storageKey);
+        try {
+            Files.createDirectories(target.getParent());
+            Files.write(target, bytes);
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Failed to store local media asset", ex);
+        }
+    }
+
+    byte[] readObject(String bucket, String storageKey) {
+        Path target = resolveSafePath(bucket, storageKey);
+        if (!Files.isRegularFile(target)) {
+            return null;
+        }
+        try {
+            return Files.readAllBytes(target);
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Failed to read local media asset", ex);
+        }
+    }
+
+    private Path resolveSafePath(String bucket, String storageKey) {
+        if (bucket == null || bucket.isBlank() || bucket.contains("..") || bucket.contains("/") || bucket.contains("\\")) {
+            throw new IllegalArgumentException("Invalid local media bucket");
+        }
+        if (storageKey == null || storageKey.isBlank() || storageKey.contains("..") || storageKey.contains("\\") || storageKey.startsWith("/")) {
+            throw new IllegalArgumentException("Invalid local media storage key");
+        }
+        Path bucketRoot = localRoot.resolve(bucket).normalize();
+        Path resolved = bucketRoot.resolve(storageKey).normalize();
+        if (!resolved.startsWith(bucketRoot)) {
+            throw new IllegalArgumentException("Local media path escaped bucket directory");
+        }
+        return resolved;
     }
 
     private String bucketName(MediaBucket bucket) {
@@ -300,10 +375,10 @@ class LocalStubStorageUrlSigner implements StorageUrlSigner {
         return sb.toString();
     }
 
-    private static String signature(String method, String bucket, String key, long expEpoch) {
+    private String signature(String method, String bucket, String key, long expEpoch) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest((method + ":" + bucket + ":" + key + ":" + expEpoch)
+            byte[] hash = digest.digest((hmacSecret + ":" + method + ":" + bucket + ":" + key + ":" + expEpoch)
                     .getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(hash).substring(0, 32);
         } catch (NoSuchAlgorithmException ex) {

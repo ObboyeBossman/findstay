@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,9 +11,14 @@ import {
   X,
 } from '../../components/icons';
 import { InlineError, SkeletonCard, useToast } from '../../components/ui';
+import { sanitizeSafeText } from '../../lib/api';
 import { invalidateCache } from '../../lib/resourceCache';
 import { useAuth } from '../identity';
-import { PhotoUploader, type ManagedPhotoItem } from '../media';
+import {
+  PhotoUploader,
+  resolveMediaUrl,
+  type ManagedPhotoItem,
+} from '../media';
 import { fetchOwnerOrganization } from '../organization';
 import {
   addPropertyUnit,
@@ -49,16 +54,25 @@ import type {
   UnitResponse,
 } from './types';
 
-function toManagedPhotos(photos: PropertyPhotoResponse[]): ManagedPhotoItem[] {
-  return photos.map((p) => ({
-    assetId: p.assetId,
-    documentId: p.documentId,
-    publicUrl: p.publicUrl ?? '',
-    storageKey: p.documentId,
-    sizeBytes: 0,
-    isCover: p.isCover,
-    position: p.position,
-  }));
+function toManagedPhotos(
+  photos: PropertyPhotoResponse[],
+  previous: ManagedPhotoItem[] = [],
+): ManagedPhotoItem[] {
+  const prevByAsset = new Map(previous.map((item) => [item.assetId, item]));
+  return photos.map((p) => {
+    const prev = prevByAsset.get(p.assetId);
+    const resolvedRemote = resolveMediaUrl(p.publicUrl);
+    const resolvedUrl = resolvedRemote ?? (prev?.publicUrl || '');
+    return {
+      assetId: p.assetId,
+      documentId: p.documentId,
+      publicUrl: resolvedUrl,
+      storageKey: p.documentId,
+      sizeBytes: prev?.sizeBytes ?? 0,
+      isCover: p.isCover,
+      position: p.position,
+    };
+  });
 }
 
 type StepPageId =
@@ -120,11 +134,11 @@ const ORDER: StepPageId[] = STEPS.flatMap(pagesOf);
 const COPY: Record<StepPageId, [string, string]> = {
   name: ['What is your property called?', 'Guests will see this name in search results.'],
   accommodation: ['What kind of place is it?', ''],
-  location: ['Where is it located?', 'Add the town and address so guests can find you.'],
-  settings: ['Set your house rules', 'Add a description, check-in times, rules and amenities.'],
-  rooms: ['Add your rooms & pricing', 'Add each room and set a nightly rate in GH₵.'],
-  photos: ['Show guests around with photos', 'Upload clear photos starting with your main cover image.'],
-  review: ['Review & finish', 'Check everything before you save or submit.'],
+  location: ['Where is it located?', ''],
+  settings: ['Set your house rules', ''],
+  rooms: ['Add your rooms & pricing', ''],
+  photos: ['Show guests around with photos', ''],
+  review: ['Review & finish', ''],
 };
 
 const BEDROOM_OPTIONS: ReadonlyArray<{
@@ -158,12 +172,27 @@ const BEDROOM_OPTIONS: ReadonlyArray<{
     description: 'Four or more bedrooms for big group stays or retreats',
   },
 ];
-const QUICK_RULES = [
-  'No smoking',
-  'No parties or events',
-  'No pets',
-  'Quiet hours after 10 PM',
-  'ID required at check-in',
+const QUICK_RULES: ReadonlyArray<{ label: string; description: string }> = [
+  {
+    label: 'No smoking',
+    description: 'Inside rooms & building',
+  },
+  {
+    label: 'No parties or events',
+    description: 'Quiet private stays only',
+  },
+  {
+    label: 'No pets',
+    description: 'Pets are not permitted',
+  },
+  {
+    label: 'Quiet hours after 10 PM',
+    description: 'Keep noise low at night',
+  },
+  {
+    label: 'ID required at check-in',
+    description: 'Ghana Card or passport',
+  },
 ];
 
 function getAccommodationHint(code: string): string {
@@ -363,6 +392,108 @@ const BedroomIllustration: React.FC<{ active: boolean }> = ({ active }) => {
   );
 };
 
+const AreaIllustration: React.FC<{ active: boolean }> = ({ active }) => {
+  const accentFill = active ? 'fill-surface-card' : 'fill-status-info-border';
+  return (
+    <svg viewBox="0 0 64 52" fill="none" aria-hidden="true" className="h-10 w-12 shrink-0">
+      <path d="M8 44H56" className="stroke-earth" strokeWidth="1.6" strokeLinecap="round" />
+      <path
+        d="M32 10C24.8 10 19 15.6 19 22.6C19 31.8 32 42 32 42C32 42 45 31.8 45 22.6C45 15.6 39.2 10 32 10Z"
+        className="fill-surface-card stroke-earth"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <circle
+        cx="32"
+        cy="22.5"
+        r="5.5"
+        className={`${accentFill} stroke-earth`}
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+};
+
+const RulesIllustration: React.FC<{ active: boolean }> = ({ active }) => {
+  const accentFill = active ? 'fill-surface-card' : 'fill-status-info-border';
+  return (
+    <svg viewBox="0 0 64 52" fill="none" aria-hidden="true" className="h-10 w-12 shrink-0">
+      <path d="M8 44H56" className="stroke-earth" strokeWidth="1.6" strokeLinecap="round" />
+      <rect
+        x="18"
+        y="10"
+        width="28"
+        height="34"
+        rx="4"
+        className="fill-surface-card stroke-earth"
+        strokeWidth="1.6"
+      />
+      <rect
+        x="26"
+        y="7"
+        width="12"
+        height="6"
+        rx="2"
+        className={`${accentFill} stroke-earth`}
+        strokeWidth="1.5"
+      />
+      <path
+        d="M25 22L28 25L34 19M25 32L28 35L34 29"
+        className="stroke-earth"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M37 22H41M37 32H41" className="stroke-earth" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+};
+
+interface PickerOptionCardProps {
+  selected: boolean;
+  onClick: () => void;
+  illustration: React.ReactNode;
+  title: string;
+  description: string;
+}
+
+const PickerOptionCard: React.FC<PickerOptionCardProps> = ({
+  selected,
+  onClick,
+  illustration,
+  title,
+  description,
+}) => (
+  <button
+    type="button"
+    aria-pressed={selected}
+    onClick={onClick}
+    className={`group relative flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all ${
+      selected
+        ? 'border-status-info-fg bg-status-info-bg text-earth shadow-sm'
+        : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/35 hover:shadow-md'
+    }`}
+  >
+    {illustration}
+
+    <div className="min-w-0 flex-1">
+      <p className="font-sans text-ui-title font-semibold text-earth">{title}</p>
+      <p className="mt-1 text-body-2 leading-snug text-earth/70">{description}</p>
+    </div>
+
+    <span
+      aria-hidden="true"
+      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+        selected
+          ? 'border-status-info-fg bg-status-info-fg text-on-brand'
+          : 'border-border-subtle bg-surface-card'
+      }`}
+    >
+      {selected ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
+    </span>
+  </button>
+);
+
 const formatClock = (value: string): string => {
   const [hRaw, mRaw] = value.split(':').map(Number);
   const h = Number.isFinite(hRaw) ? hRaw : 14;
@@ -381,9 +512,35 @@ function buildCompiledHouseRules(draft: LocalPropertySetupDraft): string {
     parts.push(draft.rules.join(' · '));
   }
   if (draft.houseRules.trim()) {
-    parts.push(draft.houseRules.trim());
+    parts.push(sanitizeSafeText(draft.houseRules));
   }
-  return parts.join('\n').trim();
+  return sanitizeSafeText(parts.join(' · '));
+}
+
+function useScrollActivity(idleMs = 1000) {
+  const [scrolling, setScrolling] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  const onScroll = useCallback(() => {
+    setScrolling(true);
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+    timerRef.current = window.setTimeout(() => {
+      setScrolling(false);
+      timerRef.current = null;
+    }, idleMs);
+  }, [idleMs]);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  return { scrolling, onScroll };
 }
 
 /**
@@ -394,6 +551,7 @@ function buildCompiledHouseRules(draft: LocalPropertySetupDraft): string {
  *   and the SVG curved-hook Roadmap card reflecting real-time entered values.
  */
 export const PropertySetupJourneyPage: React.FC = () => {
+  const { propertyId: routePropertyId } = useParams<{ propertyId?: string }>();
   const { session, hasPermission } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -404,12 +562,10 @@ export const PropertySetupJourneyPage: React.FC = () => {
 
   const nameInputId = useId();
   const townInputId = useId();
-  const areaSelectId = useId();
   const addressInputId = useId();
   const descInputId = useId();
   const checkinId = useId();
   const checkoutId = useId();
-  const customRulesId = useId();
   const unitNameId = useId();
   const unitGuestsId = useId();
   const unitQtyId = useId();
@@ -437,24 +593,31 @@ export const PropertySetupJourneyPage: React.FC = () => {
   const [addingUnit, setAddingUnit] = useState(false);
 
   const [savingLater, setSavingLater] = useState(false);
-  const [enablingPhotos, setEnablingPhotos] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [discarding, setDiscarding] = useState(false);
-  const [roadmapScrolling, setRoadmapScrolling] = useState(false);
-  const roadmapScrollTimerRef = useRef<number | null>(null);
-  const [activePicker, setActivePicker] = useState<'type' | 'bedrooms' | null>(null);
+  const middleScroll = useScrollActivity();
+  const roadmapScroll = useScrollActivity();
+  const [activePicker, setActivePicker] = useState<
+    'type' | 'bedrooms' | 'area' | 'rules' | 'addRoom' | null
+  >(null);
   const [closingPicker, setClosingPicker] = useState(false);
   const pickerTimerRef = useRef<number | null>(null);
 
-  const openPickerModal = useCallback((kind: 'type' | 'bedrooms') => {
-    if (pickerTimerRef.current !== null) {
-      window.clearTimeout(pickerTimerRef.current);
-      pickerTimerRef.current = null;
-    }
-    setClosingPicker(false);
-    setActivePicker(kind);
-  }, []);
+  const openPickerModal = useCallback(
+    (kind: 'type' | 'bedrooms' | 'area' | 'rules' | 'addRoom') => {
+      if (pickerTimerRef.current !== null) {
+        window.clearTimeout(pickerTimerRef.current);
+        pickerTimerRef.current = null;
+      }
+      if (kind === 'addRoom') {
+        setUnitError(null);
+      }
+      setClosingPicker(false);
+      setActivePicker(kind);
+    },
+    [],
+  );
 
   const closePickerModal = useCallback(() => {
     if (closingPicker) return;
@@ -481,25 +644,6 @@ export const PropertySetupJourneyPage: React.FC = () => {
     return () => {
       if (pickerTimerRef.current !== null) {
         window.clearTimeout(pickerTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleRoadmapScroll = useCallback(() => {
-    setRoadmapScrolling(true);
-    if (roadmapScrollTimerRef.current !== null) {
-      window.clearTimeout(roadmapScrollTimerRef.current);
-    }
-    roadmapScrollTimerRef.current = window.setTimeout(() => {
-      setRoadmapScrolling(false);
-      roadmapScrollTimerRef.current = null;
-    }, 1000);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (roadmapScrollTimerRef.current !== null) {
-        window.clearTimeout(roadmapScrollTimerRef.current);
       }
     };
   }, []);
@@ -537,7 +681,15 @@ export const PropertySetupJourneyPage: React.FC = () => {
         const cached = readLocalPropertyDraft(userId);
         const remoteDraftSummary = propsList.find((p) => p.status === 'DRAFT') ?? null;
 
-        if (cached) {
+        if (routePropertyId) {
+          const detail = await fetchOwnerPropertyDetail(token, routePropertyId);
+          if (!active) return;
+          const matchedCached =
+            cached && cached.remotePropertyId === detail.id ? cached : null;
+          setDraft(matchedCached ?? toDraftFromRemoteDetail(detail));
+          setRemoteUnits(detail.units ?? []);
+          setManagedPhotos(toManagedPhotos(detail.photos ?? []));
+        } else if (cached) {
           const matchedRemoteId = cached.remotePropertyId ?? remoteDraftSummary?.id ?? null;
           let detail: PropertyDetailResponse | null = null;
           if (matchedRemoteId) {
@@ -547,7 +699,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
           setDraft({
             ...cached,
             accommodationTypeCode: cached.accommodationTypeCode || '',
-            remotePropertyId: detail?.id ?? cached.remotePropertyId ?? null,
+            remotePropertyId: detail?.id ?? remoteDraftSummary?.id ?? null,
           });
           setRemoteUnits(detail?.units ?? []);
           setManagedPhotos(toManagedPhotos(detail?.photos ?? []));
@@ -580,7 +732,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [session?.access_token, userId]);
+  }, [routePropertyId, session?.access_token, userId]);
 
   // Auto-cache every edit locally so navigating via sidebar never loses work.
   useEffect(() => {
@@ -611,9 +763,9 @@ export const PropertySetupJourneyPage: React.FC = () => {
           targetPropertyId = existingRemoteDraft.id;
         } else {
           const created = await createOwnerProperty(token, {
-            name: sourceDraft.name.trim(),
+            name: sanitizeSafeText(sourceDraft.name),
             accommodationTypeCode: sourceDraft.accommodationTypeCode || 'SUITE',
-            town: sourceDraft.town.trim() || 'Takoradi',
+            town: sanitizeSafeText(sourceDraft.town) || 'Takoradi',
             areaId: sourceDraft.areaId || null,
           });
           targetPropertyId = created.id;
@@ -621,13 +773,15 @@ export const PropertySetupJourneyPage: React.FC = () => {
       }
 
       const compiledRules = buildCompiledHouseRules(sourceDraft);
+      const safeAddress = sanitizeSafeText(sourceDraft.address);
+      const safeDescription = sanitizeSafeText(sourceDraft.description);
       let updated = await updateOwnerProperty(token, targetPropertyId, {
-        name: sourceDraft.name.trim(),
+        name: sanitizeSafeText(sourceDraft.name),
         accommodationTypeCode: sourceDraft.accommodationTypeCode || undefined,
-        town: sourceDraft.town.trim() || 'Takoradi',
+        town: sanitizeSafeText(sourceDraft.town) || 'Takoradi',
         areaId: sourceDraft.areaId || null,
-        address: sourceDraft.address.trim() || undefined,
-        description: sourceDraft.description.trim() || undefined,
+        address: safeAddress || undefined,
+        description: safeDescription || undefined,
         houseRules: compiledRules || undefined,
         amenityCodes: sourceDraft.amenityCodes,
       });
@@ -635,8 +789,8 @@ export const PropertySetupJourneyPage: React.FC = () => {
       if (sourceDraft.pendingUnits.length > 0) {
         for (const pending of sourceDraft.pendingUnits) {
           await addPropertyUnit(token, targetPropertyId, {
-            name: pending.name,
-            category: pending.category || undefined,
+            name: sanitizeSafeText(pending.name),
+            category: pending.category ? sanitizeSafeText(pending.category) : undefined,
             maxGuests: pending.maxGuests,
             quantity: pending.quantity,
             nightlyRatePesewas: pending.nightlyRatePesewas,
@@ -652,7 +806,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
       };
       setDraft(syncedDraft);
       setRemoteUnits(updated.units ?? []);
-      setManagedPhotos(toManagedPhotos(updated.photos ?? []));
+      setManagedPhotos((prev) => toManagedPhotos(updated.photos ?? [], prev));
       writeLocalPropertyDraft(userId, syncedDraft);
       invalidateWorkspaceCaches();
       return updated;
@@ -717,7 +871,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
     }
   };
 
-  const handleAddUnit = async (e: React.FormEvent) => {
+  const handleAddUnit = async (e: React.FormEvent): Promise<boolean> => {
     e.preventDefault();
     setUnitError(null);
     const pesewas = parseCedisToPesewas(unitPriceCedis);
@@ -726,19 +880,19 @@ export const PropertySetupJourneyPage: React.FC = () => {
 
     if (!unitName.trim()) {
       setUnitError('Enter a room or unit name.');
-      return;
+      return false;
     }
     if (!Number.isInteger(maxGuests) || maxGuests < 1) {
       setUnitError('Max guests must be at least 1.');
-      return;
+      return false;
     }
     if (!Number.isInteger(quantity) || quantity < 1) {
       setUnitError('Room count must be at least 1.');
-      return;
+      return false;
     }
     if (pesewas === null) {
       setUnitError('Enter a valid positive nightly GH₵ rate (e.g. 450.00).');
-      return;
+      return false;
     }
 
     if (draft.remotePropertyId && session?.access_token) {
@@ -759,7 +913,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
       } catch (err) {
         setUnitError(err instanceof Error ? err.message : 'Unable to add room.');
         setAddingUnit(false);
-        return;
+        return false;
       } finally {
         setAddingUnit(false);
       }
@@ -782,6 +936,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
     setUnitMaxGuests('2');
     setUnitQuantity('1');
     setUnitPriceCedis('');
+    return true;
   };
 
   const handleRemoveRemoteUnit = async (unit: UnitResponse) => {
@@ -804,28 +959,14 @@ export const PropertySetupJourneyPage: React.FC = () => {
     }));
   };
 
-  const handleEnablePhotos = async () => {
-    if (!draft.name.trim()) {
-      goToPage('name');
-      return;
-    }
-    setEnablingPhotos(true);
-    setSaveError(null);
-    try {
-      await persistRemoteDraft(draft);
-    } catch (err) {
-      setSaveError(
-        err instanceof Error ? err.message : 'Unable to prepare photo uploads right now.',
-      );
-    } finally {
-      setEnablingPhotos(false);
-    }
-  };
-
-  const handlePhotosChange = async (nextPhotos: ManagedPhotoItem[]) => {
+  const handlePhotosChange = async (
+    nextPhotos: ManagedPhotoItem[],
+    resolvedOwnerId?: string,
+  ) => {
     setManagedPhotos(nextPhotos);
     const token = session?.access_token;
-    if (!token || !draft.remotePropertyId) return;
+    const targetPropertyId = resolvedOwnerId ?? draft.remotePropertyId;
+    if (!token || !targetPropertyId) return;
     const payload = nextPhotos
       .filter((p) => Boolean(p.documentId))
       .map((p, idx) => ({
@@ -834,9 +975,9 @@ export const PropertySetupJourneyPage: React.FC = () => {
         isCover: p.isCover,
       }));
     try {
-      await syncPropertyPhotos(token, draft.remotePropertyId, payload);
-      const refreshed = await fetchOwnerPropertyDetail(token, draft.remotePropertyId);
-      setManagedPhotos(toManagedPhotos(refreshed.photos ?? []));
+      await syncPropertyPhotos(token, targetPropertyId, payload);
+      const refreshed = await fetchOwnerPropertyDetail(token, targetPropertyId);
+      setManagedPhotos((prev) => toManagedPhotos(refreshed.photos ?? [], prev));
       invalidateWorkspaceCaches();
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Photo order could not be saved.');
@@ -1012,7 +1153,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
             : [],
         list: managedPhotos
           .slice(0, 3)
-          .map((p) => p.storageKey || 'Property photo')
+          .map((p, idx) => (p.isCover ? `Photo ${idx + 1} (Cover)` : `Photo ${idx + 1}`))
           .concat(
             managedPhotos.length > 3 ? [`+${managedPhotos.length - 3} more`] : [],
           ),
@@ -1074,12 +1215,59 @@ export const PropertySetupJourneyPage: React.FC = () => {
   }
 
   return (
-    <div className="grid min-h-0 w-full flex-1 grid-cols-1 overflow-x-clip bg-canvas text-earth lg:grid-cols-2">
-      {/* Left White Column: Centered Single-Step Form + Scoped Footer Progress */}
-      <div className="flex min-w-0 flex-col justify-between bg-canvas px-3.5 py-4 sm:px-10 sm:py-8 lg:px-14 lg:py-10">
-        {/* Centered Focused Form */}
-        <main className="my-auto flex items-center py-2 sm:py-6">
-          <div key={page} className="fs-roadmap-body mx-auto w-full max-w-md space-y-4 sm:space-y-6">
+    <div className="grid min-h-screen w-full grid-cols-1 overflow-x-clip bg-canvas text-earth lg:h-screen lg:grid-cols-2 lg:overflow-hidden">
+      {/* Left White Column: Back Link + Scrollable Middle Form + Scoped Footer Progress */}
+      <div className="flex min-h-screen min-w-0 flex-col bg-canvas px-4 py-6 sm:px-10 sm:py-9 lg:h-full lg:min-h-0 lg:overflow-hidden lg:px-14 lg:py-10">
+        {/* Top Row: Quiet Back link + Mobile Action Controls */}
+        <div className="flex shrink-0 items-center justify-between gap-3">
+          <Link
+            to="/owner/listings"
+            aria-label="Back to My Properties"
+            className="inline-flex items-center gap-2.5 text-body-2 font-medium text-earth/65 transition-colors hover:text-earth"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>My Properties</span>
+          </Link>
+
+          <div className="flex items-center gap-2 lg:hidden">
+            {confirmDiscard ? (
+              <button
+                type="button"
+                disabled={discarding}
+                onClick={() => void handleDiscardSetup()}
+                className="inline-flex items-center rounded-xl border border-status-error-border bg-status-error-bg px-3 py-2 text-caption font-semibold text-status-error-fg shadow-sm"
+              >
+                {discarding ? 'Discarding…' : 'Confirm'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmDiscard(true)}
+                className="inline-flex items-center rounded-xl border border-border-subtle bg-surface-card px-3 py-2 text-caption font-medium text-earth/80 shadow-sm"
+              >
+                Discard setup
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={savingLater || finishing}
+              onClick={() => void handleContinueLater()}
+              className="inline-flex items-center rounded-xl bg-status-info-fg px-4 py-2 text-caption font-semibold text-on-brand shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              {savingLater ? 'Saving…' : 'Continue later'}
+            </button>
+          </div>
+        </div>
+
+        {/* Centered Focused Form (scrolls only when content exceeds available height) */}
+        <main
+          onScroll={middleScroll.onScroll}
+          className={`fs-roadmap-scroll -mx-1 min-h-0 flex-1 overflow-y-auto px-1 ${
+            middleScroll.scrolling ? 'is-scrolling' : ''
+          }`}
+        >
+          <div className="flex min-h-full w-full items-center py-4 sm:py-8">
+            <div key={page} className="fs-roadmap-body mx-auto w-full max-w-md space-y-4 sm:space-y-6">
             <div>
               <h1 className="font-sans text-heading-5 font-semibold tracking-tight text-earth sm:text-heading-3">
                 {title}
@@ -1226,48 +1414,92 @@ export const PropertySetupJourneyPage: React.FC = () => {
             ) : null}
 
             {page === 'location' ? (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor={townInputId} className="mb-1.5 block text-caption font-medium text-earth/75">
-                      Town or city
-                    </label>
-                    <input
-                      id={townInputId}
-                      type="text"
-                      value={draft.town}
-                      onChange={(e) =>
-                        updateDraft((prev) => ({ ...prev, town: e.target.value }))
-                      }
-                      placeholder="e.g. Takoradi"
-                      className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-4 py-2.5 text-body-2 text-earth focus:border-status-info-border focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor={areaSelectId} className="mb-1.5 block text-caption font-medium text-earth/75">
-                      Neighbourhood / Area
-                    </label>
-                    <select
-                      id={areaSelectId}
-                      value={draft.areaId}
-                      onChange={(e) =>
-                        updateDraft((prev) => ({ ...prev, areaId: e.target.value }))
-                      }
-                      className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-3.5 py-2.5 text-body-2 text-earth focus:border-status-info-border focus:outline-none"
-                    >
-                      <option value="">Select an area</option>
-                      {(reference?.areas ?? []).map((area) => (
-                        <option key={area.id} value={area.id}>
-                          {area.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+              <div className="space-y-6">
+                {/* 1. Town or city */}
+                <div className="space-y-2.5">
+                  <label
+                    htmlFor={townInputId}
+                    className="block text-ui-title font-medium text-earth"
+                  >
+                    1. Enter the town or city
+                  </label>
+                  <input
+                    id={townInputId}
+                    type="text"
+                    value={draft.town}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({ ...prev, town: e.target.value }))
+                    }
+                    placeholder="e.g. Takoradi"
+                    className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-4 py-3.5 text-ui-title text-earth placeholder:text-earth/45 focus:border-status-info-fg focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+                  />
                 </div>
 
-                <div>
-                  <label htmlFor={addressInputId} className="mb-1.5 block text-caption font-medium text-earth/75">
-                    Street address or landmark
+                {/* 2. Neighbourhood / Area tile + Change button */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-ui-title font-medium text-earth">
+                      2. Choose the neighbourhood or area
+                    </span>
+                    {selectedAreaName ? (
+                      <button
+                        type="button"
+                        onClick={() => openPickerModal('area')}
+                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                      >
+                        Change
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openPickerModal('area')}
+                    className={`group relative flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition-all sm:p-5 ${
+                      selectedAreaName
+                        ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/30 hover:shadow-md'
+                        : 'border-dashed border-earth/25 bg-surface-muted/45 text-earth hover:border-earth/45 hover:bg-surface-hover'
+                    }`}
+                  >
+                    <div className={selectedAreaName ? '' : 'opacity-60'}>
+                      <AreaIllustration active={false} />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="font-sans text-subtitle font-semibold text-earth">
+                        {selectedAreaName || 'Click here to select neighbourhood'}
+                      </p>
+                      <p className="mt-1 text-body-2 leading-snug text-earth/70">
+                        {selectedAreaName
+                          ? draft.town.trim()
+                            ? `Located in ${draft.town.trim()}`
+                            : 'Selected neighbourhood for this stay'
+                          : 'Pick the area or neighbourhood guests will see'}
+                      </p>
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                        selectedAreaName
+                          ? 'border-status-info-fg/25 bg-status-info-bg text-status-info-fg'
+                          : 'border-border-subtle bg-surface-card'
+                      }`}
+                    >
+                      {selectedAreaName ? (
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : null}
+                    </span>
+                  </button>
+                </div>
+
+                {/* 3. Street address or landmark */}
+                <div className="space-y-2.5">
+                  <label
+                    htmlFor={addressInputId}
+                    className="block text-ui-title font-medium text-earth"
+                  >
+                    3. Add the street address or landmark
                   </label>
                   <input
                     id={addressInputId}
@@ -1277,17 +1509,21 @@ export const PropertySetupJourneyPage: React.FC = () => {
                       updateDraft((prev) => ({ ...prev, address: e.target.value }))
                     }
                     placeholder="e.g. 12 Beach Road, near Atlantic Hotel"
-                    className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-4 py-2.5 text-body-2 text-earth focus:border-status-info-border focus:outline-none"
+                    className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-4 py-3.5 text-ui-title text-earth placeholder:text-earth/45 focus:border-status-info-fg focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
                   />
                 </div>
               </div>
             ) : null}
 
             {page === 'settings' ? (
-              <div className="space-y-4">
-                <div>
-                  <label htmlFor={descInputId} className="mb-1.5 block text-caption font-medium text-earth/75">
-                    Description
+              <div className="space-y-6">
+                {/* 1. Description */}
+                <div className="space-y-3">
+                  <label
+                    htmlFor={descInputId}
+                    className="block text-ui-title font-medium text-earth"
+                  >
+                    1. Describe what makes your place special
                   </label>
                   <textarea
                     id={descInputId}
@@ -1296,265 +1532,290 @@ export const PropertySetupJourneyPage: React.FC = () => {
                     onChange={(e) =>
                       updateDraft((prev) => ({ ...prev, description: e.target.value }))
                     }
-                    placeholder="Tell guests what makes your place special"
-                    className="w-full rounded-2xl border border-border-subtle bg-surface-card px-4 py-3 text-body-2 text-earth focus:border-status-info-border focus:outline-none"
+                    className="w-full rounded-2xl border border-border-subtle bg-surface-card px-4 py-3.5 text-ui-title text-earth focus:border-status-info-fg focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor={checkinId} className="mb-1.5 block text-caption font-medium text-earth/75">
-                      Check-in
-                    </label>
-                    <input
-                      id={checkinId}
-                      type="time"
-                      value={draft.checkin}
-                      onChange={(e) =>
-                        updateDraft((prev) => ({
-                          ...prev,
-                          checkin: e.target.value || prev.checkin,
-                        }))
-                      }
-                      className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-3.5 py-2 text-body-2 text-earth focus:border-status-info-border focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor={checkoutId} className="mb-1.5 block text-caption font-medium text-earth/75">
-                      Check-out
-                    </label>
-                    <input
-                      id={checkoutId}
-                      type="time"
-                      value={draft.checkout}
-                      onChange={(e) =>
-                        updateDraft((prev) => ({
-                          ...prev,
-                          checkout: e.target.value || prev.checkout,
-                        }))
-                      }
-                      className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-3.5 py-2 text-body-2 text-earth focus:border-status-info-border focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <span className="mb-2 block text-caption font-medium text-earth/75">
-                    House rules
+                {/* 2. Check-in & Check-out times */}
+                <div className="space-y-3">
+                  <span className="block text-ui-title font-medium text-earth">
+                    2. Set check-in and check-out times
                   </span>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {QUICK_RULES.map((rule) => {
-                      const isSelected = draft.rules.includes(rule);
-                      return (
-                        <button
-                          key={rule}
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() =>
-                            updateDraft((prev) => ({
-                              ...prev,
-                              rules: prev.rules.includes(rule)
-                                ? prev.rules.filter((r) => r !== rule)
-                                : [...prev.rules, rule],
-                            }))
-                          }
-                          className={`flex items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left text-caption font-medium transition-all ${
-                            isSelected
-                              ? 'border-status-info-border bg-status-info-border text-earth shadow-md'
-                              : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-status-info-border/80'
-                          }`}
-                        >
-                          <span className="truncate">{rule}</span>
-                          <span
-                            aria-hidden="true"
-                            className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                              isSelected
-                                ? 'border-earth bg-earth text-on-brand'
-                                : 'border-border-subtle bg-surface-card'
-                            }`}
-                          >
-                            {isSelected ? <Check className="h-2.5 w-2.5" aria-hidden="true" /> : null}
-                          </span>
-                        </button>
-                      );
-                    })}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label
+                        htmlFor={checkinId}
+                        className="mb-1.5 block text-body-2 font-medium text-earth/75"
+                      >
+                        Check-in
+                      </label>
+                      <input
+                        id={checkinId}
+                        type="time"
+                        value={draft.checkin}
+                        onChange={(e) =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            checkin: e.target.value || prev.checkin,
+                          }))
+                        }
+                        className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-4 py-3 text-ui-title text-earth focus:border-status-info-fg focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor={checkoutId}
+                        className="mb-1.5 block text-body-2 font-medium text-earth/75"
+                      >
+                        Check-out
+                      </label>
+                      <input
+                        id={checkoutId}
+                        type="time"
+                        value={draft.checkout}
+                        onChange={(e) =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            checkout: e.target.value || prev.checkout,
+                          }))
+                        }
+                        className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-4 py-3 text-ui-title text-earth focus:border-status-info-fg focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div>
-                  <label htmlFor={customRulesId} className="mb-1.5 block text-caption font-medium text-earth/75">
-                    Additional notes (optional)
-                  </label>
-                  <input
-                    id={customRulesId}
-                    type="text"
-                    value={draft.houseRules}
-                    onChange={(e) =>
-                      updateDraft((prev) => ({ ...prev, houseRules: e.target.value }))
-                    }
-                    placeholder="e.g. Gate closes at midnight"
-                    className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-4 py-2 text-body-2 text-earth focus:border-status-info-border focus:outline-none"
-                  />
+                {/* 3. House rules tile + Change button */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-ui-title font-medium text-earth">
+                      3. Choose your house rules
+                    </span>
+                    {draft.rules.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => openPickerModal('rules')}
+                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                      >
+                        Change
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openPickerModal('rules')}
+                    className={`group relative flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition-all sm:p-5 ${
+                      draft.rules.length > 0
+                        ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/30 hover:shadow-md'
+                        : 'border-dashed border-earth/25 bg-surface-muted/45 text-earth hover:border-earth/45 hover:bg-surface-hover'
+                    }`}
+                  >
+                    <div className={draft.rules.length > 0 ? '' : 'opacity-60'}>
+                      <RulesIllustration active={false} />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="font-sans text-subtitle font-semibold text-earth">
+                        {draft.rules.length > 0
+                          ? `${draft.rules.length} house ${
+                              draft.rules.length === 1 ? 'rule' : 'rules'
+                            } selected`
+                          : 'Click here to select house rules'}
+                      </p>
+                      {draft.rules.length > 0 ? (
+                        <p className="mt-1 truncate text-body-2 text-earth/70">
+                          {draft.rules.length <= 2
+                            ? draft.rules.join(' · ')
+                            : `${draft.rules.slice(0, 2).join(' · ')} +${
+                                draft.rules.length - 2
+                              } more`}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                        draft.rules.length > 0
+                          ? 'border-status-info-fg/25 bg-status-info-bg text-status-info-fg'
+                          : 'border-border-subtle bg-surface-card'
+                      }`}
+                    >
+                      {draft.rules.length > 0 ? (
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : null}
+                    </span>
+                  </button>
                 </div>
               </div>
             ) : null}
 
             {page === 'rooms' ? (
-              <div className="space-y-4">
-                <form onSubmit={(e) => void handleAddUnit(e)} noValidate className="space-y-3">
-                  {unitError ? <InlineError id="setup-unit-error" message={unitError} /> : null}
+              <div className="space-y-6">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-ui-title font-medium text-earth">
+                      1. Add your rooms &amp; nightly GH₵ rates
+                    </span>
+                    {remoteUnits.length + draft.pendingUnits.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => openPickerModal('addRoom')}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        <span>Add room</span>
+                      </button>
+                    ) : null}
+                  </div>
 
-                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-                    <input
-                      id={unitNameId}
-                      type="text"
-                      aria-label="Room name"
-                      placeholder="Room name"
-                      value={unitName}
-                      onChange={(e) => setUnitName(e.target.value)}
-                      className="min-h-touch w-full flex-1 rounded-2xl border border-border-subtle bg-surface-card px-3.5 py-2 text-body-2 text-earth"
-                    />
-                    <input
-                      id={unitPriceId}
-                      type="text"
-                      inputMode="decimal"
-                      aria-label="Nightly rate in GH₵"
-                      placeholder="GH₵ / night"
-                      value={unitPriceCedis}
-                      onChange={(e) => setUnitPriceCedis(e.target.value)}
-                      className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-3.5 py-2 text-body-2 text-earth sm:w-32"
-                    />
+                  {remoteUnits.length + draft.pendingUnits.length === 0 ? (
                     <button
-                      type="submit"
-                      disabled={addingUnit}
-                      className="inline-flex min-h-touch shrink-0 items-center justify-center gap-1 rounded-2xl bg-status-info-fg px-4 py-2 text-caption font-semibold text-on-brand shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+                      type="button"
+                      onClick={() => openPickerModal('addRoom')}
+                      className="group relative flex w-full items-center gap-4 rounded-2xl border border-dashed border-earth/25 bg-surface-muted/45 p-4 text-left text-earth transition-all hover:border-earth/45 hover:bg-surface-hover sm:p-5"
                     >
-                      <Plus className="h-4 w-4" aria-hidden="true" />
-                      <span>{addingUnit ? 'Adding…' : 'Add'}</span>
+                      <div className="opacity-60">
+                        <BedroomIllustration active={false} />
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <p className="font-sans text-subtitle font-semibold text-earth">
+                          Click here to add your first room
+                        </p>
+                        <p className="mt-1 text-body-2 leading-snug text-earth/70">
+                          Enter the room name, max guests, count, and nightly GH₵ rate
+                        </p>
+                      </div>
+
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth/70"
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
                     </button>
-                  </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <ul className="space-y-3">
+                        {remoteUnits.map((unit) => (
+                          <li
+                            key={unit.id}
+                            className="flex items-center gap-4 rounded-2xl border border-border-subtle bg-surface-card p-4 text-earth shadow-sm"
+                          >
+                            <BedroomIllustration active={false} />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate font-sans text-subtitle font-semibold text-earth">
+                                {unit.name}
+                              </p>
+                              <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-body-2 text-earth/70">
+                                <span className="inline-flex items-center gap-1">
+                                  <Users className="h-4 w-4 text-earth/55" aria-hidden="true" />
+                                  <span>
+                                    {unit.maxGuests} {unit.maxGuests === 1 ? 'guest' : 'guests'}
+                                  </span>
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span>
+                                  {unit.quantity} {unit.quantity === 1 ? 'unit' : 'units'}
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-semibold text-earth">
+                                  {formatGhsPesewas(unit.nightlyRatePesewas)} / night
+                                </span>
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleRemoveRemoteUnit(unit)}
+                              className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-status-error-fg transition-colors hover:border-status-error-border hover:bg-status-error-bg"
+                            >
+                              Remove
+                            </button>
+                          </li>
+                        ))}
+                        {draft.pendingUnits.map((pending) => (
+                          <li
+                            key={pending.localId}
+                            className="flex items-center gap-4 rounded-2xl border border-border-subtle bg-surface-card p-4 text-earth shadow-sm"
+                          >
+                            <BedroomIllustration active={false} />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate font-sans text-subtitle font-semibold text-earth">
+                                {pending.name}
+                              </p>
+                              <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-body-2 text-earth/70">
+                                <span className="inline-flex items-center gap-1">
+                                  <Users className="h-4 w-4 text-earth/55" aria-hidden="true" />
+                                  <span>
+                                    {pending.maxGuests}{' '}
+                                    {pending.maxGuests === 1 ? 'guest' : 'guests'}
+                                  </span>
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span>
+                                  {pending.quantity}{' '}
+                                  {pending.quantity === 1 ? 'unit' : 'units'}
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-semibold text-earth">
+                                  {formatGhsPesewas(pending.nightlyRatePesewas)} / night
+                                </span>
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePendingUnit(pending.localId)}
+                              className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-status-error-fg transition-colors hover:border-status-error-border hover:bg-status-error-bg"
+                            >
+                              Remove
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label htmlFor={unitGuestsId} className="mb-1 block text-micro font-medium text-earth/65">
-                        Max guests
-                      </label>
-                      <input
-                        id={unitGuestsId}
-                        type="number"
-                        min={1}
-                        value={unitMaxGuests}
-                        onChange={(e) => setUnitMaxGuests(e.target.value)}
-                        className="min-h-touch w-full rounded-xl border border-border-subtle bg-surface-card px-3 py-1.5 text-caption text-earth"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor={unitQtyId} className="mb-1 block text-micro font-medium text-earth/65">
-                        Room count
-                      </label>
-                      <input
-                        id={unitQtyId}
-                        type="number"
-                        min={1}
-                        value={unitQuantity}
-                        onChange={(e) => setUnitQuantity(e.target.value)}
-                        className="min-h-touch w-full rounded-xl border border-border-subtle bg-surface-card px-3 py-1.5 text-caption text-earth"
-                      />
-                    </div>
-                  </div>
-                </form>
-
-                {remoteUnits.length > 0 || draft.pendingUnits.length > 0 ? (
-                  <ul className="space-y-2">
-                    {remoteUnits.map((unit) => (
-                      <li
-                        key={unit.id}
-                        className="flex items-center justify-between gap-3 rounded-2xl bg-ivory px-4 py-3 text-body-2"
+                      <button
+                        type="button"
+                        onClick={() => openPickerModal('addRoom')}
+                        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-earth/25 bg-surface-muted/45 px-4 py-3.5 text-ui-title font-medium text-earth transition-colors hover:border-earth/45 hover:bg-surface-hover"
                       >
-                        <span className="flex min-w-0 items-center gap-2 truncate">
-                          <span className="truncate font-medium text-earth">{unit.name}</span>
-                          <span className="inline-flex shrink-0 items-center gap-1 text-micro text-earth/60">
-                            <Users className="h-3 w-3" aria-hidden="true" />
-                            {unit.maxGuests}
-                          </span>
-                          <span className="shrink-0 font-semibold text-olive">
-                            {formatGhsPesewas(unit.nightlyRatePesewas)}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => void handleRemoveRemoteUnit(unit)}
-                          className="text-caption font-medium text-status-error-fg hover:underline"
-                        >
-                          Remove
-                        </button>
-                      </li>
-                    ))}
-                    {draft.pendingUnits.map((pending) => (
-                      <li
-                        key={pending.localId}
-                        className="flex items-center justify-between gap-3 rounded-2xl bg-ivory px-4 py-3 text-body-2"
-                      >
-                        <span className="flex min-w-0 items-center gap-2 truncate">
-                          <span className="truncate font-medium text-earth">{pending.name}</span>
-                          <span className="inline-flex shrink-0 items-center gap-1 text-micro text-earth/60">
-                            <Users className="h-3 w-3" aria-hidden="true" />
-                            {pending.maxGuests}
-                          </span>
-                          <span className="shrink-0 font-semibold text-olive">
-                            {formatGhsPesewas(pending.nightlyRatePesewas)}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemovePendingUnit(pending.localId)}
-                          className="text-caption font-medium text-status-error-fg hover:underline"
-                        >
-                          Remove
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        <span>Add another room</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             ) : null}
 
             {page === 'photos' ? (
               !isDone.name ? (
-                <div className="rounded-3xl border border-border-subtle bg-ivory p-5">
-                  <p className="mb-3.5 text-body-2 text-earth/80">
+                <div className="rounded-3xl border border-dashed border-earth/25 bg-surface-muted/45 p-6">
+                  <p className="mb-4 text-ui-title text-earth/85">
                     Enter a property name in Step 1 before uploading property photos.
                   </p>
                   <button
                     type="button"
                     onClick={() => goToPage('name')}
-                    className="inline-flex min-h-touch items-center gap-2 rounded-2xl bg-status-info-fg px-5 py-2.5 text-caption font-semibold text-on-brand shadow-sm transition-opacity hover:opacity-90"
+                    className="inline-flex min-h-touch items-center gap-2 rounded-2xl bg-status-info-fg px-5 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-opacity hover:opacity-90"
                   >
                     <span>Go to property name</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
-              ) : draft.remotePropertyId ? (
+              ) : (
                 <PhotoUploader
                   ownerId={draft.remotePropertyId}
+                  galleryMode="modal"
+                  onEnsureOwnerId={async () => {
+                    if (draft.remotePropertyId) return draft.remotePropertyId;
+                    const saved = await persistRemoteDraft(draft);
+                    return saved?.id ?? null;
+                  }}
                   photos={managedPhotos}
-                  onChange={(next) => void handlePhotosChange(next)}
+                  onChange={(next, resolvedId) => handlePhotosChange(next, resolvedId)}
                 />
-              ) : (
-                <div className="rounded-3xl border border-border-subtle bg-ivory p-5">
-                  <p className="mb-3.5 text-body-2 text-earth/80">
-                    Save your current draft first so uploaded photos attach directly to this property.
-                  </p>
-                  <button
-                    type="button"
-                    disabled={enablingPhotos}
-                    onClick={() => void handleEnablePhotos()}
-                    className="inline-flex min-h-touch items-center gap-2 rounded-2xl bg-status-info-fg px-5 py-2.5 text-caption font-semibold text-on-brand shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
-                  >
-                    <span>{enablingPhotos ? 'Preparing…' : 'Enable photo uploads'}</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
               )
             ) : null}
 
@@ -1563,27 +1824,125 @@ export const PropertySetupJourneyPage: React.FC = () => {
                 {!isOwnerVerified ? (
                   <div
                     role="status"
-                    className="rounded-2xl border border-status-warning-border bg-status-warning-bg p-4 text-caption text-status-warning-fg"
+                    className="rounded-2xl border border-status-warning-border/60 bg-status-warning-bg px-4 py-3 text-body-2 text-status-warning-fg"
                   >
-                    Owner verification is required before publishing live. You can finish saving your property now and verify anytime under Team &amp; Org.
+                    You can finish saving this property now, then verify under Team &amp; Org to publish live.
                   </div>
                 ) : allReadyForSubmission ? (
-                  <div className="rounded-2xl border border-status-success-border bg-status-success-bg p-4 text-caption font-medium text-status-success-fg">
-                    Every section is complete and your owner account is verified. Submit when ready to queue for review.
+                  <div className="rounded-2xl border border-status-success-border/60 bg-status-success-bg px-4 py-3 text-body-2 font-medium text-status-success-fg">
+                    Every section is complete and ready to submit for review.
                   </div>
                 ) : (
-                  <div className="rounded-2xl border border-border-subtle bg-ivory p-4 text-caption text-earth/80">
-                    Review your roadmap entries on the right, or click any step to update details before finishing.
+                  <div className="rounded-2xl border border-border-subtle bg-surface-muted/50 px-4 py-3 text-body-2 text-earth/75">
+                    Tap any item below to complete or update it before finishing.
                   </div>
                 )}
+
+                <div className="space-y-2.5">
+                  {(
+                    [
+                      {
+                        id: 'name' as StepPageId,
+                        title: 'Property name',
+                        value: draft.name.trim() || 'Click to enter property name',
+                      },
+                      {
+                        id: 'accommodation' as StepPageId,
+                        title: 'Accommodation',
+                        value:
+                          selectedTypeName && selectedBedroom
+                            ? `${selectedTypeName} · ${selectedBedroom.label}`
+                            : selectedTypeName ||
+                              selectedBedroom?.label ||
+                              'Click to choose type & bedrooms',
+                      },
+                      {
+                        id: 'location' as StepPageId,
+                        title: 'Location',
+                        value:
+                          [draft.address.trim(), selectedAreaName, draft.town.trim()]
+                            .filter(Boolean)
+                            .join(', ') || 'Click to add town, area & address',
+                      },
+                      {
+                        id: 'settings' as StepPageId,
+                        title: 'Description & rules',
+                        value: isDone.settings
+                          ? `${draft.rules.length} ${
+                              draft.rules.length === 1 ? 'rule' : 'rules'
+                            } · Check-in ${formatClock(draft.checkin || '14:00')}`
+                          : 'Click to add description & rules',
+                      },
+                      {
+                        id: 'rooms' as StepPageId,
+                        title: 'Rooms & pricing',
+                        value:
+                          remoteUnits.length + draft.pendingUnits.length > 0
+                            ? `${remoteUnits.length + draft.pendingUnits.length} ${
+                                remoteUnits.length + draft.pendingUnits.length === 1
+                                  ? 'room'
+                                  : 'rooms'
+                              } added`
+                            : 'Click to add rooms & GH₵ rates',
+                      },
+                      {
+                        id: 'photos' as StepPageId,
+                        title: 'Photos',
+                        value:
+                          managedPhotos.length > 0
+                            ? `${managedPhotos.length} ${
+                                managedPhotos.length === 1 ? 'photo' : 'photos'
+                              } uploaded`
+                            : 'Click to upload photos',
+                      },
+                    ] as const
+                  ).map((item) => {
+                    const complete = isDone[item.id];
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => goToPage(item.id)}
+                        className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all ${
+                          complete
+                            ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/30 hover:shadow-md'
+                            : 'border-dashed border-earth/25 bg-surface-muted/45 text-earth hover:border-earth/45 hover:bg-surface-hover'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="font-sans text-ui-title font-semibold text-earth">
+                            {item.title}
+                          </p>
+                          <p className="mt-0.5 truncate text-body-2 text-earth/65">
+                            {item.value}
+                          </p>
+                        </div>
+
+                        <span
+                          aria-hidden="true"
+                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                            complete
+                              ? 'border-status-info-fg/25 bg-status-info-bg text-status-info-fg'
+                              : 'border-border-subtle bg-surface-card'
+                          }`}
+                        >
+                          {complete ? (
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : null}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             ) : null}
+            </div>
           </div>
         </main>
 
-        {/* Bottom Scoped Progress Bar + Continue CTA */}
-        <footer className="mx-auto flex w-full max-w-md items-center justify-between gap-2 pt-3 sm:gap-3 sm:pt-4">
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+        {/* Bottom Scoped Progress Bar + Continue CTA (matches prototype) */}
+        <footer className="mx-auto flex w-full max-w-md shrink-0 items-center justify-between gap-2 pt-3 sm:gap-4 sm:pt-4">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
             {/* One horizontal bar per sub-step inside the active major step */}
             <div className="flex items-center gap-1 sm:gap-2">
               {group.map((id, i) => (
@@ -1641,14 +2000,14 @@ export const PropertySetupJourneyPage: React.FC = () => {
       {/* Right Pastel-Blue Panel: Curved Roadmap Card + Bottom Draft Actions */}
       <aside
         aria-label="Property setup roadmap"
-        className="fs-roadmap-panel relative flex flex-col items-center justify-center gap-3 px-3 py-4 sm:gap-4 sm:px-8 sm:py-8 lg:px-12 lg:py-10"
+        className="fs-roadmap-panel relative flex min-h-screen flex-col items-center justify-center px-3 py-6 sm:px-10 sm:py-16 lg:h-full lg:min-h-0 lg:overflow-hidden lg:px-12 lg:py-20"
       >
         {/* Responsive Curved-Hook Roadmap Card */}
         <div className="fs-roadmap-card w-full max-w-md bg-surface-card py-2.5 pl-1 pr-2 shadow-roadmap sm:py-4 sm:pl-2">
           <div
-            onScroll={handleRoadmapScroll}
-            className={`fs-roadmap-scroll px-2.5 py-2 sm:px-5 sm:py-4 ${
-              roadmapScrolling ? 'is-scrolling' : ''
+            onScroll={roadmapScroll.onScroll}
+            className={`fs-roadmap-scroll px-3 py-3 sm:px-6 sm:py-5 ${
+              roadmapScroll.scrolling ? 'is-scrolling' : ''
             }`}
           >
           {STEPS.map((step, i) => {
@@ -1848,106 +2207,203 @@ export const PropertySetupJourneyPage: React.FC = () => {
               >
                 {activePicker === 'type'
                   ? 'Select accommodation type'
-                  : 'Select number of bedrooms'}
+                  : activePicker === 'bedrooms'
+                    ? 'Select number of bedrooms'
+                    : activePicker === 'area'
+                      ? 'Select neighbourhood or area'
+                      : activePicker === 'rules'
+                        ? 'Select house rules'
+                        : 'Add a room & nightly rate'}
               </h2>
-              <p className="mt-1 text-caption text-earth/65 sm:text-body-2">
-                {activePicker === 'type'
-                  ? 'Choose the type of stay that best matches your property.'
-                  : 'Choose how many private bedrooms guests will have access to.'}
-              </p>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
-              {activePicker === 'type'
-                ? (reference?.accommodationTypes ?? []).map((type) => {
-                    const isSelected = draft.accommodationTypeCode === type.code;
-                    return (
-                      <button
-                        key={type.id}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => {
-                          updateDraft((prev) => ({
-                            ...prev,
-                            accommodationTypeCode: type.code,
-                          }));
-                          closePickerModal();
-                        }}
-                        className={`group relative flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all ${
-                          isSelected
-                            ? 'border-status-info-fg bg-status-info-bg text-earth shadow-sm'
-                            : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/35 hover:shadow-md'
-                        }`}
-                      >
-                        <AccommodationCardIllustration code={type.code} active={false} />
+            {activePicker === 'addRoom' ? (
+              <form
+                onSubmit={(e) => {
+                  void handleAddUnit(e).then((ok) => {
+                    if (ok) closePickerModal();
+                  });
+                }}
+                noValidate
+                className="mt-5 space-y-4 overflow-y-auto pr-1"
+              >
+                {unitError ? <InlineError id="setup-unit-error" message={unitError} /> : null}
 
-                        <div className="min-w-0 flex-1">
-                          <p className="font-sans text-ui-title font-semibold text-earth">
-                            {type.name}
-                          </p>
-                          <p className="mt-1 text-body-2 leading-snug text-earth/70">
-                            {getAccommodationHint(type.code)}
-                          </p>
-                        </div>
+                <div className="space-y-2">
+                  <label htmlFor={unitNameId} className="block text-body-2 font-medium text-earth">
+                    Room or unit name
+                  </label>
+                  <input
+                    id={unitNameId}
+                    type="text"
+                    autoFocus
+                    placeholder="e.g. Ocean View Suite"
+                    value={unitName}
+                    onChange={(e) => setUnitName(e.target.value)}
+                    className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-4 py-3 text-ui-title text-earth placeholder:text-earth/45 focus:border-status-info-fg focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+                  />
+                </div>
 
-                        <span
-                          aria-hidden="true"
-                          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                            isSelected
-                              ? 'border-status-info-fg bg-status-info-fg text-on-brand'
-                              : 'border-border-subtle bg-surface-card'
-                          }`}
-                        >
-                          {isSelected ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
-                        </span>
-                      </button>
-                    );
-                  })
-                : BEDROOM_OPTIONS.map((opt) => {
-                    const isSelected = draft.bedrooms === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => {
-                          updateDraft((prev) => ({
-                            ...prev,
-                            bedrooms: opt.value,
-                          }));
-                          closePickerModal();
-                        }}
-                        className={`group relative flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all ${
-                          isSelected
-                            ? 'border-status-info-fg bg-status-info-bg text-earth shadow-sm'
-                            : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/35 hover:shadow-md'
-                        }`}
-                      >
-                        <BedroomIllustration active={false} />
+                <div className="space-y-2">
+                  <label htmlFor={unitPriceId} className="block text-body-2 font-medium text-earth">
+                    Nightly rate (GH₵)
+                  </label>
+                  <input
+                    id={unitPriceId}
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="e.g. 450.00"
+                    value={unitPriceCedis}
+                    onChange={(e) => setUnitPriceCedis(e.target.value)}
+                    className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-4 py-3 text-ui-title text-earth placeholder:text-earth/45 focus:border-status-info-fg focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+                  />
+                </div>
 
-                        <div className="min-w-0 flex-1">
-                          <p className="font-sans text-ui-title font-semibold text-earth">
-                            {opt.label}
-                          </p>
-                          <p className="mt-1 text-body-2 leading-snug text-earth/70">
-                            {opt.description}
-                          </p>
-                        </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <label
+                      htmlFor={unitGuestsId}
+                      className="block text-body-2 font-medium text-earth"
+                    >
+                      Max guests
+                    </label>
+                    <input
+                      id={unitGuestsId}
+                      type="number"
+                      min={1}
+                      value={unitMaxGuests}
+                      onChange={(e) => setUnitMaxGuests(e.target.value)}
+                      className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-4 py-3 text-ui-title text-earth focus:border-status-info-fg focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label
+                      htmlFor={unitQtyId}
+                      className="block text-body-2 font-medium text-earth"
+                    >
+                      Room count
+                    </label>
+                    <input
+                      id={unitQtyId}
+                      type="number"
+                      min={1}
+                      value={unitQuantity}
+                      onChange={(e) => setUnitQuantity(e.target.value)}
+                      className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-4 py-3 text-ui-title text-earth focus:border-status-info-fg focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+                    />
+                  </div>
+                </div>
 
-                        <span
-                          aria-hidden="true"
-                          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                            isSelected
-                              ? 'border-status-info-fg bg-status-info-fg text-on-brand'
-                              : 'border-border-subtle bg-surface-card'
-                          }`}
-                        >
-                          {isSelected ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
-                        </span>
-                      </button>
-                    );
-                  })}
-            </div>
+                <div className="flex items-center justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => closePickerModal()}
+                    className="inline-flex min-h-touch items-center justify-center rounded-full border border-border-subtle bg-surface-card px-5 py-2 text-body-2 font-medium text-earth hover:bg-surface-hover"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={addingUnit}
+                    className="inline-flex min-h-touch items-center justify-center gap-1.5 rounded-full bg-status-info-fg px-6 py-2 text-body-2 font-semibold text-on-brand shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>{addingUnit ? 'Adding…' : 'Add room'}</span>
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <div className="mt-4 grid grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+                  {activePicker === 'type'
+                    ? (reference?.accommodationTypes ?? []).map((type) => (
+                        <PickerOptionCard
+                          key={type.id}
+                          selected={draft.accommodationTypeCode === type.code}
+                          onClick={() => {
+                            updateDraft((prev) => ({
+                              ...prev,
+                              accommodationTypeCode: type.code,
+                            }));
+                            closePickerModal();
+                          }}
+                          illustration={
+                            <AccommodationCardIllustration code={type.code} active={false} />
+                          }
+                          title={type.name}
+                          description={getAccommodationHint(type.code)}
+                        />
+                      ))
+                    : activePicker === 'bedrooms'
+                      ? BEDROOM_OPTIONS.map((opt) => (
+                          <PickerOptionCard
+                            key={opt.value}
+                            selected={draft.bedrooms === opt.value}
+                            onClick={() => {
+                              updateDraft((prev) => ({
+                                ...prev,
+                                bedrooms: opt.value,
+                              }));
+                              closePickerModal();
+                            }}
+                            illustration={<BedroomIllustration active={false} />}
+                            title={opt.label}
+                            description={opt.description}
+                          />
+                        ))
+                      : activePicker === 'area'
+                        ? (reference?.areas ?? []).map((area) => (
+                            <PickerOptionCard
+                              key={area.id}
+                              selected={draft.areaId === area.id}
+                              onClick={() => {
+                                updateDraft((prev) => ({
+                                  ...prev,
+                                  areaId: area.id,
+                                }));
+                                closePickerModal();
+                              }}
+                              illustration={<AreaIllustration active={false} />}
+                              title={area.name}
+                              description={
+                                draft.town.trim()
+                                  ? `Neighbourhood in ${draft.town.trim()}`
+                                  : 'Select this area for your property'
+                              }
+                            />
+                          ))
+                        : QUICK_RULES.map((rule) => (
+                            <PickerOptionCard
+                              key={rule.label}
+                              selected={draft.rules.includes(rule.label)}
+                              onClick={() =>
+                                updateDraft((prev) => ({
+                                  ...prev,
+                                  rules: prev.rules.includes(rule.label)
+                                    ? prev.rules.filter((r) => r !== rule.label)
+                                    : [...prev.rules, rule.label],
+                                }))
+                              }
+                              illustration={<RulesIllustration active={false} />}
+                              title={rule.label}
+                              description={rule.description}
+                            />
+                          ))}
+                </div>
+
+                {activePicker === 'rules' ? (
+                  <div className="mt-4 flex items-center justify-end border-t border-border-subtle pt-4">
+                    <button
+                      type="button"
+                      onClick={() => closePickerModal()}
+                      className="inline-flex min-h-touch items-center justify-center rounded-full bg-status-info-fg px-6 py-2 text-body-2 font-semibold text-on-brand shadow-sm transition-opacity hover:opacity-90"
+                    >
+                      Done
+                    </button>
+                  </div>
+                ) : null}
+              </>
+            )}
           </div>
         </div>
       ) : null}

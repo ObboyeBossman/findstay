@@ -1,12 +1,26 @@
-import React, { useId, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ImagePlus, Star, Trash2, UploadCloud } from '../../components/icons';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import ownerBeaverCameraUrl from '../../assets/owner-beaver-camera.png';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ImagePlus,
+  Images,
+  Maximize2,
+  Star,
+  Trash2,
+  X,
+} from '../../components/icons';
 import { InlineError, useToast } from '../../components/ui';
+import { sanitizeUploadFilename } from '../../lib/api';
 import { useAuth } from '../identity';
 import {
   confirmMediaUpload,
   deleteOwnerMedia,
+  isStubMediaUrl,
   promotePhotoToPublicWebp,
   requestPresignedUpload,
+  resolveMediaUrl,
   uploadDirectlyToStorage,
 } from './api';
 import type { ManagedPhotoItem } from './types';
@@ -20,11 +34,23 @@ import {
 import { convertImageToWebp } from './webp';
 
 interface PhotoUploaderProps {
-  ownerId: string;
+  ownerId: string | null;
+  onEnsureOwnerId?: () => Promise<string | null>;
   photos: ManagedPhotoItem[];
-  onChange: (nextPhotos: ManagedPhotoItem[]) => void;
+  onChange: (nextPhotos: ManagedPhotoItem[], resolvedOwnerId?: string) => void | Promise<void>;
   maxPhotos?: number;
   disabled?: boolean;
+  galleryMode?: 'inline' | 'modal';
+}
+
+const MAX_RAW_PHOTO_BYTES = 25 * 1024 * 1024;
+const IMAGE_EXTENSION_PATTERN = /\.(jpe?g|png|webp|avif|gif|bmp|heic|heif)$/i;
+
+function isCandidateImageFile(file: File): boolean {
+  if (file.type && file.type.toLowerCase().startsWith('image/')) {
+    return true;
+  }
+  return IMAGE_EXTENSION_PATTERN.test(file.name);
 }
 
 type ActiveUpload = {
@@ -43,10 +69,12 @@ type ActiveUpload = {
  */
 export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
   ownerId,
+  onEnsureOwnerId,
   photos,
   onChange,
   maxPhotos = MAX_PROPERTY_PHOTOS,
   disabled = false,
+  galleryMode = 'inline',
 }) => {
   const { session } = useAuth();
   const { showToast } = useToast();
@@ -57,6 +85,55 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploads, setUploads] = useState<ActiveUpload[]>([]);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [closingGallery, setClosingGallery] = useState(false);
+  const [enlargedAssetId, setEnlargedAssetId] = useState<string | null>(null);
+  const [brokenAssetIds, setBrokenAssetIds] = useState<Record<string, boolean>>({});
+  const closeTimerRef = useRef<number | null>(null);
+
+  const openGallery = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setClosingGallery(false);
+    setEnlargedAssetId(null);
+    setGalleryOpen(true);
+  }, []);
+
+  const closeGallery = useCallback(() => {
+    if (closingGallery) return;
+    setClosingGallery(true);
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      setGalleryOpen(false);
+      setClosingGallery(false);
+      setEnlargedAssetId(null);
+    }, 180);
+  }, [closingGallery]);
+
+  useEffect(() => {
+    if (!galleryOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (enlargedAssetId) {
+          setEnlargedAssetId(null);
+        } else {
+          closeGallery();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [closeGallery, enlargedAssetId, galleryOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
 
   const remainingSlots = Math.max(0, maxPhotos - photos.length);
   const isAtLimit = remainingSlots === 0;
@@ -79,12 +156,43 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
       return;
     }
 
+    let resolvedOwnerId = ownerId;
+    if (!resolvedOwnerId && onEnsureOwnerId) {
+      try {
+        resolvedOwnerId = await onEnsureOwnerId();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to prepare photo upload.');
+        return;
+      }
+    }
+    if (!resolvedOwnerId) {
+      setError('Save your property details first before uploading photos.');
+      return;
+    }
+
     let currentPhotos = [...photos];
 
     for (const rawFile of selected) {
-      const check = validateMediaFile(rawFile, 'PROPERTY_PHOTO');
-      if (!check.valid) {
-        setError(check.reason);
+      if (!rawFile || !rawFile.name.trim()) {
+        setError('Please select a valid image file.');
+        continue;
+      }
+      if (rawFile.name.includes('..') || rawFile.name.includes('/') || rawFile.name.includes('\\')) {
+        setError('File name must not contain path separators.');
+        continue;
+      }
+      if (rawFile.size <= 0) {
+        setError('This file is empty. Please choose another image.');
+        continue;
+      }
+      if (rawFile.size > MAX_RAW_PHOTO_BYTES) {
+        setError(
+          `"${rawFile.name}" is ${formatBytes(rawFile.size)}, which is too large to process (max 25 MB).`,
+        );
+        continue;
+      }
+      if (!isCandidateImageFile(rawFile)) {
+        setError(`Unsupported file type for "${rawFile.name}". Please choose an image file.`);
         continue;
       }
 
@@ -111,15 +219,15 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
 
         const presign = await requestPresignedUpload(token, {
           ownerType: 'PROPERTY_PHOTO',
-          ownerId,
-          filename: webpFile.name,
+          ownerId: resolvedOwnerId,
+          filename: sanitizeUploadFilename(webpFile.name),
           contentType: webpFile.type,
           sizeBytes: webpFile.size,
         });
 
         setUploads((prev) =>
           prev.map((u) =>
-            u.id === uploadKey ? { ...u, stage: 'Uploading directly to storage…', percent: 45 } : u,
+            u.id === uploadKey ? { ...u, stage: 'Uploading to storage…', percent: 45 } : u,
           ),
         );
 
@@ -141,18 +249,25 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
             ? await promotePhotoToPublicWebp(token, confirmed.assetId)
             : confirmed;
 
+        const remoteDisplayUrl = resolveMediaUrl(promoted.publicUrl ?? presign.publicUrl);
+        const isLegacyStub =
+          isStubMediaUrl(presign.uploadUrl) || isStubMediaUrl(promoted.publicUrl);
+        const resolvedPreviewUrl = isLegacyStub
+          ? URL.createObjectURL(webpFile)
+          : (remoteDisplayUrl ?? URL.createObjectURL(webpFile));
+
         const nextItem: ManagedPhotoItem = {
           assetId: promoted.assetId,
           documentId: promoted.documentId,
-          publicUrl: promoted.publicUrl ?? presign.publicUrl ?? '',
+          publicUrl: resolvedPreviewUrl,
           storageKey: promoted.storageKey,
-          sizeBytes: promoted.sizeBytes,
+          sizeBytes: promoted.sizeBytes || webpFile.size,
           isCover: currentPhotos.length === 0,
           position: currentPhotos.length,
         };
 
         currentPhotos = [...currentPhotos, nextItem];
-        onChange(currentPhotos);
+        await onChange(currentPhotos, resolvedOwnerId);
 
         showToast({
           variant: 'success',
@@ -195,7 +310,52 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
     if (filtered.length > 0 && !filtered.some((p) => p.isCover)) {
       filtered[0] = { ...filtered[0], isCover: true };
     }
+    if (enlargedAssetId === assetId) {
+      const removedIdx = photos.findIndex((p) => p.assetId === assetId);
+      const nextFallback = filtered[Math.min(removedIdx, filtered.length - 1)] ?? null;
+      setEnlargedAssetId(nextFallback?.assetId ?? null);
+    }
+    if (filtered.length === 0 && galleryOpen) {
+      closeGallery();
+    }
     onChange(filtered);
+  };
+
+  const enlargedIndex = enlargedAssetId
+    ? photos.findIndex((p) => p.assetId === enlargedAssetId)
+    : -1;
+  const enlargedPhoto = enlargedIndex >= 0 ? photos[enlargedIndex] : null;
+
+  const markBrokenImage = (assetId: string) => {
+    setBrokenAssetIds((prev) => (prev[assetId] ? prev : { ...prev, [assetId]: true }));
+  };
+
+  const renderPhotoImage = (photo: ManagedPhotoItem, index: number, contain = false) => {
+    const resolvedUrl = resolveMediaUrl(photo.publicUrl);
+    const isUnavailable = !resolvedUrl || brokenAssetIds[photo.assetId];
+    if (isUnavailable) {
+      return (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-surface-muted px-3 text-center">
+          <img
+            src={ownerBeaverCameraUrl}
+            alt={`Property photo ${index + 1}`}
+            className="h-10 w-10 object-contain opacity-80"
+          />
+          <span className="text-micro font-medium text-earth/65">
+            Re-upload photo {index + 1}
+          </span>
+        </div>
+      );
+    }
+    return (
+      <img
+        src={resolvedUrl}
+        alt={`Property photo ${index + 1}`}
+        onError={() => markBrokenImage(photo.assetId)}
+        className={`h-full w-full ${contain ? 'object-contain' : 'object-cover'}`}
+        loading="lazy"
+      />
+    );
   };
 
   return (
@@ -211,27 +371,44 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
           setIsDragging(false);
           void handleFiles(e.dataTransfer.files);
         }}
-        className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
+        className={`relative flex flex-col items-center justify-center rounded-3xl border border-dashed p-6 pt-12 text-center transition-colors sm:p-8 sm:pt-12 ${
           isDragging
-            ? 'border-olive bg-olive/10'
-            : 'border-border-default bg-surface-muted/40'
+            ? 'border-status-info-fg bg-status-info-bg/50'
+            : 'border-earth/25 bg-surface-card hover:border-earth/45'
         } ${disabled || isAtLimit ? 'opacity-60' : ''}`}
       >
-        <UploadCloud className="mb-2 h-8 w-8 text-olive" aria-hidden="true" />
-        <p className="text-body-2 font-semibold text-earth">
-          {isAtLimit
-            ? `Maximum of ${maxPhotos} photos reached`
-            : 'Drag & drop property photos or tap to browse'}
-        </p>
-        <p className="mt-1 text-caption text-earth/75">
-          Up to {maxPhotos} photos · Max 5 MB each · Optimised to WebP automatically for fast 3G loading
-        </p>
+        {galleryMode === 'modal' ? (
+          <button
+            type="button"
+            disabled={photos.length === 0}
+            onClick={openGallery}
+            aria-label={`View uploaded gallery (${photos.length} ${photos.length === 1 ? 'photo' : 'photos'})`}
+            className="absolute right-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-border-subtle bg-surface-card text-earth shadow-sm transition-all hover:border-earth/45 hover:bg-surface-hover disabled:cursor-default disabled:opacity-55"
+          >
+            <Images className="h-5 w-5" aria-hidden="true" />
+            <span
+              className={`absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-nano font-bold shadow-sm ${
+                photos.length > 0
+                  ? 'bg-status-info-fg text-on-brand'
+                  : 'border border-border-subtle bg-surface-muted text-earth/65'
+              }`}
+            >
+              {photos.length}
+            </span>
+          </button>
+        ) : null}
+
+        <img
+          src={ownerBeaverCameraUrl}
+          alt="3D beaver holding a camera"
+          className="fs-beaver-float mb-4 h-36 w-36 object-contain sm:h-40 sm:w-40"
+        />
 
         <input
           ref={fileInputRef}
           id={inputId}
           type="file"
-          accept="image/webp,image/jpeg,image/png"
+          accept="image/*"
           multiple
           disabled={disabled || isAtLimit}
           onChange={(e) => void handleFiles(e.target.files)}
@@ -239,17 +416,21 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
           aria-describedby={error ? errorId : undefined}
         />
 
-        <div className="mt-4">
-          <button
-            type="button"
-            disabled={disabled || isAtLimit}
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex min-h-touch items-center justify-center rounded-xl border border-border-default bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth transition-colors hover:bg-surface-hover disabled:opacity-50"
-          >
-            <ImagePlus className="mr-2 h-4 w-4" aria-hidden="true" />
-            Choose photos ({photos.length}/{maxPhotos})
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={disabled || isAtLimit}
+          onClick={() => fileInputRef.current?.click()}
+          className="inline-flex min-h-touch items-center justify-center gap-2 rounded-2xl bg-earth px-6 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-terracotta-dark disabled:opacity-50"
+        >
+          <ImagePlus className="h-4 w-4" aria-hidden="true" />
+          <span>
+            {isAtLimit
+              ? `Maximum reached (${maxPhotos}/${maxPhotos})`
+              : photos.length === 0
+                ? 'Add photos'
+                : 'Add more photos'}
+          </span>
+        </button>
       </div>
 
       {error ? <InlineError id={errorId} message={error} /> : null}
@@ -277,7 +458,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
         </ul>
       ) : null}
 
-      {photos.length > 0 ? (
+      {galleryMode === 'inline' && photos.length > 0 ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {photos.map((photo, index) => (
             <div
@@ -285,14 +466,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
               className="flex flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-card shadow-sm"
             >
               <div className="relative aspect-video bg-surface-muted">
-                {photo.publicUrl ? (
-                  <img
-                    src={photo.publicUrl}
-                    alt={`Property photo ${index + 1}`}
-                    className="h-full w-full object-cover"
-                    loading="lazy"
-                  />
-                ) : null}
+                {renderPhotoImage(photo, index)}
                 {photo.isCover ? (
                   <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-olive px-2.5 py-0.5 text-nano font-bold uppercase tracking-wider text-on-brand">
                     <Star className="h-3 w-3" aria-hidden="true" />
@@ -302,7 +476,9 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-1 p-2">
-                <span className="text-caption text-earth/75">{formatBytes(photo.sizeBytes)}</span>
+                <span className="text-caption text-earth/75">
+                  {photo.sizeBytes > 0 ? formatBytes(photo.sizeBytes) : `Photo ${index + 1}`}
+                </span>
                 <div className="flex items-center gap-1">
                   {!photo.isCover ? (
                     <button
@@ -336,7 +512,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
                     type="button"
                     onClick={() => void handleRemove(photo.assetId)}
                     aria-label={`Remove photo ${index + 1}`}
-                    className="rounded-lg border border-border-subtle p-1 text-status-error hover:bg-surface-hover"
+                    className="rounded-lg border border-border-subtle p-1 text-status-error-fg hover:bg-surface-hover"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -346,6 +522,269 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
           ))}
         </div>
       ) : null}
+
+      {/* Gallery Overlay Modal (Grid & Enlarged Lightbox) */}
+      {galleryOpen && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="photo-gallery-dialog-title"
+              onClick={closeGallery}
+              className={`fs-modal-backdrop fixed inset-0 z-top flex items-center justify-center bg-earth/45 p-3 backdrop-blur sm:p-6 ${
+                closingGallery ? 'is-closing' : ''
+              }`}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className={`fs-modal-panel relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-border-subtle bg-ivory p-4 text-earth shadow-2xl sm:max-w-3xl sm:p-6 ${
+                  closingGallery ? 'is-closing' : ''
+                }`}
+              >
+            <button
+              type="button"
+              onClick={closeGallery}
+              aria-label="Close photo gallery"
+              className="absolute right-3.5 top-3.5 inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth/75 transition-colors hover:border-earth hover:bg-surface-hover hover:text-earth"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            {enlargedPhoto ? (
+              <div className="flex min-h-0 flex-1 flex-col space-y-4">
+                <div className="flex items-center gap-3 pr-10">
+                  <button
+                    type="button"
+                    onClick={() => setEnlargedAssetId(null)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-earth shadow-sm hover:bg-surface-hover"
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    <span>All photos</span>
+                  </button>
+                  <h2
+                    id="photo-gallery-dialog-title"
+                    className="font-sans text-ui-title font-semibold text-earth"
+                  >
+                    Photo {enlargedIndex + 1} of {photos.length}
+                  </h2>
+                  {enlargedPhoto.isCover ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-olive px-2.5 py-0.5 text-caption font-semibold text-on-brand">
+                      <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                      Cover
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="relative flex h-80 w-full items-center justify-center overflow-hidden rounded-2xl border border-border-subtle bg-surface-card sm:h-96">
+                  {renderPhotoImage(enlargedPhoto, enlargedIndex, true)}
+
+                  {photos.length > 1 ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={enlargedIndex === 0}
+                        onClick={() => setEnlargedAssetId(photos[enlargedIndex - 1].assetId)}
+                        aria-label="Previous photo"
+                        className="absolute left-3 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface-card/90 text-earth shadow-md transition-colors hover:bg-surface-card disabled:opacity-40"
+                      >
+                        <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={enlargedIndex === photos.length - 1}
+                        onClick={() => setEnlargedAssetId(photos[enlargedIndex + 1].assetId)}
+                        aria-label="Next photo"
+                        className="absolute right-3 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface-card/90 text-earth shadow-md transition-colors hover:bg-surface-card disabled:opacity-40"
+                      >
+                        <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!enlargedPhoto.isCover ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSetCover(enlargedPhoto.assetId)}
+                        className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-medium text-earth shadow-sm hover:border-earth/45 hover:bg-surface-hover"
+                      >
+                        <Star className="h-4 w-4" aria-hidden="true" />
+                        <span>Set as cover</span>
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={enlargedIndex === 0}
+                      onClick={() => handleMove(enlargedIndex, enlargedIndex - 1)}
+                      className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-medium text-earth shadow-sm hover:bg-surface-hover disabled:opacity-40"
+                    >
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      <span>Move earlier</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={enlargedIndex === photos.length - 1}
+                      onClick={() => handleMove(enlargedIndex, enlargedIndex + 1)}
+                      className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-medium text-earth shadow-sm hover:bg-surface-hover disabled:opacity-40"
+                    >
+                      <span>Move later</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleRemove(enlargedPhoto.assetId)}
+                    className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-status-error-border bg-status-error-bg px-4 py-2 text-body-2 font-medium text-status-error-fg transition-colors hover:bg-surface-hover"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    <span>Delete photo</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="px-6 pt-1 text-center">
+                  <h2
+                    id="photo-gallery-dialog-title"
+                    className="font-sans text-subtitle font-semibold tracking-normal text-earth sm:text-heading-5"
+                  >
+                    Uploaded photos ({photos.length})
+                  </h2>
+                </div>
+
+                {error ? (
+                  <div className="mt-3">
+                    <InlineError id={`${errorId}-modal`} message={error} />
+                  </div>
+                ) : null}
+
+                {uploads.length > 0 ? (
+                  <ul className="mt-3 space-y-2" aria-label="Active photo uploads">
+                    {uploads.map((item) => (
+                      <li
+                        key={item.id}
+                        className="rounded-xl border border-border-subtle bg-surface-card p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-caption">
+                          <span className="truncate font-semibold text-earth">{item.filename}</span>
+                          <span className="shrink-0 text-earth/75">
+                            {item.stage} ({item.percent}%)
+                          </span>
+                        </div>
+                        <progress
+                          value={item.percent}
+                          max={100}
+                          className="mt-2 h-2 w-full overflow-hidden rounded-full accent-olive"
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+
+                <div className="mt-4 grid grid-cols-1 gap-4 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+                  {photos.map((photo, index) => (
+                    <div
+                      key={photo.assetId}
+                      className="flex flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-card shadow-sm"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setEnlargedAssetId(photo.assetId)}
+                        aria-label={`Enlarge photo ${index + 1}`}
+                        className="group relative aspect-video w-full overflow-hidden bg-surface-muted text-left"
+                      >
+                        {renderPhotoImage(photo, index)}
+
+                        {photo.isCover ? (
+                          <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-olive px-2.5 py-0.5 text-caption font-semibold text-on-brand shadow-sm">
+                            <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                            Cover
+                          </span>
+                        ) : null}
+
+                        <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-earth/80 px-2.5 py-1 text-caption font-medium text-on-brand opacity-0 transition-opacity group-hover:opacity-100">
+                          <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Enlarge</span>
+                        </span>
+                      </button>
+
+                      <div className="flex items-center justify-between gap-2 p-3">
+                        <div className="flex items-center gap-1.5">
+                          {!photo.isCover ? (
+                            <button
+                              type="button"
+                              onClick={() => handleSetCover(photo.assetId)}
+                              aria-label={`Set photo ${index + 1} as cover`}
+                              className="rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-caption font-medium text-earth transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                            >
+                              Cover
+                            </button>
+                          ) : (
+                            <span className="text-caption font-medium text-olive">Main cover</span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={index === 0}
+                            onClick={() => handleMove(index, index - 1)}
+                            aria-label={`Move photo ${index + 1} earlier`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle text-earth transition-colors hover:bg-surface-hover disabled:opacity-40"
+                          >
+                            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={index === photos.length - 1}
+                            onClick={() => handleMove(index, index + 1)}
+                            aria-label={`Move photo ${index + 1} later`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle text-earth transition-colors hover:bg-surface-hover disabled:opacity-40"
+                          >
+                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleRemove(photo.assetId)}
+                            aria-label={`Delete photo ${index + 1}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle text-status-error-fg transition-colors hover:border-status-error-border hover:bg-status-error-bg"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
+                  <button
+                    type="button"
+                    disabled={disabled || isAtLimit}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex min-h-touch items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-medium text-earth shadow-sm hover:border-earth/45 hover:bg-surface-hover disabled:opacity-50"
+                  >
+                    <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                    <span>Add more photos ({photos.length}/{maxPhotos})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeGallery}
+                    className="inline-flex min-h-touch items-center justify-center rounded-full bg-status-info-fg px-6 py-2 text-body-2 font-semibold text-on-brand shadow-sm transition-opacity hover:opacity-90"
+                  >
+                    Done
+                  </button>
+                </div>
+              </>
+            )}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 };

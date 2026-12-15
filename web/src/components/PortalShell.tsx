@@ -4,8 +4,10 @@ import {
   useLocation,
   useNavigate,
   useOutlet,
+  useSearchParams,
 } from 'react-router-dom';
 import {
+  Building2,
   Compass,
   LogOut,
   MenuTwoLine,
@@ -76,13 +78,14 @@ export const PortalShell: React.FC<PortalShellProps> = ({
   const { session, sessionContext, hasPermission, signOut } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const isOwnerPortal = portalName === 'Owner Portal';
   const ownerWorkspace = useOwnerWorkspaceState(isOwnerPortal && Boolean(session));
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '');
   const { rightPanelOpen, toggleRightPanel } = usePortalRightPanel();
   const subnavState = usePortalSubnavValue();
 
@@ -90,10 +93,9 @@ export const PortalShell: React.FC<PortalShellProps> = ({
   const isFocusedSetupRoute =
     isOwnerPortal &&
     (normalizedPath === '/owner/listings/setup' ||
-      normalizedPath === '/owner/listings/new');
-  const showHeaderSearch =
-    !isFocusedSetupRoute &&
-    !(normalizedPath.startsWith('/owner/listings/') && normalizedPath.endsWith('/edit'));
+      normalizedPath === '/owner/listings/new' ||
+      (normalizedPath.startsWith('/owner/listings/') && normalizedPath.endsWith('/edit')));
+  const showHeaderSearch = !isFocusedSetupRoute;
   const activeSubnav =
     subnavState && subnavState.path === normalizedPath && subnavState.items.length > 0
       ? subnavState
@@ -112,7 +114,22 @@ export const PortalShell: React.FC<PortalShellProps> = ({
   useEffect(() => {
     setMenuOpen(false);
     setSearchOpen(false);
-  }, [pathname]);
+    if (normalizedPath === '/owner/listings') {
+      setSearchQuery(searchParams.get('q') ?? '');
+    } else if (isOwnerPortal) {
+      setSearchQuery('');
+    }
+  }, [isOwnerPortal, normalizedPath, pathname, searchParams]);
+
+  const handleTopSearchChange = (nextVal: string) => {
+    setSearchQuery(nextVal);
+    if (isOwnerPortal && normalizedPath === '/owner/listings') {
+      const next = new URLSearchParams(searchParams);
+      if (nextVal.trim()) next.set('q', nextVal);
+      else next.delete('q');
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   useEffect(() => {
     if (!menuOpen && !searchOpen) return;
@@ -182,6 +199,13 @@ export const PortalShell: React.FC<PortalShellProps> = ({
     }
     if (normalizedPath.startsWith('/owner/listings/') && normalizedPath.endsWith('/calendar')) {
       return 'Calendar';
+    }
+    if (
+      normalizedPath.startsWith('/owner/listings/') &&
+      normalizedPath !== '/owner/listings/setup' &&
+      normalizedPath !== '/owner/listings/new'
+    ) {
+      return 'Property Details';
     }
     const prefix = allItems
       .filter((item) => !item.end)
@@ -307,8 +331,29 @@ export const PortalShell: React.FC<PortalShellProps> = ({
     visibleNavItems,
   ]);
 
+  const matchingProperties = useMemo(() => {
+    if (!isOwnerPortal) return [];
+    const q = searchQuery.trim().toLowerCase();
+    const list = ownerWorkspace.properties;
+    if (!q) return list.slice(0, 4);
+    return list
+      .filter((prop) =>
+        [prop.name, prop.areaName, prop.town, prop.accommodationTypeName]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(q),
+      )
+      .slice(0, 6);
+  }, [isOwnerPortal, ownerWorkspace.properties, searchQuery]);
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isOwnerPortal && searchQuery.trim() && matchingProperties.length > 0) {
+      navigate(`/owner/listings?q=${encodeURIComponent(searchQuery.trim())}`);
+      setSearchOpen(false);
+      return;
+    }
     const firstMatch = searchableItems[0];
     if (firstMatch) {
       navigate(firstMatch.to);
@@ -527,11 +572,19 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                   setSearchOpen(true);
                 }}
                 onChange={(e) => {
-                  setSearchQuery(e.target.value);
+                  handleTopSearchChange(e.target.value);
                   setSearchOpen(true);
                 }}
-                placeholder={`Jump to ${portalBadge.toLowerCase()} section...`}
-                aria-label={`Jump to ${portalBadge.toLowerCase()} section`}
+                placeholder={
+                  isOwnerPortal
+                    ? 'Search properties or owner section...'
+                    : `Jump to ${portalBadge.toLowerCase()} section...`
+                }
+                aria-label={
+                  isOwnerPortal
+                    ? 'Search properties or owner section'
+                    : `Jump to ${portalBadge.toLowerCase()} section`
+                }
                 aria-expanded={searchOpen}
                 className="w-full min-w-0 bg-transparent text-body-2 font-medium text-earth placeholder:text-earth/65 focus:outline-none"
               />
@@ -539,7 +592,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setSearchQuery('');
+                    handleTopSearchChange('');
                     searchInputRef.current?.focus();
                   }}
                   aria-label="Clear search text"
@@ -567,15 +620,23 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                     inputMode="search"
                     autoFocus
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={`Jump to ${portalBadge.toLowerCase()} section...`}
-                    aria-label={`Jump to ${portalBadge.toLowerCase()} section`}
+                    onChange={(e) => handleTopSearchChange(e.target.value)}
+                    placeholder={
+                      isOwnerPortal
+                        ? 'Search properties or owner section...'
+                        : `Jump to ${portalBadge.toLowerCase()} section...`
+                    }
+                    aria-label={
+                      isOwnerPortal
+                        ? 'Search properties or owner section'
+                        : `Jump to ${portalBadge.toLowerCase()} section`
+                    }
                     className="w-full min-w-0 bg-transparent text-caption font-medium text-earth placeholder:text-earth/60 focus:outline-none"
                   />
                   {searchQuery ? (
                     <button
                       type="button"
-                      onClick={() => setSearchQuery('')}
+                      onClick={() => handleTopSearchChange('')}
                       aria-label="Clear search text"
                       className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-earth/60 hover:text-earth"
                     >
@@ -583,6 +644,53 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                     </button>
                   ) : null}
                 </form>
+
+                {matchingProperties.length > 0 ? (
+                  <div className="mb-2 border-b border-border-subtle pb-2">
+                    <div className="mb-1 flex items-center justify-between gap-2 px-3 py-0.5">
+                      <span className="font-display text-nano font-bold uppercase tracking-wider text-earth/60">
+                        My Properties
+                      </span>
+                      {searchQuery.trim() ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigate(`/owner/listings?q=${encodeURIComponent(searchQuery.trim())}`);
+                            setSearchOpen(false);
+                          }}
+                          className="text-nano font-semibold text-status-info-fg hover:underline"
+                        >
+                          Filter list
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="space-y-0.5">
+                      {matchingProperties.map((prop) => (
+                        <button
+                          key={prop.id}
+                          type="button"
+                          onClick={() => {
+                            navigate(`/owner/listings/${prop.id}`);
+                            setSearchOpen(false);
+                          }}
+                          className="flex w-full items-center justify-between gap-3 rounded-full px-3.5 py-2 text-left text-caption font-medium text-earth transition-colors hover:bg-surface-hover sm:text-body-2"
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5 truncate">
+                            <Building2
+                              className="h-4 w-4 shrink-0 text-earth/75"
+                              weight="duotone"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{prop.name}</span>
+                          </span>
+                          <span className="shrink-0 text-micro text-earth/55">
+                            {prop.areaName || prop.town}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
 
                 <div className="mb-1 flex items-center justify-between gap-2 px-3 py-0.5">
                   <span className="shrink-0 whitespace-nowrap font-display text-nano font-bold uppercase tracking-wider text-earth/60">

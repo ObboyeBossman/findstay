@@ -65,11 +65,6 @@ const PropertyDetailPage = lazy(() =>
     default: m.PropertyDetailPage,
   })),
 );
-const PropertyEditorPage = lazy(() =>
-  import('./features/listing/PropertyEditorPage').then((m) => ({
-    default: m.PropertyEditorPage,
-  })),
-);
 const PropertySetupJourneyPage = lazy(() =>
   import('./features/listing/PropertySetupJourneyPage').then((m) => ({
     default: m.PropertySetupJourneyPage,
@@ -250,13 +245,24 @@ export const App: React.FC = () => (
                 }
               />
               <Route
+                path="listings/:propertyId"
+                element={
+                  <RequireAccess
+                    requiredPermissions={['listing.read']}
+                    areaName="Property Details"
+                  >
+                    <PropertyDetailPage ownerMode />
+                  </RequireAccess>
+                }
+              />
+              <Route
                 path="listings/:propertyId/edit"
                 element={
                   <RequireAccess
                     requiredPermissions={['listing.read']}
-                    areaName="Edit Property & Units"
+                    areaName="Property Setup"
                   >
-                    <PropertyEditorPage />
+                    <PropertySetupJourneyPage />
                   </RequireAccess>
                 }
               />

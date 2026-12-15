@@ -26,6 +26,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -118,6 +120,56 @@ class MediaModuleIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.bucket").value(MediaBucket.PUBLIC_IMAGES.name()))
                 .andExpect(jsonPath("$.storageKey").value("orgs/" + orgAId + "/public/properties/" + propertyId + "/" + assetId + ".webp"))
                 .andExpect(jsonPath("$.publicUrl").value(org.hamcrest.Matchers.containsString("/orgs/" + orgAId + "/public/properties/" + propertyId + "/" + assetId + ".webp")));
+    }
+
+    @Test
+    @Req("NFR-17")
+    void localStorageRoundTripUploadsPromotesAndServesImages() throws Exception {
+        UUID propertyId = UUID.randomUUID();
+        byte[] sampleBytes = new byte[]{0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50};
+        String payload = """
+                {
+                  "ownerType": "PROPERTY_PHOTO",
+                  "ownerId": "%s",
+                  "filename": "veranda.webp",
+                  "contentType": "image/webp",
+                  "sizeBytes": %d
+                }
+                """.formatted(propertyId, sampleBytes.length);
+
+        MvcResult presignRes = mockMvc.perform(post("/api/v1/owner/media/presign")
+                        .with(jwt().jwt(j -> j.subject(ownerAId.toString())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        JsonNode presignJson = objectMapper.readTree(presignRes.getResponse().getContentAsString());
+        UUID assetId = UUID.fromString(presignJson.get("assetId").asText());
+        String uploadUrl = presignJson.get("uploadUrl").asText();
+
+        mockMvc.perform(put(uploadUrl)
+                        .contentType("image/webp")
+                        .content(sampleBytes))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/owner/media/{assetId}/confirm", assetId)
+                        .with(jwt().jwt(j -> j.subject(ownerAId.toString()))))
+                .andExpect(status().isOk());
+
+        MvcResult promotedRes = mockMvc.perform(post("/api/v1/owner/media/{assetId}/promote-webp", assetId)
+                        .with(jwt().jwt(j -> j.subject(ownerAId.toString()))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String publicUrl = objectMapper.readTree(promotedRes.getResponse().getContentAsString())
+                .get("publicUrl")
+                .asText();
+
+        mockMvc.perform(get(publicUrl))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/webp"))
+                .andExpect(content().bytes(sampleBytes));
     }
 
     @Test

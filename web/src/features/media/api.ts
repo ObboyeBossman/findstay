@@ -1,10 +1,28 @@
-import { apiFetch } from '../../lib/api';
+import { API_BASE_URL, apiFetch } from '../../lib/api';
 import type {
   MediaAssetSummary,
   MediaOwnerType,
   PresignedUploadResponse,
   SignedDownloadResponse,
 } from './types';
+
+const STUB_MEDIA_PREFIXES = [
+  'https://r2-stub.findstay.local/',
+  'https://cdn-stub.findstay.local/',
+];
+
+export function isStubMediaUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  return STUB_MEDIA_PREFIXES.some((prefix) => url.startsWith(prefix));
+}
+
+export function resolveMediaUrl(url: string | null | undefined): string | null {
+  if (!url || isStubMediaUrl(url)) return null;
+  if (url.startsWith('/api/v1/')) {
+    return `${API_BASE_URL}${url.slice('/api/v1'.length)}`;
+  }
+  return url;
+}
 
 export function requestPresignedUpload(
   accessToken: string,
@@ -33,15 +51,17 @@ export function uploadDirectlyToStorage(
   requiredHeaders: Record<string, string>,
   onProgress?: (percent: number) => void,
 ): Promise<void> {
-  // In local stub environments (no live R2 configured), skip the network PUT cleanly.
-  if (uploadUrl.startsWith('https://r2-stub.findstay.local/')) {
+  // In legacy stub URLs without local storage backing, skip the network PUT cleanly.
+  if (isStubMediaUrl(uploadUrl)) {
     onProgress?.(100);
     return Promise.resolve();
   }
 
+  const resolvedUploadUrl = resolveMediaUrl(uploadUrl) ?? uploadUrl;
+
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('PUT', uploadUrl, true);
+    xhr.open('PUT', resolvedUploadUrl, true);
     for (const [header, value] of Object.entries(requiredHeaders)) {
       xhr.setRequestHeader(header, value);
     }

@@ -72,6 +72,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/catalog/reference").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/properties/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/privacy-notice").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/media/local/**").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/media/local/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()));
         if (requireHttps) {

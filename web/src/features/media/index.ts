@@ -4,9 +4,11 @@ export {
   confirmMediaUpload,
   deleteOwnerMedia,
   fetchPrivateSignedUrl,
+  isStubMediaUrl,
   listOwnerMedia,
   promotePhotoToPublicWebp,
   requestPresignedUpload,
+  resolveMediaUrl,
   uploadDirectlyToStorage,
 } from './api';
 export {

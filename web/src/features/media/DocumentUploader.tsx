@@ -6,6 +6,7 @@ import {
   confirmMediaUpload,
   fetchPrivateSignedUrl,
   requestPresignedUpload,
+  resolveMediaUrl,
   uploadDirectlyToStorage,
 } from './api';
 import type { MediaAssetSummary } from './types';
@@ -112,7 +113,8 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
     setError(null);
     try {
       const signed = await fetchPrivateSignedUrl(token, uploadedAsset.assetId);
-      window.open(signed.downloadUrl, '_blank', 'noopener,noreferrer');
+      const targetUrl = resolveMediaUrl(signed.downloadUrl) ?? signed.downloadUrl;
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to generate temporary document link.');
     } finally {

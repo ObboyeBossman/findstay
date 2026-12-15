@@ -37,7 +37,13 @@ export async function convertImageToWebp(
 
   const webpBlob = await canvasToBlob(canvas, 'image/webp', quality);
   if (!webpBlob || webpBlob.type !== 'image/webp') {
-    return file;
+    if (
+      (file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp') &&
+      file.size <= MAX_UPLOAD_BYTES
+    ) {
+      return file;
+    }
+    throw new Error(`Unable to convert "${file.name}" to WebP. Please try a JPEG, PNG, or WebP image.`);
   }
 
   const baseName = file.name.replace(/\.[^.]+$/, '') || 'photo';

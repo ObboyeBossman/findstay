@@ -6,6 +6,26 @@ export type ApiErrorDetail = {
   message: string;
 };
 
+export function sanitizeSafeText(value: string): string {
+  let cleaned = '';
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code === 60 || code === 62) continue;
+    if (code < 0x20 || code === 0x7f) {
+      cleaned += ' ';
+    } else {
+      cleaned += value[i];
+    }
+  }
+  return cleaned.replace(/ {2,}/g, ' ').trim();
+}
+
+export function sanitizeUploadFilename(name: string): string {
+  const safe = sanitizeSafeText(name).replace(/[/\\]/g, '-');
+  if (!safe) return 'photo.webp';
+  return safe.length > 180 ? safe.slice(-180) : safe;
+}
+
 export class ApiClientError extends Error {
   readonly status: number;
   readonly code: string;
@@ -65,6 +85,13 @@ export async function apiFetch<T>(
       if (body.code) code = body.code;
       if (body.message) message = body.message;
       if (Array.isArray(body.details)) details = body.details;
+      if (details.length > 0 && message === 'Validation failed') {
+        const summary = details
+          .map((d) => (d.field ? `${d.field}: ${d.message}` : d.message))
+          .filter(Boolean)
+          .join(' · ');
+        if (summary) message = summary;
+      }
     } catch {
       // Response body was empty or non-JSON (e.g. 401 from BearerTokenAuthenticationEntryPoint)
     }
