@@ -742,6 +742,26 @@ export const AuthFlowPage: React.FC<Props> = () => {
           ) {
             ctx = await becomeOwner(accessToken);
           }
+          if (
+            isOwnerAccount &&
+            canAccessOwnerPortal(ctx) &&
+            (trimmedName || normalizedPhone)
+          ) {
+            await apiFetch('/owner/org', {
+              method: 'PATCH',
+              accessToken,
+              body: JSON.stringify({
+                ...(trimmedName
+                  ? {
+                      name: trimmedName.slice(0, 120),
+                      displayName: trimmedName.slice(0, 80),
+                    }
+                  : {}),
+                ...(normalizedPhone ? { contactPhone: normalizedPhone } : {}),
+              }),
+            });
+            ctx = await refreshSessionContext(accessToken);
+          }
           homeRoute =
             isOwnerAccount && canAccessOwnerPortal(ctx)
               ? '/owner'
