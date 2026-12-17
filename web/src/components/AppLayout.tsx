@@ -15,7 +15,6 @@ import { useAuth } from '../features/identity/AuthContext';
 import { scrollPageToTop } from '../lib/scroll';
 import { ScopedRouteLoader } from './FullScreenLoader';
 import { MarketplaceNavbar } from './MarketplaceNavbar';
-import { MarketplaceSidebar } from './MarketplaceSidebar';
 
 /**
  * FindStay Marketplace Shell:
@@ -50,8 +49,6 @@ export const AppLayout: React.FC = () => {
         isWarmMarketplace ? 'fs-warm-section' : 'bg-canvas'
       }`}
     >
-      <MarketplaceSidebar surface={navbarSurface} />
-
       <div className="flex min-w-0 flex-1 flex-col">
         <MarketplaceNavbar surface={navbarSurface} />
 

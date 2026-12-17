@@ -17,7 +17,6 @@ import {
   LogOut,
   MapPin,
   MenuTwoLine,
-  PanelLeft,
   Search,
   Settings,
   ShieldCheck,
@@ -36,7 +35,6 @@ import {
 import { useAuth } from '../features/identity/AuthContext';
 import { useBecomeHost } from '../features/identity/useBecomeHost';
 import { scrollPageToTop } from '../lib/scroll';
-import { useMarketplaceSidebar } from './portalPanelStore';
 import { fetchPublicProperties } from '../features/listing/api';
 import {
   filterPublicListings,
@@ -171,7 +169,6 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
     hasPermission,
     signOut,
   } = useAuth();
-  const { sidebarOpen, toggleSidebar } = useMarketplaceSidebar();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -477,41 +474,116 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
     >
       {/* Row 1: Brand Left + Centered Compact Search Bar + Trailing Controls */}
       <div className="fs-navbar-row relative mx-auto w-full max-w-8xl items-center gap-2 px-3 sm:gap-5 sm:px-6 lg:px-8">
-        {/* Left: Mobile Brand (< md) + Desktop Sidebar Toggle (FindStay lives in sidebar on md+) */}
-        <div className="flex shrink-0 items-center gap-2">
+        {/* Left: Fries Menu Button (opens left-aligned menu popup) + BrandMark */}
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setActivePopover('none');
+                setMenuOpen((prev) => !prev);
+              }}
+              aria-label="Main menu"
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              title="Menu"
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all active:scale-95 sm:h-10 sm:w-10 ${
+                menuOpen
+                  ? isDark
+                    ? 'bg-on-brand/20 text-on-brand hover:bg-on-brand/25'
+                    : 'bg-surface-hover text-earth'
+                  : isDark
+                    ? 'bg-on-brand/10 text-on-brand hover:bg-on-brand/20'
+                    : 'bg-surface-card text-earth shadow-sm hover:bg-surface-hover'
+              }`}
+            >
+              {/* Fries menu icon: 3 horizontal bars with right-aligned shorter middle bar */}
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5 shrink-0"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 7H20M10 12H20M4 17H20"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+
+            {menuOpen ? (
+              <div
+                role="menu"
+                aria-label="FindStay menu"
+                className="absolute left-0 top-full z-top mt-2.5 w-60 overflow-hidden rounded-2xl border border-border-subtle bg-surface-card py-2 text-earth shadow-xl sm:w-64"
+              >
+                <div className="space-y-0.5 px-1.5">
+                  <Link
+                    to="/"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                  >
+                    <span>Home</span>
+                  </Link>
+                  <Link
+                    to="/wishlists"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                  >
+                    <Heart className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+                    <span>Wishlists</span>
+                  </Link>
+                  {session ? (
+                    <>
+                      <Link
+                        to="/profile"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                      >
+                        <span>Settings</span>
+                      </Link>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          signOut();
+                        }}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                      >
+                        <span>Log out</span>
+                      </button>
+                    </>
+                  ) : (
+                    <Link
+                      to="/auth/sign-in"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                    >
+                      <span>Log in or sign up</span>
+                    </Link>
+                  )}
+                </div>
+              </div>
+            ) : null}
+          </div>
+
           <div
             onClick={() => {
               if (isExploreView) {
                 scrollPageToTop();
               }
             }}
-            className="md:hidden"
           >
             <BrandMark tone={isDark ? 'dark' : 'light'} />
           </div>
-
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            aria-pressed={sidebarOpen}
-            aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-            title={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-            className={`fs-right-panel-shell hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm active:scale-95 md:inline-flex ${
-              sidebarOpen
-                ? isDark
-                  ? 'border border-on-brand/35 bg-on-brand/20 text-on-brand hover:bg-on-brand/25'
-                  : 'border border-earth/30 bg-surface-card text-earth hover:bg-surface-hover'
-                : isDark
-                  ? 'border border-on-brand/25 bg-olive text-on-brand hover:bg-on-brand/15'
-                  : 'border border-earth/25 bg-surface-card text-earth hover:bg-surface-hover'
-            }`}
-          >
-            <PanelLeft
-              className="h-5 w-5 shrink-0"
-              weight={sidebarOpen ? 'duotone' : 'regular'}
-              aria-hidden="true"
-            />
-          </button>
         </div>
 
         {/* Center: Stretched Search Bar (dedicated Search popover; filter button moved outside) */}
