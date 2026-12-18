@@ -352,18 +352,43 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
   const totalPesewas = nights > 0 ? nightlyPesewas * nights : 0;
 
   const handleShare = async () => {
+    const shareData = {
+      title: property?.name
+        ? `${property.name} | FindStay`
+        : 'Discover stays on FindStay',      
+        text: property
+        ? `Check out ${property.name} on FindStay.`
+        : 'Check out this stay on FindStay.',
+      url: window.location.href,
+    };
+
+    // Prefer the browser's native sharing interface.
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch (err) {
+        // The user closing the share sheet is not an error.
+        if (err instanceof Error && err.name === 'AbortError') {
+          return;
+        }
+        // Other failures fall through to clipboard sharing.
+      }
+    }
+
+    // Fallback for browsers without native sharing.
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(shareData.url);
       showToast({
         variant: 'success',
         title: 'Link copied',
-        message: 'Listing link copied to your clipboard.',
+        message: 'Sharing is unavailable. Stay link copied instead.',
       });
     } catch {
       showToast({
         variant: 'info',
         title: 'Share this stay',
-        message: window.location.href,
+        message: shareData.url,
       });
     }
   };
@@ -642,8 +667,8 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                 <button
                   type="button"
                   onClick={handleShare}
-                  title="Copy link"
-                  aria-label="Share property link"
+                  title="Share stay"
+                  aria-label="Share property"
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/40 hover:bg-surface-hover"
                 >
                   <Share2 className="h-4 w-4" aria-hidden="true" />
