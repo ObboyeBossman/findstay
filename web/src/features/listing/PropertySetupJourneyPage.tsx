@@ -471,7 +471,7 @@ const PickerOptionCard: React.FC<PickerOptionCardProps> = ({
     className={`group relative flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all ${
       selected
         ? 'border-status-info-fg bg-status-info-bg text-earth shadow-sm'
-        : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/35 hover:shadow-md'
+        : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-border-subtle hover:shadow-md'
     }`}
   >
     {illustration}
@@ -1306,7 +1306,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openPickerModal('type')}
-                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-caption font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover sm:px-3.5 sm:py-1.5 sm:text-body-2"
+                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-caption font-medium text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover sm:px-3.5 sm:py-1.5 sm:text-body-2"
                       >
                         Change
                       </button>
@@ -1318,8 +1318,8 @@ export const PropertySetupJourneyPage: React.FC = () => {
                     onClick={() => openPickerModal('type')}
                     className={`group relative flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition-all sm:p-5 ${
                       selectedType
-                        ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/30 hover:shadow-md'
-                        : 'border-dashed border-earth/25 bg-surface-muted/45 text-earth hover:border-earth/45 hover:bg-surface-hover'
+                        ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-border-subtle hover:shadow-md'
+                        : 'border-dashed border-border-subtle bg-surface-muted/45 text-earth hover:border-border-subtle hover:bg-surface-hover'
                     }`}
                   >
                     <div className={selectedType ? '' : 'opacity-60'}>
@@ -1365,7 +1365,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openPickerModal('bedrooms')}
-                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-caption font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover sm:px-3.5 sm:py-1.5 sm:text-body-2"
+                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-caption font-medium text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover sm:px-3.5 sm:py-1.5 sm:text-body-2"
                       >
                         Change
                       </button>
@@ -1377,8 +1377,8 @@ export const PropertySetupJourneyPage: React.FC = () => {
                     onClick={() => openPickerModal('bedrooms')}
                     className={`group relative flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition-all sm:p-5 ${
                       selectedBedroom
-                        ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/30 hover:shadow-md'
-                        : 'border-dashed border-earth/25 bg-surface-muted/45 text-earth hover:border-earth/45 hover:bg-surface-hover'
+                        ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-border-subtle hover:shadow-md'
+                        : 'border-dashed border-border-subtle bg-surface-muted/45 text-earth hover:border-border-subtle hover:bg-surface-hover'
                     }`}
                   >
                     <div className={selectedBedroom ? '' : 'opacity-60'}>
@@ -1445,7 +1445,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openPickerModal('area')}
-                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover"
                       >
                         Change
                       </button>
@@ -1457,8 +1457,8 @@ export const PropertySetupJourneyPage: React.FC = () => {
                     onClick={() => openPickerModal('area')}
                     className={`group relative flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition-all sm:p-5 ${
                       selectedAreaName
-                        ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/30 hover:shadow-md'
-                        : 'border-dashed border-earth/25 bg-surface-muted/45 text-earth hover:border-earth/45 hover:bg-surface-hover'
+                        ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-border-subtle hover:shadow-md'
+                        : 'border-dashed border-border-subtle bg-surface-muted/45 text-earth hover:border-border-subtle hover:bg-surface-hover'
                     }`}
                   >
                     <div className={selectedAreaName ? '' : 'opacity-60'}>
@@ -1595,7 +1595,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openPickerModal('rules')}
-                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                        className="shrink-0 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover"
                       >
                         Change
                       </button>
@@ -1607,8 +1607,8 @@ export const PropertySetupJourneyPage: React.FC = () => {
                     onClick={() => openPickerModal('rules')}
                     className={`group relative flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition-all sm:p-5 ${
                       draft.rules.length > 0
-                        ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/30 hover:shadow-md'
-                        : 'border-dashed border-earth/25 bg-surface-muted/45 text-earth hover:border-earth/45 hover:bg-surface-hover'
+                        ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-border-subtle hover:shadow-md'
+                        : 'border-dashed border-border-subtle bg-surface-muted/45 text-earth hover:border-border-subtle hover:bg-surface-hover'
                     }`}
                   >
                     <div className={draft.rules.length > 0 ? '' : 'opacity-60'}>
@@ -1662,7 +1662,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openPickerModal('addRoom')}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-body-2 font-medium text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover"
                       >
                         <Plus className="h-4 w-4" aria-hidden="true" />
                         <span>Add room</span>
@@ -1674,7 +1674,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => openPickerModal('addRoom')}
-                      className="group relative flex w-full items-center gap-4 rounded-2xl border border-dashed border-earth/25 bg-surface-muted/45 p-4 text-left text-earth transition-all hover:border-earth/45 hover:bg-surface-hover sm:p-5"
+                      className="group relative flex w-full items-center gap-4 rounded-2xl border border-dashed border-border-subtle bg-surface-muted/45 p-4 text-left text-earth transition-all hover:border-border-subtle hover:bg-surface-hover sm:p-5"
                     >
                       <div className="opacity-60">
                         <BedroomIllustration active={false} />
@@ -1778,7 +1778,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openPickerModal('addRoom')}
-                        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-earth/25 bg-surface-muted/45 px-4 py-3.5 text-ui-title font-medium text-earth transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-border-subtle bg-surface-muted/45 px-4 py-3.5 text-ui-title font-medium text-earth transition-colors hover:border-border-subtle hover:bg-surface-hover"
                       >
                         <Plus className="h-4 w-4" aria-hidden="true" />
                         <span>Add another room</span>
@@ -1791,7 +1791,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
 
             {page === 'photos' ? (
               !isDone.name ? (
-                <div className="rounded-3xl border border-dashed border-earth/25 bg-surface-muted/45 p-6">
+                <div className="rounded-3xl border border-dashed border-border-subtle bg-surface-muted/45 p-6">
                   <p className="mb-4 text-ui-title text-earth/85">
                     Enter a property name in Step 1 before uploading property photos.
                   </p>
@@ -1905,8 +1905,8 @@ export const PropertySetupJourneyPage: React.FC = () => {
                         onClick={() => goToPage(item.id)}
                         className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all ${
                           complete
-                            ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-earth/30 hover:shadow-md'
-                            : 'border-dashed border-earth/25 bg-surface-muted/45 text-earth hover:border-earth/45 hover:bg-surface-hover'
+                            ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-border-subtle hover:shadow-md'
+                            : 'border-dashed border-border-subtle bg-surface-muted/45 text-earth hover:border-border-subtle hover:bg-surface-hover'
                         }`}
                       >
                         <div className="min-w-0 flex-1">
@@ -2193,7 +2193,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
               type="button"
               onClick={() => closePickerModal()}
               aria-label="Close selection dialog"
-              className="absolute right-3.5 top-3.5 inline-flex h-7 w-7 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth/75 transition-colors hover:border-earth hover:bg-surface-hover hover:text-earth"
+              className="absolute right-3.5 top-3.5 inline-flex h-7 w-7 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth/75 transition-colors hover:border-border-subtle hover:bg-surface-hover hover:text-earth"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>

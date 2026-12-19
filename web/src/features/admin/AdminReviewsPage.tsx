@@ -343,7 +343,7 @@ export const AdminReviewsPage: React.FC = () => {
                 onClick={() => setKindFilter(f.key)}
                 className={`rounded-full border px-4 py-1.5 text-caption font-semibold transition-colors ${
                   active
-                    ? 'border-earth bg-earth text-on-brand'
+                    ? 'border-border-subtle bg-earth text-on-brand'
                     : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:bg-surface-hover'
                 }`}
               >

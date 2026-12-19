@@ -647,7 +647,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                     to={editTargetUrl}
                     title={ownerDetail?.status === 'DRAFT' ? 'Complete setup' : 'Edit property'}
                     aria-label={ownerDetail?.status === 'DRAFT' ? 'Complete setup' : 'Edit property'}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/40 hover:bg-surface-hover"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover"
                   >
                     <PencilLine className="h-4 w-4" aria-hidden="true" />
                   </Link>
@@ -663,7 +663,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                       });
                     }}
                     aria-label={saved ? 'Remove from saved' : 'Save stay'}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/40 hover:bg-surface-hover"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover"
                   >
                     <Heart
                       className={`h-4 w-4 ${saved ? 'fill-terracotta text-terracotta' : ''}`}
@@ -678,7 +678,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                     onClick={handleShare}
                     title="Share stay"
                     aria-label="Share stay"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/40 hover:bg-surface-hover"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover"
                   >
                     <Share2 className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -689,7 +689,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                     to={`/properties/${ownerDetail.id}`}
                     title="Open public view"
                     aria-label="Open public view"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/40 hover:bg-surface-hover"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover"
                   >
                     <ExternalLink className="h-4 w-4" aria-hidden="true" />
                   </Link>

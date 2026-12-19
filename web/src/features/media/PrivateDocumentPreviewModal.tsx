@@ -154,7 +154,7 @@ export const PrivateDocumentPreviewModal: React.FC<PrivateDocumentPreviewModalPr
             type="button"
             onClick={requestClose}
             aria-label={`Close ${title} preview`}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth/75 transition-colors hover:border-earth hover:bg-surface-hover hover:text-earth"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth/75 transition-colors hover:border-border-subtle hover:bg-surface-hover hover:text-earth"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

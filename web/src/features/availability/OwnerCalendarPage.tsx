@@ -380,7 +380,7 @@ export const OwnerCalendarPage: React.FC = () => {
 
               <Link
                 to={properties.length === 0 ? '/owner/listings' : `${unitEditPath}#section-units`}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-earth/20 bg-surface-card px-3.5 py-1.5 text-caption font-medium text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover sm:mt-5"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-medium text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover sm:mt-5"
               >
                 <span>
                   {properties.length === 0 ? 'Properties' : 'Add rooms'}
@@ -424,7 +424,7 @@ export const OwnerCalendarPage: React.FC = () => {
             <h1 className="font-ui text-heading-5 font-medium text-earth">Calendar</h1>
             <Link
               to="/owner/listings"
-              className="inline-flex items-center rounded-full border border-earth/20 bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover"
+              className="inline-flex items-center rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover"
             >
               Properties
             </Link>

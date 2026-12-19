@@ -57,8 +57,8 @@ export const SetupChecklistPopover: React.FC<SetupChecklistPopoverProps> = ({
         aria-haspopup="dialog"
         className={`inline-flex min-h-touch items-center gap-2.5 rounded-full border px-5 py-2.5 text-body-2 font-semibold shadow-sm transition-all duration-base active:scale-95 ${
           open
-            ? 'border-earth bg-earth text-on-brand'
-            : 'border-earth/20 bg-surface-card text-earth hover:border-earth/45 hover:bg-surface-hover'
+            ? 'border-border-subtle bg-earth text-on-brand'
+            : 'border-border-subtle bg-surface-card text-earth hover:border-border-subtle hover:bg-surface-hover'
         }`}
       >
         <span>{triggerLabel}</span>

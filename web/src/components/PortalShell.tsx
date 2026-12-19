@@ -677,8 +677,8 @@ export const PortalShell: React.FC<PortalShellProps> = ({
               aria-label={`Search ${portalName}`}
               className={`hidden h-9 w-full max-w-md items-center gap-2.5 rounded-full border pl-3.5 pr-3 transition-all sm:flex lg:max-w-lg ${
                 searchOpen
-                  ? 'border-earth bg-surface-card text-earth shadow-md'
-                  : 'border-earth/25 bg-canvas/80 text-earth shadow-sm hover:border-earth/45 hover:bg-surface-card'
+                  ? 'border-border-subtle bg-surface-card text-earth shadow-md'
+                  : 'border-border-subtle bg-canvas/80 text-earth shadow-sm hover:border-border-subtle hover:bg-surface-card'
               }`}
             >
               <Search className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
@@ -871,7 +871,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                 }}
                 aria-label={`Search ${portalName}`}
                 aria-expanded={searchOpen}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-earth/25 bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/50 hover:bg-surface-hover sm:hidden"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover sm:hidden"
               >
                 <Search className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -880,7 +880,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
               <button
                 type="button"
                 onClick={() => navigate('/owner/listings/setup')}
-                className="hidden h-9 items-center gap-1.5 rounded-full border border-earth/20 bg-surface-card px-3.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:border-earth/45 hover:bg-surface-hover sm:inline-flex"
+                className="hidden h-9 items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover sm:inline-flex"
               >
                 <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="hidden lg:inline">Add property</span>
@@ -893,7 +893,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                   type="button"
                   onClick={() => navigate(settingsRoute)}
                   aria-label={`Account settings (${fullName})`}
-                  className="hidden h-9 items-center gap-2 rounded-full border border-earth/20 bg-surface-card pl-1 pr-3 text-caption font-semibold text-earth shadow-sm transition-all duration-base hover:border-earth/45 hover:bg-surface-hover active:scale-95 md:inline-flex"
+                  className="hidden h-9 items-center gap-2 rounded-full border border-border-subtle bg-surface-card pl-1 pr-3 text-caption font-semibold text-earth shadow-sm transition-all duration-base hover:border-border-subtle hover:bg-surface-hover active:scale-95 md:inline-flex"
                 >
                   <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-olive text-nano font-bold text-on-brand">
                     {avatarSrc ? (
@@ -917,8 +917,8 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                   className={`fs-right-panel-shell hidden h-10 shrink-0 items-center justify-center overflow-hidden rounded-xl active:scale-95 lg:inline-flex ${
                     hasRightPanel
                       ? rightPanelOpen
-                        ? 'ml-2 w-10 border border-earth/30 bg-surface-card text-earth opacity-100 shadow-sm hover:bg-surface-hover'
-                        : 'ml-2 w-10 border border-earth/25 bg-surface-card text-earth opacity-100 shadow-sm hover:bg-surface-hover'
+                        ? 'ml-2 w-10 border border-border-subtle bg-surface-card text-earth opacity-100 shadow-sm hover:bg-surface-hover'
+                        : 'ml-2 w-10 border border-border-subtle bg-surface-card text-earth opacity-100 shadow-sm hover:bg-surface-hover'
                       : 'pointer-events-none ml-0 w-0 border-0 opacity-0'
                   }`}
                 >
@@ -943,7 +943,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                   aria-label={`${portalName} menu`}
                   aria-expanded={menuOpen}
                   aria-haspopup="menu"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-earth/25 bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/50 hover:bg-surface-hover sm:h-9 sm:w-9"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover sm:h-9 sm:w-9"
                 >
                   <MenuTwoLine className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
                 </button>
@@ -1157,7 +1157,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                         item.attention
                           ? attentionTileClass(item.attention, active)
                           : active
-                            ? 'border-earth bg-earth text-on-brand'
+                            ? 'border-border-subtle bg-earth text-on-brand'
                             : 'border-border-subtle bg-surface-card text-earth hover:bg-surface-hover'
                       }`}
                     >

@@ -234,7 +234,7 @@ export const GuestHomePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={clearAllFilters}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-earth/35 bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:border-earth hover:bg-olive hover:text-on-brand"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-olive hover:text-on-brand"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Clear filters</span>
@@ -307,8 +307,8 @@ export const GuestHomePage: React.FC = () => {
                             aria-label={`Previous stays in ${group.place}`}
                             className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all sm:inline-flex ${
                               canGoPrev
-                                ? 'border-earth/35 bg-surface-card text-earth shadow-sm hover:border-earth hover:bg-olive hover:text-on-brand'
-                                : 'cursor-not-allowed border-earth/15 bg-surface-card/75 text-earth/35'
+                                ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-border-subtle hover:bg-olive hover:text-on-brand'
+                                : 'cursor-not-allowed border-border-subtle bg-surface-card/75 text-earth/35'
                             }`}
                           >
                             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -325,8 +325,8 @@ export const GuestHomePage: React.FC = () => {
                             aria-label={`Next stays in ${group.place}`}
                             className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all sm:inline-flex ${
                               canGoNext
-                                ? 'border-earth/35 bg-surface-card text-earth shadow-sm hover:border-earth hover:bg-olive hover:text-on-brand'
-                                : 'cursor-not-allowed border-earth/15 bg-surface-card/75 text-earth/35'
+                                ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-border-subtle hover:bg-olive hover:text-on-brand'
+                                : 'cursor-not-allowed border-border-subtle bg-surface-card/75 text-earth/35'
                             }`}
                           >
                             <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -335,7 +335,7 @@ export const GuestHomePage: React.FC = () => {
 
                         <Link
                           to={`/stays/${encodeURIComponent(group.place.toLowerCase())}`}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-earth/35 bg-surface-card px-3 py-1 text-micro font-semibold text-earth shadow-sm transition-colors hover:border-earth hover:bg-olive hover:text-on-brand sm:gap-1.5 sm:px-4 sm:py-1.5 sm:text-caption"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-olive hover:text-on-brand sm:gap-1.5 sm:px-4 sm:py-1.5 sm:text-caption"
                         >
                           <span>See All</span>
                           <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -362,7 +362,7 @@ export const GuestHomePage: React.FC = () => {
             <div
               id="destinations"
               aria-label="Popular destinations in Ghana"
-              className="scroll-mt-topbar space-y-8 border-t border-earth/10 pt-14 md:scroll-mt-navbar"
+              className="scroll-mt-topbar space-y-8 border-t border-border-subtle pt-14 md:scroll-mt-navbar"
             >
               <div className="space-y-2 text-center">
                 <h2 className="font-display text-heading-3 font-normal tracking-tight text-earth sm:text-heading-2">
@@ -382,7 +382,7 @@ export const GuestHomePage: React.FC = () => {
                       setSearchParams({ city: dest.city });
                       scrollPageToTop();
                     }}
-                    className="group flex items-center justify-between gap-4 rounded-3xl border border-border-subtle bg-surface-card p-6 text-left shadow-sm transition-all hover:border-earth/30 hover:shadow-md"
+                    className="group flex items-center justify-between gap-4 rounded-3xl border border-border-subtle bg-surface-card p-6 text-left shadow-sm transition-all hover:border-border-subtle hover:shadow-md"
                   >
                     <div className="min-w-0">
                       <p className="font-display text-body-1 font-semibold text-earth">
@@ -401,7 +401,7 @@ export const GuestHomePage: React.FC = () => {
             </div>
 
             {/* Clean 3-Column Footer with explicit Back to Hero action */}
-            <footer className="space-y-8 border-t border-earth/10 pt-10">
+            <footer className="space-y-8 border-t border-border-subtle pt-10">
               <div className="grid grid-cols-1 gap-8 sm:grid-cols-3">
                 <div className="space-y-3">
                   <h3 className="text-micro font-bold uppercase tracking-wider text-earth">
@@ -499,7 +499,7 @@ export const GuestHomePage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-4 border-t border-earth/10 pt-6 text-caption text-earth/70 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-4 border-t border-border-subtle pt-6 text-caption text-earth/70 sm:flex-row sm:items-center sm:justify-between">
                 <p>© 2026 FINDSTAY. All rights reserved.</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <Link to="/privacy" className="hover:text-earth hover:underline">

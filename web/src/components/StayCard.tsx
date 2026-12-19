@@ -52,7 +52,7 @@ export const StayCard: React.FC<StayCardProps> = ({ stay, isSaved, onToggleSaved
       to={`/properties/${stay.propertyId}`}
       className="group block focus-visible:outline-none"
     >
-      <article className="rounded-3xl border border-border-subtle bg-surface-card p-2 shadow-sm transition-all hover:border-earth/30 hover:shadow-md">
+      <article className="rounded-3xl border border-border-subtle bg-surface-card p-2 shadow-sm transition-all hover:border-border-subtle hover:shadow-md">
         <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-surface-muted">
           {coverUrl && !imageBroken ? (
             <img
@@ -71,7 +71,7 @@ export const StayCard: React.FC<StayCardProps> = ({ stay, isSaved, onToggleSaved
           )}
 
           {stay.ownerVerified ? (
-            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border border-earth/15 bg-surface-card/95 px-2.5 py-0.5 text-micro font-semibold text-earth shadow-sm backdrop-blur">
+            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card/95 px-2.5 py-0.5 text-micro font-semibold text-earth shadow-sm backdrop-blur">
               <BadgeCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>Verified</span>
             </span>
@@ -81,7 +81,7 @@ export const StayCard: React.FC<StayCardProps> = ({ stay, isSaved, onToggleSaved
             type="button"
             onClick={(e) => onToggleSaved(stay, e)}
             aria-label={isSaved ? `Remove ${stay.name} from wishlists` : `Save ${stay.name}`}
-            className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full border border-earth/15 bg-surface-card/95 text-earth shadow-sm backdrop-blur transition-colors hover:border-earth/35 hover:bg-surface-card"
+            className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full border border-border-subtle bg-surface-card/95 text-earth shadow-sm backdrop-blur transition-colors hover:border-border-subtle hover:bg-surface-card"
           >
             <Heart
               className={`h-3.5 w-3.5 ${isSaved ? 'fill-earth text-earth' : ''}`}

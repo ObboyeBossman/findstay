@@ -532,7 +532,7 @@ export const ProfilePage: React.FC = () => {
                 <div className="mt-6 hidden border-t border-border-subtle pt-4 lg:block">
                   <Link
                     to={isAdmin ? '/admin' : '/owner'}
-                    className="inline-flex min-h-touch w-full items-center justify-between rounded-xl border border-border-subtle bg-surface-card px-3 py-2 text-caption font-semibold text-earth transition-colors hover:border-earth/40 hover:bg-surface-hover"
+                    className="inline-flex min-h-touch w-full items-center justify-between rounded-xl border border-border-subtle bg-surface-card px-3 py-2 text-caption font-semibold text-earth transition-colors hover:border-border-subtle hover:bg-surface-hover"
                   >
                     <span>{isAdmin ? 'Admin Portal' : 'Owner Portal'}</span>
                     <ExternalLink className="h-3.5 w-3.5 text-earth/60" aria-hidden="true" />

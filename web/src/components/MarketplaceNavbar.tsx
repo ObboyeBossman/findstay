@@ -5,7 +5,7 @@ import {
   BedDouble,
   Bell,
   Building2,
-  ChevronDown,
+  User,
   Clock,
   Compass,
   Heart,
@@ -130,27 +130,6 @@ function recordRecentSearch(term: string): string[] {
   return next;
 }
 
-type TopbarCategoryItem =
-  | { id: string; label: string; kind: 'all' | 'wishlists' }
-  | { id: string; label: string; kind: 'type'; typeCode: string }
-  | { id: string; label: string; kind: 'city'; city: string }
-  | { id: string; label: string; kind: 'mock' };
-
-const TOPBAR_CATEGORIES: readonly TopbarCategoryItem[] = [
-  { id: 'all', label: 'All stays', kind: 'all' },
-  { id: 'apartments', label: 'Apartments', kind: 'type', typeCode: 'APARTMENT' },
-  { id: 'suites', label: 'Executive suites', kind: 'type', typeCode: 'SUITE' },
-  { id: 'guesthouses', label: 'Guest houses', kind: 'type', typeCode: 'GUESTHOUSE' },
-  { id: 'hostels', label: 'Student hostels', kind: 'type', typeCode: 'HOSTEL' },
-  { id: 'houses', label: 'Houses & villas', kind: 'type', typeCode: 'HOUSE' },
-  { id: 'beachfront', label: 'Beachfront', kind: 'mock' },
-  { id: 'short-lets', label: 'Short lets', kind: 'mock' },
-  { id: 'family-stays', label: 'Family homes', kind: 'mock' },
-  { id: 'takoradi', label: 'Takoradi', kind: 'city', city: 'Takoradi' },
-  { id: 'accra', label: 'Accra', kind: 'city', city: 'Accra' },
-  { id: 'saved', label: 'Saved stays', kind: 'wishlists' },
-];
-
 /**
  * FindStay Marketplace Topbar:
  * - Left: FindStay BrandMark
@@ -177,7 +156,6 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
   const [activePopover, setActivePopover] = useState<'none' | 'search' | 'filter' | 'categories'>(
     'none',
   );
-  const [selectedMockCategory, setSelectedMockCategory] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const { becomingHost, startHosting } = useBecomeHost();
   const [whereInput, setWhereInput] = useState(() => searchParams.get('q') ?? '');
@@ -195,7 +173,6 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
   const isWarm = surface === 'warm';
   const isSearchOpen = activePopover === 'search';
   const isFilterOpen = activePopover === 'filter';
-  const isCategoriesOpen = activePopover === 'categories';
   const isAnyPopoverOpen = activePopover !== 'none';
 
   useEffect(() => {
@@ -394,55 +371,6 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
 
   const canViewNotifications = hasPermission('notification.read');
 
-  const activeCategoryLabel = (() => {
-    if (selectedMockCategory) {
-      return TOPBAR_CATEGORIES.find((c) => c.id === selectedMockCategory)?.label ?? null;
-    }
-    if (activeType !== 'ALL') {
-      return shortAccommodationTypeLabel(activeType);
-    }
-    if (activeCity) {
-      return activeCity;
-    }
-    if (pathname === '/wishlists') {
-      return 'Saved stays';
-    }
-    return null;
-  })();
-
-  const handleSelectTopbarCategory = (item: TopbarCategoryItem) => {
-    setActivePopover('none');
-    if (item.kind === 'mock') {
-      setSelectedMockCategory(item.id);
-      showToast({
-        variant: 'info',
-        title: item.label,
-        message: 'Curated collection placeholder — custom stays filter coming next.',
-      });
-      return;
-    }
-
-    setSelectedMockCategory(null);
-    if (item.kind === 'wishlists') {
-      navigate('/wishlists');
-      return;
-    }
-    if (item.kind === 'all') {
-      navigate('/');
-      scrollPageToTop();
-      return;
-    }
-
-    const next = new URLSearchParams();
-    if (item.kind === 'type') {
-      next.set('type', item.typeCode);
-    } else if (item.kind === 'city') {
-      next.set('city', item.city);
-    }
-    navigate(`/?${next.toString()}`);
-    scrollPageToTop();
-  };
-
   const portalSwitch = canAccessOwnerPortal
     ? { to: '/owner', label: 'Switch to owner' }
     : canAccessAdminPortal
@@ -487,14 +415,14 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
               aria-expanded={menuOpen}
               aria-haspopup="menu"
               title="Menu"
-              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all active:scale-95 sm:h-10 sm:w-10 ${
+              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all active:scale-95 sm:h-11 sm:w-11 ${
                 menuOpen
                   ? isDark
                     ? 'bg-on-brand/20 text-on-brand hover:bg-on-brand/25'
                     : 'bg-surface-hover text-earth'
                   : isDark
-                    ? 'bg-on-brand/10 text-on-brand hover:bg-on-brand/20'
-                    : 'bg-surface-card text-earth shadow-sm hover:bg-surface-hover'
+                    ? 'bg-on-brand/15 text-on-brand hover:bg-on-brand/25'
+                    : 'bg-surface-muted text-earth hover:bg-surface-hover'
               }`}
             >
               {/* Fries menu icon: 3 horizontal bars with right-aligned shorter middle bar */}
@@ -502,7 +430,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                 viewBox="0 0 24 24"
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5 shrink-0"
+                className="h-5 w-5 shrink-0 sm:h-6 sm:w-6"
                 aria-hidden="true"
               >
                 <path
@@ -581,6 +509,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                 scrollPageToTop();
               }
             }}
+            className="flex translate-y-0.5 items-center"
           >
             <BrandMark tone={isDark ? 'dark' : 'light'} />
           </div>
@@ -594,16 +523,16 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
             aria-label="Search stays across Ghana"
             className={`flex h-9 w-full items-center gap-1.5 rounded-full border pl-3 pr-2 transition-all sm:h-11 sm:gap-2.5 sm:pl-4 sm:pr-3 ${
               isSearchOpen
-                ? 'border-earth bg-surface-card text-earth shadow-md'
+                ? 'border-border-subtle bg-surface-card text-earth shadow-md'
                 : isDark
                   ? 'border-on-brand/25 bg-olive text-on-brand hover:border-on-brand/45'
                   : isWarm
-                    ? 'border-earth/30 bg-surface-card text-earth shadow-sm hover:border-earth/55'
-                    : 'border-border-subtle bg-surface-muted/75 text-earth hover:border-earth/40 hover:bg-surface-card'
+                    ? 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-border-subtle'
+                    : 'border-border-subtle bg-surface-muted/75 text-earth hover:border-border-subtle hover:bg-surface-card'
             }`}
           >
             <Search
-              className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
+              className={`h-4 w-4 shrink-0 sm:h-5 sm:w-5 ${
                 isSearchOpen || !isDark ? 'text-earth/75' : 'text-on-brand/85'
               }`}
               aria-hidden="true"
@@ -648,6 +577,23 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setActivePopover((prev) => (prev === 'filter' ? 'none' : 'filter'));
+              }}
+              aria-label="Filters and categories"
+              aria-expanded={isFilterOpen}
+              title="Filters & Categories"
+              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors sm:h-9 sm:w-9 ${
+                isFilterOpen || hasAnyFilter
+                  ? 'bg-olive text-on-brand shadow-sm'
+                  : 'bg-surface-card text-earth shadow-sm hover:bg-surface-hover'
+              }`}
+            >
+              <Sliders className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+            </button>
           </form>
 
           {/* 1) DEDICATED SEARCH POPOVER (only when Search bar is clicked / typing) */}
@@ -709,7 +655,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                     <button
                       type="button"
                       onClick={() => setActivePopover('filter')}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth transition-colors hover:border-earth"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth transition-colors hover:border-border-subtle"
                     >
                       <Sliders className="h-3 w-3" aria-hidden="true" />
                       <span>Edit filters</span>
@@ -737,7 +683,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                         <button
                           type="button"
                           onClick={applySearchQueryToPage}
-                          className="rounded-full border border-border-subtle bg-surface-muted px-4 py-1.5 text-caption font-semibold text-earth transition-colors hover:border-earth hover:bg-surface-hover"
+                          className="rounded-full border border-border-subtle bg-surface-muted px-4 py-1.5 text-caption font-semibold text-earth transition-colors hover:border-border-subtle hover:bg-surface-hover"
                         >
                           Show all in grid
                         </button>
@@ -778,7 +724,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                             <button
                               type="button"
                               onClick={() => setActivePopover('filter')}
-                              className="rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-caption font-semibold text-earth hover:border-earth"
+                              className="rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-caption font-semibold text-earth hover:border-border-subtle"
                             >
                               Adjust filters
                             </button>
@@ -1131,7 +1077,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                       setActivePopover('search');
                       window.setTimeout(() => searchInputRef.current?.focus(), 20);
                     }}
-                    className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-caption font-semibold text-earth transition-colors hover:border-earth hover:bg-surface-hover"
+                    className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-caption font-semibold text-earth transition-colors hover:border-border-subtle hover:bg-surface-hover"
                   >
                     <Search className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Search within filters</span>
@@ -1149,128 +1095,20 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
           ) : null}
         </div>
 
-        {/* Right: Categories Dropdown (sm+) + Standalone Filter Button + Mobile Hamburger */}
+        {/* Right: Profile Icon Button */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-          {/* Categories Dropdown Button (shown on sm+; mobile accesses categories via Filters) */}
-          <div className="relative hidden sm:block">
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                setActivePopover((prev) => (prev === 'categories' ? 'none' : 'categories'));
-              }}
-              aria-label="Browse stay categories"
-              aria-expanded={isCategoriesOpen}
-              aria-haspopup="menu"
-              className={`inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-body-2 font-semibold transition-all ${
-                isCategoriesOpen || activeCategoryLabel
-                  ? 'border-olive bg-olive text-on-brand shadow-sm'
-                  : isDark
-                    ? 'border-on-brand/25 bg-olive text-on-brand hover:border-on-brand/45'
-                    : 'border-earth/25 bg-surface-card text-earth shadow-sm hover:border-earth/50 hover:bg-surface-hover'
-              }`}
-            >
-              <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="hidden max-w-28 truncate sm:inline">
-                {activeCategoryLabel || 'Categories'}
-              </span>
-              <ChevronDown
-                className={`h-3.5 w-3.5 shrink-0 transition-transform duration-base ${
-                  isCategoriesOpen ? 'rotate-180' : ''
-                }`}
-                aria-hidden="true"
-              />
-            </button>
-
-            {isCategoriesOpen ? (
-              <div
-                role="menu"
-                aria-label="Stay categories"
-                className="absolute right-0 top-full z-top mt-2.5 w-64 overflow-hidden rounded-3xl border border-border-subtle bg-surface-card p-2 text-earth shadow-2xl"
-              >
-                <div className="mb-1 flex items-center justify-between px-3 py-1.5">
-                  <span className="font-display text-caption font-bold text-earth">
-                    Categories
-                  </span>
-                  {activeCategoryLabel ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleSelectTopbarCategory({
-                          id: 'all',
-                          label: 'All stays',
-                          kind: 'all',
-                        })
-                      }
-                      className="text-micro font-semibold text-status-info-fg hover:underline"
-                    >
-                      Reset
-                    </button>
-                  ) : null}
-                </div>
-                <div className="space-y-0.5">
-                  {TOPBAR_CATEGORIES.map((item) => {
-                    const isSelected =
-                      (item.kind === 'mock' && selectedMockCategory === item.id) ||
-                      (item.kind === 'type' &&
-                        !selectedMockCategory &&
-                        activeType === item.typeCode) ||
-                      (item.kind === 'city' &&
-                        !selectedMockCategory &&
-                        activeCity.toLowerCase() === item.city.toLowerCase()) ||
-                      (item.kind === 'wishlists' && pathname === '/wishlists') ||
-                      (item.kind === 'all' &&
-                        !selectedMockCategory &&
-                        pathname === '/' &&
-                        activeType === 'ALL' &&
-                        !activeCity);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => handleSelectTopbarCategory(item)}
-                        className={`flex w-full items-center justify-between rounded-full px-3.5 py-2 text-left text-caption transition-colors ${
-                          isSelected
-                            ? 'bg-olive font-semibold text-on-brand'
-                            : 'font-medium text-earth/90 hover:bg-surface-hover hover:text-earth'
-                        }`}
-                      >
-                        <span className="truncate">{item.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-          </div>
-
-          {/* Standalone Filter Button (moved outside search bar) */}
-          <button
-            type="button"
-            onClick={() => {
-              setMenuOpen(false);
-              setActivePopover((prev) => (prev === 'filter' ? 'none' : 'filter'));
-            }}
-            aria-label="Toggle search filters"
-            aria-expanded={isFilterOpen}
-            className={`relative inline-flex h-9 w-9 items-center justify-center gap-2 rounded-full border text-body-2 font-semibold transition-all sm:h-10 sm:w-auto sm:px-3.5 ${
-              isFilterOpen || hasAnyFilter
-                ? 'border-olive bg-olive text-on-brand shadow-sm'
-                : isDark
-                  ? 'border-on-brand/25 bg-olive text-on-brand hover:border-on-brand/45'
-                  : 'border-earth/25 bg-surface-card text-earth shadow-sm hover:border-earth/50 hover:bg-surface-hover'
+          <Link
+            to={session ? "/profile" : "/auth/sign-in"}
+            aria-label={session ? "Your profile" : "Sign in"}
+            title={session ? "Profile" : "Sign in"}
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all active:scale-95 sm:h-10 sm:w-10 ${
+              isDark
+                ? "bg-on-brand/15 text-on-brand hover:bg-on-brand/25"
+                : "bg-surface-muted text-earth hover:bg-surface-hover"
             }`}
           >
-            <Sliders className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="hidden md:inline">Filters</span>
-            {hasAnyFilter ? (
-              <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-terracotta-dark px-1 text-nano font-bold text-on-brand sm:static sm:h-5 sm:min-w-5 sm:bg-surface-card sm:px-1.5 sm:text-earth">
-                {activeFilterCount}
-              </span>
-            ) : null}
-          </button>
-
+            <User className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+          </Link>
           {/* Mobile-only Hamburger Menu Button (hidden on md+ where sidebar displays everything) */}
           <div ref={menuRef} className="relative md:hidden">
             <button
@@ -1285,7 +1123,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
               className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-all sm:h-10 sm:w-10 ${
                 isDark
                   ? 'border-on-brand/25 bg-olive text-on-brand hover:bg-on-brand/15'
-                  : 'border-earth/25 bg-surface-card text-earth shadow-sm hover:border-earth/50 hover:bg-surface-hover'
+                  : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-border-subtle hover:bg-surface-hover'
               }`}
             >
               <MenuTwoLine className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />

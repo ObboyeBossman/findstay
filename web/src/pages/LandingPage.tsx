@@ -174,7 +174,7 @@ export const LandingPage: React.FC = () => {
                   type="button"
                   disabled={becomingHost}
                   onClick={() => void startHosting()}
-                  className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-5 py-2 text-caption font-semibold text-earth transition-colors hover:border-earth hover:bg-surface-hover disabled:opacity-60 sm:px-7 sm:py-3 sm:text-body-2"
+                  className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-5 py-2 text-caption font-semibold text-earth transition-colors hover:border-border-subtle hover:bg-surface-hover disabled:opacity-60 sm:px-7 sm:py-3 sm:text-body-2"
                 >
                   <span>{canAccessOwnerPortal ? 'Manage Stays' : 'List Property'}</span>
                 </button>

@@ -374,7 +374,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
         className={`relative flex flex-col items-center justify-center rounded-3xl border border-dashed p-6 pt-12 text-center transition-colors sm:p-8 sm:pt-12 ${
           isDragging
             ? 'border-status-info-fg bg-status-info-bg/50'
-            : 'border-earth/25 bg-surface-card hover:border-earth/45'
+            : 'border-border-subtle bg-surface-card hover:border-border-subtle'
         } ${disabled || isAtLimit ? 'opacity-60' : ''}`}
       >
         {galleryMode === 'modal' ? (
@@ -383,7 +383,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
             disabled={photos.length === 0}
             onClick={openGallery}
             aria-label={`View uploaded gallery (${photos.length} ${photos.length === 1 ? 'photo' : 'photos'})`}
-            className="absolute right-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-border-subtle bg-surface-card text-earth shadow-sm transition-all hover:border-earth/45 hover:bg-surface-hover disabled:cursor-default disabled:opacity-55"
+            className="absolute right-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-border-subtle bg-surface-card text-earth shadow-sm transition-all hover:border-border-subtle hover:bg-surface-hover disabled:cursor-default disabled:opacity-55"
           >
             <Images className="h-5 w-5" aria-hidden="true" />
             <span
@@ -545,7 +545,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
               type="button"
               onClick={closeGallery}
               aria-label="Close photo gallery"
-              className="absolute right-3.5 top-3.5 inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth/75 transition-colors hover:border-earth hover:bg-surface-hover hover:text-earth"
+              className="absolute right-3.5 top-3.5 inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth/75 transition-colors hover:border-border-subtle hover:bg-surface-hover hover:text-earth"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -608,7 +608,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
                       <button
                         type="button"
                         onClick={() => handleSetCover(enlargedPhoto.assetId)}
-                        className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-medium text-earth shadow-sm hover:border-earth/45 hover:bg-surface-hover"
+                        className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-medium text-earth shadow-sm hover:border-border-subtle hover:bg-surface-hover"
                       >
                         <Star className="h-4 w-4" aria-hidden="true" />
                         <span>Set as cover</span>
@@ -718,7 +718,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
                               type="button"
                               onClick={() => handleSetCover(photo.assetId)}
                               aria-label={`Set photo ${index + 1} as cover`}
-                              className="rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-caption font-medium text-earth transition-colors hover:border-earth/45 hover:bg-surface-hover"
+                              className="rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-caption font-medium text-earth transition-colors hover:border-border-subtle hover:bg-surface-hover"
                             >
                               Cover
                             </button>
@@ -765,7 +765,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
                     type="button"
                     disabled={disabled || isAtLimit}
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex min-h-touch items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-medium text-earth shadow-sm hover:border-earth/45 hover:bg-surface-hover disabled:opacity-50"
+                    className="inline-flex min-h-touch items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-medium text-earth shadow-sm hover:border-border-subtle hover:bg-surface-hover disabled:opacity-50"
                   >
                     <ImagePlus className="h-4 w-4" aria-hidden="true" />
                     <span>Add more photos ({photos.length}/{maxPhotos})</span>

@@ -124,7 +124,7 @@ export const AllStaysPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <Link
               to="/#browse-stays"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-earth/30 bg-surface-card text-earth shadow-sm transition-colors hover:border-earth hover:bg-olive hover:text-on-brand"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-olive hover:text-on-brand"
               aria-label="Back to Explore"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -147,7 +147,7 @@ export const AllStaysPage: React.FC = () => {
               className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-micro font-medium shadow-sm transition-colors sm:px-3.5 sm:py-1.5 sm:text-caption ${
                 !selectedPlace
                   ? 'border-olive bg-olive text-on-brand'
-                  : 'border-earth/25 bg-surface-card text-earth hover:border-earth'
+                  : 'border-border-subtle bg-surface-card text-earth hover:border-border-subtle'
               }`}
             >
               All Places
@@ -161,7 +161,7 @@ export const AllStaysPage: React.FC = () => {
                   className={`rounded-full border px-3.5 py-1.5 text-caption font-medium shadow-sm transition-colors ${
                     active
                       ? 'border-olive bg-olive text-on-brand'
-                      : 'border-earth/25 bg-surface-card text-earth hover:border-earth'
+                      : 'border-border-subtle bg-surface-card text-earth hover:border-border-subtle'
                   }`}
                 >
                   {town}
@@ -191,7 +191,7 @@ export const AllStaysPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setSearchParams({})}
-              className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth hover:border-earth"
+              className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth hover:border-border-subtle"
             >
               <X className="h-3 w-3" aria-hidden="true" />
               <span>Clear URL filters</span>
