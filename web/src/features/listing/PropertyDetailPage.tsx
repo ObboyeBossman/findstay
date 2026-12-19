@@ -351,25 +351,33 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
   const nightlyPesewas = selectedUnit?.nightlyRatePesewas ?? property?.fromPricePesewas ?? 0;
   const totalPesewas = nights > 0 ? nightlyPesewas * nights : 0;
 
+  // Guests can share any stay; owners only once the listing is publicly visible.
+  const canShareStay = !ownerMode || ownerDetail?.status === 'ACTIVE';
+
   const handleShare = async () => {
-    const shareData = {
-      title: property?.name
-        ? `${property.name} | FindStay`
-        : 'Discover stays on FindStay',      
-        text: property
+    // Always share the public guest URL, never the owner-portal route the owner may be on.
+    const shareData: ShareData = {
+      title: property?.name ? `${property.name} | FindStay` : 'Discover stays on FindStay',
+      text: property?.name
         ? `Check out ${property.name} on FindStay.`
         : 'Check out this stay on FindStay.',
-      url: window.location.href,
+      url: propertyId
+        ? `${window.location.origin}/properties/${encodeURIComponent(propertyId)}`
+        : window.location.href,
     };
+    const url = shareData.url ?? window.location.href;
 
     // Prefer the browser's native sharing interface.
-    if (typeof navigator.share === 'function') {
+    const nativeShareSupported =
+      typeof navigator.share === 'function' &&
+      (typeof navigator.canShare !== 'function' || navigator.canShare(shareData));
+    if (nativeShareSupported) {
       try {
         await navigator.share(shareData);
         return;
       } catch (err) {
         // The user closing the share sheet is not an error.
-        if (err instanceof Error && err.name === 'AbortError') {
+        if (err instanceof DOMException && err.name === 'AbortError') {
           return;
         }
         // Other failures fall through to clipboard sharing.
@@ -378,17 +386,17 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
 
     // Fallback for browsers without native sharing.
     try {
-      await navigator.clipboard.writeText(shareData.url);
+      await navigator.clipboard.writeText(url);
       showToast({
         variant: 'success',
         title: 'Link copied',
-        message: 'Sharing is unavailable. Stay link copied instead.',
+        message: 'Stay link copied to your clipboard.',
       });
     } catch {
       showToast({
         variant: 'info',
         title: 'Share this stay',
-        message: shareData.url,
+        message: url,
       });
     }
   };
@@ -664,15 +672,17 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  onClick={handleShare}
-                  title="Share stay"
-                  aria-label="Share property"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/40 hover:bg-surface-hover"
-                >
-                  <Share2 className="h-4 w-4" aria-hidden="true" />
-                </button>
+                {canShareStay ? (
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    title="Share stay"
+                    aria-label="Share stay"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-earth/40 hover:bg-surface-hover"
+                  >
+                    <Share2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                ) : null}
 
                 {ownerMode && ownerDetail?.status === 'ACTIVE' ? (
                   <Link
