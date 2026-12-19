@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
@@ -338,7 +339,7 @@ export const ProfilePage: React.FC = () => {
         message: 'Your FindStay account details have been saved.',
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to update account';
+      const msg = getSafeErrorMessage(err, 'Failed to update account');
       showToast({
         variant: 'error',
         title: 'Update failed',
@@ -365,9 +366,7 @@ export const ProfilePage: React.FC = () => {
         variant: 'error',
         title: 'Could not activate Owner account',
         message:
-          err instanceof Error
-            ? err.message
-            : 'Unable to upgrade your account right now. Please try again.',
+          getSafeErrorMessage(err, 'Unable to upgrade your account right now. Please try again.'),
       });
     } finally {
       setUpgradingToOwner(false);
@@ -375,13 +374,22 @@ export const ProfilePage: React.FC = () => {
   };
 
   const handleSendPasswordReset = async () => {
-    if (!activeEmail || resetLoading) return;
+    if (resetLoading) return;
     setResetError(null);
+    if (!activeEmail) {
+      setResetError('We could not find the email address for your account. Please sign in again.');
+      return;
+    }
+    if (!supabase) {
+      setResetError('Password recovery is temporarily unavailable. Please try again later.');
+      return;
+    }
+
     setResetLoading(true);
     try {
-      if (supabase) {
-        const { error } = await supabase.auth.resetPasswordForEmail(activeEmail);
-        if (error) throw error;
+      const { error } = await supabase.auth.resetPasswordForEmail(activeEmail);
+      if (error) {
+        throw error;
       }
       setResetOtpDigits(['', '', '', '', '', '']);
       setResetCooldown(RESET_COOLDOWN_SECONDS);
@@ -392,7 +400,7 @@ export const ProfilePage: React.FC = () => {
         message: `Enter the 6-digit code sent to ${activeEmail}.`,
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Could not send reset code';
+      const msg = getSafeErrorMessage(err, 'Could not send reset code');
       setResetError(msg);
       showToast({
         variant: 'error',
@@ -408,19 +416,27 @@ export const ProfilePage: React.FC = () => {
     e.preventDefault();
     if (resetOtp.length !== 6 || resetLoading) return;
     setResetError(null);
+    if (!supabase || !activeEmail) {
+      setResetError(
+        !supabase
+          ? 'Password recovery is temporarily unavailable. Please try again later.'
+          : 'We could not find the email address for your account. Please sign in again.',
+      );
+      return;
+    }
+
     setResetLoading(true);
     try {
-      if (supabase && activeEmail) {
-        const { error } = await supabase.auth.verifyOtp({
-          email: activeEmail,
-          token: resetOtp,
-          type: 'recovery',
-        });
-        if (error) {
-          setResetError(error.message);
-          showToast({ variant: 'error', title: 'Invalid code', message: error.message });
-          return;
-        }
+      const { error } = await supabase.auth.verifyOtp({
+        email: activeEmail,
+        token: resetOtp,
+        type: 'recovery',
+      });
+      if (error) {
+        const message = getSafeErrorMessage(error, 'That code could not be verified. Check it and try again.');
+        setResetError(message);
+        showToast({ variant: 'error', title: 'Invalid code', message });
+        return;
       }
       setPasswordErrors({});
       setResetStage('new-password');
@@ -429,6 +445,10 @@ export const ProfilePage: React.FC = () => {
         title: 'Code verified',
         message: 'Enter and confirm your new password.',
       });
+    } catch (error) {
+      const message = getSafeErrorMessage(error, 'We could not verify your code right now. Please try again.');
+      setResetError(message);
+      showToast({ variant: 'error', title: 'Could not verify code', message });
     } finally {
       setResetLoading(false);
     }
@@ -452,15 +472,22 @@ export const ProfilePage: React.FC = () => {
     setPasswordErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
+    if (!supabase) {
+      setPasswordErrors({
+        password: 'Password recovery is temporarily unavailable. Please try again later.',
+      });
+      return;
+    }
+
     setResetLoading(true);
     setResetError(null);
     try {
-      if (supabase) {
-        const { error } = await supabase.auth.updateUser({ password: newPassword });
-        if (error) {
-          setPasswordErrors({ password: error.message });
-          return;
-        }
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        setPasswordErrors({
+          password: getSafeErrorMessage(error, 'Could not update your password. Please try again.'),
+        });
+        return;
       }
       setNewPassword('');
       setConfirmNewPassword('');
@@ -471,6 +498,10 @@ export const ProfilePage: React.FC = () => {
         title: 'Password updated',
         message: 'Your FindStay account password has been changed.',
       });
+    } catch (error) {
+      const message = getSafeErrorMessage(error, 'Could not update your password. Please try again.');
+      setPasswordErrors({ password: message });
+      setResetError(message);
     } finally {
       setResetLoading(false);
     }

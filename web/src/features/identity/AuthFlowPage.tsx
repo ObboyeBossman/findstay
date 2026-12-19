@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   At,
@@ -200,8 +201,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
     if (!supabase) {
       setBanner({
         kind: 'error',
-        message:
-          'Authentication is not configured yet (missing VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).',
+        message: 'Account verification is temporarily unavailable. Please try again later.',
       });
       return false;
     }
@@ -215,34 +215,45 @@ export const AuthFlowPage: React.FC<Props> = () => {
         ? `${window.location.origin}/auth/callback?role=owner`
         : `${window.location.origin}/auth/callback`;
 
-    const { error } = await supabase.auth.signInWithOtp({
-      email: targetEmail,
-      options: {
-        shouldCreateUser: true,
-        emailRedirectTo: callbackUrl,
-        data: {
-          role: explicitRole,
-          account_type: explicitRole,
-          portal: explicitRole === 'OWNER' ? 'owner' : 'guest',
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: targetEmail,
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: callbackUrl,
+          data: {
+            role: explicitRole,
+            account_type: explicitRole,
+            portal: explicitRole === 'OWNER' ? 'owner' : 'guest',
+          },
         },
-      },
-    });
+      });
 
-    if (error) {
-      setBanner({ kind: 'error', message: error.message });
+      if (error) {
+        setBanner({
+          kind: 'error',
+          message: getSafeErrorMessage(error, 'Could not send your verification code. Please try again.'),
+        });
+        return false;
+      }
+
+      setOtpDigits(['', '', '', '', '', '']);
+      setOtpSentEmail(targetEmail);
+      setOtpCooldown(60);
+      setVerifiedToken(null);
+      showToast({
+        variant: 'success',
+        title: 'Verification code sent',
+        message: `Enter the 6-digit code sent to ${targetEmail}.`,
+      });
+      return true;
+    } catch (error) {
+      setBanner({
+        kind: 'error',
+        message: getSafeErrorMessage(error, 'Could not send your verification code. Please try again.'),
+      });
       return false;
     }
-
-    setOtpDigits(['', '', '', '', '', '']);
-    setOtpSentEmail(targetEmail);
-    setOtpCooldown(60);
-    setVerifiedToken(null);
-    showToast({
-      variant: 'success',
-      title: 'Verification code sent',
-      message: `Enter the 6-digit code sent to ${targetEmail}.`,
-    });
-    return true;
   };
 
   const handleContinueEmail = async (e: React.FormEvent) => {
@@ -261,8 +272,8 @@ export const AuthFlowPage: React.FC<Props> = () => {
       setPhone(entryPhone);
       showToast({
         variant: 'info',
-        title: 'SMS OTP launches after sender-ID approval',
-        message: 'Your phone number is saved — continue with your email for R1.',
+        title: 'Continue with email',
+        message: 'SMS sign-in is not available yet. Please continue with your email address.',
       });
       return;
     }
@@ -341,8 +352,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
     if (!supabase) {
       setBanner({
         kind: 'error',
-        message:
-          'Authentication is not configured yet (missing VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).',
+        message: 'Sign-in is temporarily unavailable. Please try again later.',
       });
       return;
     }
@@ -351,15 +361,25 @@ export const AuthFlowPage: React.FC<Props> = () => {
       accountType === 'OWNER'
         ? `${window.location.origin}/auth/callback?role=owner`
         : `${window.location.origin}/auth/callback`;
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: oauthCallbackUrl,
-      },
-    });
-    if (error) {
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: oauthCallbackUrl,
+        },
+      });
+      if (!error) return;
       setOauthLoading(false);
-      setBanner({ kind: 'error', message: error.message });
+      setBanner({
+        kind: 'error',
+        message: getSafeErrorMessage(error, 'Could not continue with Google. Please try again.'),
+      });
+    } catch (error) {
+      setOauthLoading(false);
+      setBanner({
+        kind: 'error',
+        message: getSafeErrorMessage(error, 'Could not continue with Google. Please try again.'),
+      });
     }
   };
 
@@ -371,8 +391,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
     if (!supabase) {
       setBanner({
         kind: 'error',
-        message:
-          'Authentication is not configured yet (missing VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).',
+        message: 'Password recovery is temporarily unavailable. Please try again later.',
       });
       return;
     }
@@ -386,7 +405,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail);
       if (error) {
-        setBanner({ kind: 'error', message: error.message });
+        setBanner({ kind: 'error', message: getSafeErrorMessage(error, 'Something went wrong. Please try again.') });
         return;
       }
       showToast({
@@ -396,6 +415,11 @@ export const AuthFlowPage: React.FC<Props> = () => {
       });
       navigate('/auth/forgot-password', {
         state: { email: trimmedEmail, codeSent: true },
+      });
+    } catch (error) {
+      setBanner({
+        kind: 'error',
+        message: getSafeErrorMessage(error, 'Could not send a password reset code. Please try again.'),
       });
     } finally {
       setSendingReset(false);
@@ -414,7 +438,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
         },
       });
       if (error) {
-        showToast({ variant: 'error', title: 'Could not resend', message: error.message });
+        showToast({ variant: 'error', title: 'Could not resend', message: getSafeErrorMessage(error, 'Something went wrong. Please try again.') });
       } else {
         showToast({
           variant: 'success',
@@ -422,6 +446,12 @@ export const AuthFlowPage: React.FC<Props> = () => {
           message: `Check ${targetEmail} for your confirmation link.`,
         });
       }
+    } catch (error) {
+      showToast({
+        variant: 'error',
+        title: 'Could not resend',
+        message: getSafeErrorMessage(error, 'Could not resend the verification email. Please try again.'),
+      });
     } finally {
       setResending(false);
     }
@@ -466,8 +496,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
     if (!supabase) {
       setBanner({
         kind: 'error',
-        message:
-          'Authentication is not configured yet (missing VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).',
+        message: 'Sign-in is temporarily unavailable. Please try again later.',
       });
       return;
     }
@@ -492,7 +521,11 @@ export const AuthFlowPage: React.FC<Props> = () => {
       });
 
       if (error) {
-        if (error.message.toLowerCase().includes('email not confirmed')) {
+        const safeMessage = getSafeErrorMessage(error, 'Something went wrong. Please try again.');
+        if (
+          error.code === 'email_not_confirmed' ||
+          safeMessage.toLowerCase().includes('confirm your email')
+        ) {
           setBanner({ kind: 'unverified', email: normalizedEmail });
         } else {
           setBanner({
@@ -550,7 +583,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
         setBanner({
           kind: 'error',
           message:
-            err instanceof Error ? err.message : 'Unable to sign in. Please try again.',
+            getSafeErrorMessage(err, 'Unable to sign in. Please try again.'),
         });
       }
     } finally {
@@ -566,8 +599,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
     if (!supabase) {
       setBanner({
         kind: 'error',
-        message:
-          'Authentication is not configured yet (missing VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).',
+        message: 'Account verification is temporarily unavailable. Please try again later.',
       });
       return;
     }
@@ -581,7 +613,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
         type: 'email',
       });
       if (error) {
-        setBanner({ kind: 'error', message: error.message });
+        setBanner({ kind: 'error', message: getSafeErrorMessage(error, 'Something went wrong. Please try again.') });
         return;
       }
 
@@ -627,9 +659,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
       setBanner({
         kind: 'error',
         message:
-          err instanceof Error
-            ? err.message
-            : 'Unable to verify your code right now. Please try again.',
+          getSafeErrorMessage(err, 'Unable to verify your code right now. Please try again.'),
       });
     } finally {
       setSubmitting(false);
@@ -678,8 +708,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
     if (!supabase) {
       setBanner({
         kind: 'error',
-        message:
-          'Authentication is not configured yet (missing VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).',
+        message: 'Account setup is temporarily unavailable. Please try again later.',
       });
       return;
     }
@@ -710,7 +739,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
         },
       });
       if (updateErr) {
-        setBanner({ kind: 'error', message: updateErr.message });
+        setBanner({ kind: 'error', message: getSafeErrorMessage(updateErr, 'Something went wrong. Please try again.') });
         return;
       }
 
@@ -766,9 +795,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
       setBanner({
         kind: 'error',
         message:
-          err instanceof Error
-            ? err.message
-            : 'Could not save your details. Please try again.',
+          getSafeErrorMessage(err, 'Could not save your details. Please try again.'),
       });
     } finally {
       setSubmitting(false);

@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useState } from 'react';
 import { ArrowLeft, Eye, EyeOff } from '../../components/icons';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -76,7 +77,7 @@ export const SignInPage: React.FC = () => {
         },
       });
       if (error) {
-        showToast({ variant: 'error', title: 'Could not resend', message: error.message });
+        showToast({ variant: 'error', title: 'Could not resend', message: getSafeErrorMessage(error, 'Something went wrong. Please try again.') });
       } else {
         showToast({
           variant: 'success',
@@ -84,6 +85,12 @@ export const SignInPage: React.FC = () => {
           message: `Check ${targetEmail} for your confirmation link.`,
         });
       }
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Could not resend',
+        message: getSafeErrorMessage(err, 'Could not resend the verification email. Please try again.'),
+      });
     } finally {
       setResending(false);
     }
@@ -99,8 +106,7 @@ export const SignInPage: React.FC = () => {
     if (!supabase) {
       setBanner({
         kind: 'error',
-        message:
-          'Authentication is not configured yet (missing VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).',
+        message: 'Sign-in is temporarily unavailable. Please try again later.',
       });
       return;
     }
@@ -125,8 +131,11 @@ export const SignInPage: React.FC = () => {
       });
 
       if (error) {
-        const lower = error.message.toLowerCase();
-        if (lower.includes('email not confirmed')) {
+        const safeMessage = getSafeErrorMessage(error, 'Something went wrong. Please try again.');
+        if (
+          error.code === 'email_not_confirmed' ||
+          safeMessage.toLowerCase().includes('confirm your email')
+        ) {
           setBanner({ kind: 'unverified', email: normalizedEmail });
         } else {
           setBanner({
@@ -169,7 +178,7 @@ export const SignInPage: React.FC = () => {
         setBanner({
           kind: 'error',
           message:
-            err instanceof Error ? err.message : 'Unable to sign in. Please try again.',
+            getSafeErrorMessage(err, 'Unable to sign in. Please try again.'),
         });
       }
     } finally {
@@ -185,8 +194,7 @@ export const SignInPage: React.FC = () => {
     if (!supabase) {
       setBanner({
         kind: 'error',
-        message:
-          'Authentication is not configured yet (missing VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).',
+        message: 'Sign-in is temporarily unavailable. Please try again later.',
       });
       return;
     }
@@ -210,10 +218,15 @@ export const SignInPage: React.FC = () => {
         },
       });
       if (error) {
-        setBanner({ kind: 'error', message: error.message });
+        setBanner({ kind: 'error', message: getSafeErrorMessage(error, 'Something went wrong. Please try again.') });
         return;
       }
       setBanner({ kind: 'magic-sent', email: normalizedEmail });
+    } catch (err) {
+      setBanner({
+        kind: 'error',
+        message: getSafeErrorMessage(err, 'Could not send a sign-in link. Please try again.'),
+      });
     } finally {
       setSubmitting(false);
     }

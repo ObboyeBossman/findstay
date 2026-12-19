@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2 } from '../../components/icons';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -34,7 +35,9 @@ export const AuthCallbackPage: React.FC = () => {
       if (urlError) {
         if (active) {
           setState('error');
-          setErrorMessage(urlError);
+          setErrorMessage(
+            'We could not verify this link. It may have expired or already been used. Request a new link or sign in.',
+          );
         }
         return;
       }
@@ -93,9 +96,7 @@ export const AuthCallbackPage: React.FC = () => {
         if (!active) return;
         setState('error');
         setErrorMessage(
-          err instanceof Error
-            ? err.message
-            : 'This verification link has expired or is invalid.',
+          getSafeErrorMessage(err, 'This verification link has expired or is invalid.'),
         );
       }
     };

@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ChevronLeft, MailCheck } from '../../components/icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -32,6 +33,7 @@ export const VerifyEmailPage: React.FC = () => {
   const otp = otpDigits.join('');
   const [verifying, setVerifying] = useState(false);
   const [viewState, setViewState] = useState<'otp' | 'success'>('otp');
+  const [verificationError, setVerificationError] = useState<string | null>(null);
   const { panelDirection, panelExiting, transitionTo } = useAuthPanelTransition();
   const [provisionedContext, setProvisionedContext] = useState<SessionContext | null>(null);
   const [cooldown, setCooldown] = useState(0);
@@ -46,24 +48,32 @@ export const VerifyEmailPage: React.FC = () => {
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (otp.length !== 6 || verifying) return;
+    setVerificationError(null);
+    if (!supabase) {
+      setVerificationError('Email verification is temporarily unavailable. Please try again later.');
+      return;
+    }
+    if (!email) {
+      setVerificationError('We could not find the email address for this code. Please go back and start again.');
+      return;
+    }
+
     setVerifying(true);
     try {
       let accessToken: string | undefined;
-      if (supabase && email) {
-        const { data, error } = await supabase.auth.verifyOtp({
-          email,
-          token: otp,
-          type: 'signup',
-        });
-        if (error) {
-          showToast({ variant: 'error', title: 'Invalid code', message: error.message });
-          return;
-        }
-        accessToken = data.session?.access_token;
-        if (!accessToken) {
-          const { data: sessionData } = await supabase.auth.getSession();
-          accessToken = sessionData.session?.access_token;
-        }
+      const { data, error } = await supabase.auth.verifyOtp({
+        email,
+        token: otp,
+        type: 'signup',
+      });
+      if (error) {
+        setVerificationError(getSafeErrorMessage(error, 'That code could not be verified. Check it and try again.'));
+        return;
+      }
+      accessToken = data.session?.access_token;
+      if (!accessToken) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        accessToken = sessionData.session?.access_token;
       }
 
       if (accessToken) {
@@ -75,7 +85,7 @@ export const VerifyEmailPage: React.FC = () => {
             showToast({
               variant: 'error',
               title: 'Account access restricted',
-              message: apiErr.message || 'Your account does not have access to FindStay.',
+              message: getSafeErrorMessage(apiErr, 'Something went wrong. Please try again.') || 'Your account does not have access to FindStay.',
             });
             return;
           }
@@ -91,6 +101,10 @@ export const VerifyEmailPage: React.FC = () => {
       }
 
       transitionTo('forward', () => setViewState('success'));
+    } catch (error) {
+      setVerificationError(
+        getSafeErrorMessage(error, 'We could not verify your code right now. Please try again.'),
+      );
     } finally {
       setVerifying(false);
     }
@@ -109,7 +123,17 @@ export const VerifyEmailPage: React.FC = () => {
   }, [cooldown]);
 
   const handleResend = async () => {
-    if (!supabase || !email || cooldown > 0) return;
+    if (resending || cooldown > 0) return;
+    setVerificationError(null);
+    if (!supabase) {
+      setVerificationError('Email verification is temporarily unavailable. Please try again later.');
+      return;
+    }
+    if (!email) {
+      setVerificationError('We could not find the email address for this code. Please go back and start again.');
+      return;
+    }
+
     setResending(true);
     try {
       const callbackUrl =
@@ -124,11 +148,15 @@ export const VerifyEmailPage: React.FC = () => {
         },
       });
       if (error) {
-        showToast({ variant: 'error', title: 'Could not resend', message: error.message });
+        showToast({ variant: 'error', title: 'Could not resend', message: getSafeErrorMessage(error, 'Something went wrong. Please try again.') });
       } else {
         showToast({ variant: 'success', title: 'Verification email sent' });
         setCooldown(COOLDOWN_SECONDS);
       }
+    } catch (error) {
+      setVerificationError(
+        getSafeErrorMessage(error, 'Could not resend the verification code. Please try again.'),
+      );
     } finally {
       setResending(false);
     }
@@ -192,6 +220,12 @@ export const VerifyEmailPage: React.FC = () => {
       }
     >
       <form onSubmit={handleVerifyOtp} className="mt-6 space-y-4">
+        {verificationError ? (
+          <p role="alert" className="text-left text-body-2 text-status-error-fg">
+            {verificationError}
+          </p>
+        ) : null}
+
         <div className="grid grid-cols-6 gap-2">
           {otpDigits.map((digit, idx) => (
             <input
@@ -210,6 +244,7 @@ export const VerifyEmailPage: React.FC = () => {
                 const next = [...otpDigits];
                 next[idx] = val;
                 setOtpDigits(next);
+                setVerificationError(null);
                 if (val && idx < 5) {
                   otpRefs.current[idx + 1]?.focus();
                 }

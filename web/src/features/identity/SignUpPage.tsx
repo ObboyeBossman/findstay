@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, Check, Eye, EyeOff, Phone } from '../../components/icons';
 import { Link, useNavigate } from 'react-router-dom';
@@ -72,7 +73,7 @@ export const SignUpPage: React.FC = () => {
       },
     });
     if (error) {
-      setFormError(error.message);
+      setFormError(getSafeErrorMessage(error, 'Something went wrong. Please try again.'));
     }
   };
 
@@ -135,7 +136,7 @@ export const SignUpPage: React.FC = () => {
       });
 
       if (error) {
-        setFormError(error.message);
+        setFormError(getSafeErrorMessage(error, 'Something went wrong. Please try again.'));
         return;
       }
 
@@ -167,7 +168,7 @@ export const SignUpPage: React.FC = () => {
       });
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : 'Could not create your account. Please try again.',
+        getSafeErrorMessage(err, 'Could not create your account. Please try again.'),
       );
     } finally {
       setSubmitting(false);
