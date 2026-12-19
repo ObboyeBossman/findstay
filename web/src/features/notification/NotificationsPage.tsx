@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import ownerBeaverBellUrl from '../../assets/owner-beaver-bell.png';
@@ -16,7 +17,6 @@ import { usePortalSubnav } from '../../components/portalSubnavStore';
 import { useRouteLoadingGate } from '../../components/routeLoaderStore';
 import { StatusBadge } from '../../components/StatusBadge';
 import { useToast } from '../../components/ui';
-import { ApiClientError } from '../../lib/api';
 import { readCache, writeCache } from '../../lib/resourceCache';
 import { useAuth } from '../identity';
 import { formatAccraDateTime } from '../organization';
@@ -109,9 +109,7 @@ export const NotificationsPage: React.FC = () => {
         emitNotificationsChanged(inbox.unreadCount);
       } catch (err) {
         setError(
-          err instanceof ApiClientError
-            ? err.message
-            : 'Unable to load notifications right now.',
+          getSafeErrorMessage(err, 'Unable to load notifications right now.'),
         );
       } finally {
         setLoading(false);
@@ -169,7 +167,7 @@ export const NotificationsPage: React.FC = () => {
       showToast({
         variant: 'error',
         title: 'Could not update alert',
-        message: err instanceof ApiClientError ? err.message : 'Please try again.',
+        message: getSafeErrorMessage(err, 'Please try again.'),
       });
     } finally {
       setMarkingId(null);
@@ -200,7 +198,7 @@ export const NotificationsPage: React.FC = () => {
       showToast({
         variant: 'error',
         title: 'Could not mark all as read',
-        message: err instanceof ApiClientError ? err.message : 'Please try again.',
+        message: getSafeErrorMessage(err, 'Please try again.'),
       });
     } finally {
       setMarkingAll(false);
@@ -236,7 +234,7 @@ export const NotificationsPage: React.FC = () => {
       showToast({
         variant: 'error',
         title: 'Could not save preference',
-        message: err instanceof ApiClientError ? err.message : 'Please try again.',
+        message: getSafeErrorMessage(err, 'Please try again.'),
       });
     } finally {
       setSavingPrefs(false);

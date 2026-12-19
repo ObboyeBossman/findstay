@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -83,7 +84,7 @@ export const AdminDashboardPage: React.FC = () => {
         writeCache(cacheKey, data);
         setSummary(data);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unable to load dashboard metrics.');
+        setError(getSafeErrorMessage(err, 'Unable to load dashboard metrics.'));
       } finally {
         setLoading(false);
       }
