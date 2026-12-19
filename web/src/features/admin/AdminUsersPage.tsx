@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import {
   AlertTriangle,
@@ -143,7 +144,7 @@ export const AdminUsersPage: React.FC = () => {
         writeCache(usersCacheKey, data);
         setPage(data);
       } catch (err) {
-        setListError(err instanceof Error ? err.message : 'Unable to load users.');
+        setListError(getSafeErrorMessage(err, 'Unable to load users.'));
       } finally {
         setLoading(false);
       }
@@ -183,7 +184,7 @@ export const AdminUsersPage: React.FC = () => {
       invalidateCache('admin:audit:');
       await loadUsers(true);
     } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'Unable to create user.');
+      setModalError(getSafeErrorMessage(err, 'Unable to create user.'));
     } finally {
       setBusy(false);
     }
@@ -216,7 +217,7 @@ export const AdminUsersPage: React.FC = () => {
       invalidateCache('admin:audit:');
       await loadUsers(true);
     } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'Unable to suspend user.');
+      setModalError(getSafeErrorMessage(err, 'Unable to suspend user.'));
     } finally {
       setBusy(false);
     }
@@ -242,7 +243,7 @@ export const AdminUsersPage: React.FC = () => {
       invalidateCache('admin:audit:');
       await loadUsers(true);
     } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'Unable to restore user.');
+      setModalError(getSafeErrorMessage(err, 'Unable to restore user.'));
     } finally {
       setBusy(false);
     }

@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Lock, ShieldCheck } from '../../components/icons';
@@ -42,7 +43,7 @@ export const PrivacyNoticePage: React.FC = () => {
         setConsentState(null);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load privacy notice details.');
+      setError(getSafeErrorMessage(err, 'Unable to load privacy notice details.'));
     }
   }, [session?.access_token]);
 
@@ -70,7 +71,7 @@ export const PrivacyNoticePage: React.FC = () => {
       });
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to record consent.');
+      setError(getSafeErrorMessage(err, 'Unable to record consent.'));
     } finally {
       setSubmitting(false);
     }

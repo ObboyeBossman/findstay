@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -287,7 +288,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
       showToast({
         variant: 'error',
         title: 'Status update failed',
-        message: err instanceof Error ? err.message : 'Unable to update status.',
+        message: getSafeErrorMessage(err, 'Unable to update status.'),
       });
     } finally {
       setBusyAction(null);
@@ -311,7 +312,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
       showToast({
         variant: 'error',
         title: 'Could not submit property',
-        message: err instanceof Error ? err.message : 'Complete required steps before submitting.',
+        message: getSafeErrorMessage(err, 'Unable to submit property for review. Please try again.'),
       });
     } finally {
       setBusyAction(null);
@@ -336,7 +337,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
       showToast({
         variant: 'error',
         title: 'Could not delete draft',
-        message: err instanceof Error ? err.message : 'Unable to delete draft.',
+        message: getSafeErrorMessage(err, 'Unable to delete draft.'),
       });
       setBusyAction(null);
     }

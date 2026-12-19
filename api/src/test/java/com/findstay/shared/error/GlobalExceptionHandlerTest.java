@@ -145,4 +145,13 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.message").value("An unexpected error occurred"))
                 .andExpect(content().string(not(containsString("secret internal detail"))));
     }
+
+    @Test
+    void internalAppExceptionsDoNotExposeImplementationDetails() throws Exception {
+        mockMvc.perform(get("/test-errors/internal-app-error"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(jsonPath("$.message").value("An unexpected error occurred"))
+                .andExpect(content().string(not(containsString("OWNER role is not seeded"))));
+    }
 }

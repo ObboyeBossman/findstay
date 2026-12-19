@@ -40,6 +40,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AppException.class)
     ResponseEntity<ApiError> handleAppException(AppException ex, HttpServletRequest request) {
+        if (ex.code() == ErrorCode.INTERNAL_ERROR) {
+            log.error("Internal application error on {}", request.getRequestURI(), ex);
+            return respond(ErrorCode.INTERNAL_ERROR, 500, "An unexpected error occurred", List.of(),
+                    request.getRequestURI(), null);
+        }
         return respond(ex.code(), ex.code().httpStatus(), ex.getMessage(), ex.details(),
                 request.getRequestURI(), null);
     }
