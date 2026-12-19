@@ -4,7 +4,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.springframework.boot.actuate.health.CompositeHealth;
-import org.springframework.boot.actuate.health.Health;
 import org.springframework.boot.actuate.health.HealthComponent;
 import org.springframework.boot.actuate.health.HealthEndpoint;
 import org.springframework.boot.actuate.health.Status;
@@ -51,8 +50,6 @@ public class PlatformHealthController {
             if (!components.isEmpty()) {
                 described.put("components", components);
             }
-        } else if (component instanceof Health health && !health.getDetails().isEmpty()) {
-            described.put("details", health.getDetails());
         }
         return described;
     }

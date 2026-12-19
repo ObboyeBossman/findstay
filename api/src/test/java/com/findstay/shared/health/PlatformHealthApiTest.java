@@ -109,4 +109,16 @@ class PlatformHealthApiTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.status").value("DOWN"));
     }
+
+    @Test
+    void healthDetailsDoNotExposeImplementationInformation() throws Exception {
+        given(healthEndpoint.health()).willReturn(Health.down()
+                .withDetail("database", "jdbc:postgresql://internal-db.example/findstay")
+                .withDetail("error", "connection refused")
+                .build());
+        mockMvc.perform(get("/api/v1/health"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value("DOWN"))
+                .andExpect(jsonPath("$.details").doesNotExist());
+    }
 }
