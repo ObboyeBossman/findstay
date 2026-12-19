@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -720,7 +721,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
       } catch (err) {
         if (active) {
           setLoadError(
-            err instanceof Error ? err.message : 'Unable to load property setup.',
+            getSafeErrorMessage(err, 'Unable to load property setup.'),
           );
         }
       } finally {
@@ -839,7 +840,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
       });
       navigate('/owner/listings');
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Unable to save draft right now.');
+      setSaveError(getSafeErrorMessage(err, 'Unable to save draft right now.'));
     } finally {
       setSavingLater(false);
     }
@@ -864,7 +865,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
       navigate('/owner/listings');
     } catch (err) {
       setSaveError(
-        err instanceof Error ? err.message : 'Unable to discard this property setup.',
+        getSafeErrorMessage(err, 'Unable to discard this property setup.'),
       );
     } finally {
       setDiscarding(false);
@@ -911,7 +912,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
         setRemoteUnits(refreshed.units ?? []);
         invalidateWorkspaceCaches();
       } catch (err) {
-        setUnitError(err instanceof Error ? err.message : 'Unable to add room.');
+        setUnitError(getSafeErrorMessage(err, 'Unable to add room.'));
         setAddingUnit(false);
         return false;
       } finally {
@@ -948,7 +949,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
       setRemoteUnits(refreshed.units ?? []);
       invalidateWorkspaceCaches();
     } catch (err) {
-      setUnitError(err instanceof Error ? err.message : 'Could not remove room.');
+      setUnitError(getSafeErrorMessage(err, 'Could not remove room.'));
     }
   };
 
@@ -980,7 +981,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
       setManagedPhotos((prev) => toManagedPhotos(refreshed.photos ?? [], prev));
       invalidateWorkspaceCaches();
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Photo order could not be saved.');
+      setSaveError(getSafeErrorMessage(err, 'Photo order could not be saved.'));
     }
   };
 
@@ -1037,7 +1038,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
       });
       navigate('/owner/listings');
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Unable to complete setup.');
+      setSaveError(getSafeErrorMessage(err, 'Unable to complete setup.'));
     } finally {
       setFinishing(false);
     }

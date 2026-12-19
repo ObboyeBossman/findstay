@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import ownerBeaverCalendarUrl from '../../assets/owner-beaver-calendar.png';
@@ -148,7 +149,7 @@ export const OwnerCalendarPage: React.FC = () => {
       })
       .catch((err: unknown) => {
         if (!active) return;
-        setLoadError(err instanceof Error ? err.message : 'Unable to load properties.');
+        setLoadError(getSafeErrorMessage(err, 'Unable to load properties.'));
       })
       .finally(() => {
         if (active) setLoadingProps(false);
@@ -194,7 +195,7 @@ export const OwnerCalendarPage: React.FC = () => {
       })
       .catch((err: unknown) => {
         if (!active) return;
-        setLoadError(err instanceof Error ? err.message : 'Unable to load property units.');
+        setLoadError(getSafeErrorMessage(err, 'Unable to load property units.'));
       })
       .finally(() => {
         if (active) setLoadingUnits(false);
@@ -229,7 +230,7 @@ export const OwnerCalendarPage: React.FC = () => {
         writeCache(availKey, data);
         setCalendar(data);
       } catch (err) {
-        setLoadError(err instanceof Error ? err.message : 'Unable to load availability calendar.');
+        setLoadError(getSafeErrorMessage(err, 'Unable to load availability calendar.'));
       } finally {
         setLoadingCalendar(false);
       }
@@ -305,9 +306,7 @@ export const OwnerCalendarPage: React.FC = () => {
       await loadCalendar(true);
     } catch (err) {
       setFormError(
-        err instanceof Error
-          ? err.message
-          : 'Selected dates overlap an existing block. Refreshing calendar.',
+        getSafeErrorMessage(err, 'Unable to block the selected dates. Refresh and try again.'),
       );
       invalidateCache(`owner:calendar:avail:${selectedUnitId}`);
       invalidateCache('owner:workspace:');
@@ -339,7 +338,7 @@ export const OwnerCalendarPage: React.FC = () => {
       showToast({
         variant: 'error',
         title: 'Unable to remove block',
-        message: err instanceof Error ? err.message : 'Please try again.',
+        message: getSafeErrorMessage(err, 'Please try again.'),
       });
     } finally {
       setDeletingBlockId(null);

@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ownerBeaverCameraUrl from '../../assets/owner-beaver-camera.png';
@@ -161,7 +162,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
       try {
         resolvedOwnerId = await onEnsureOwnerId();
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unable to prepare photo upload.');
+        setError(getSafeErrorMessage(err, 'Unable to prepare photo upload.'));
         return;
       }
     }
@@ -275,7 +276,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
           message: `${webpFile.name} (${formatBytes(webpFile.size)}) is ready.`,
         });
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Photo upload failed. Please retry.');
+        setError(getSafeErrorMessage(err, 'Photo upload failed. Please retry.'));
       } finally {
         setUploads((prev) => prev.filter((u) => u.id !== uploadKey));
       }
@@ -300,7 +301,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
       try {
         await deleteOwnerMedia(token, assetId);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unable to remove photo.');
+        setError(getSafeErrorMessage(err, 'Unable to remove photo.'));
         return;
       }
     }

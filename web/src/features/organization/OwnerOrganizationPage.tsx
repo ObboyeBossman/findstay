@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   BadgeCheck,
@@ -23,7 +24,6 @@ import {
   InlineError,
   useToast,
 } from '../../components/ui';
-import { ApiClientError } from '../../lib/api';
 import { invalidateCache, readCache, writeCache } from '../../lib/resourceCache';
 import { PermissionGate, useAuth } from '../identity';
 import { OwnerVerificationPage } from '../verification/OwnerVerificationPage';
@@ -240,9 +240,7 @@ export const OwnerOrganizationPage: React.FC = () => {
         });
       } catch (err) {
         const msg =
-          err instanceof ApiClientError
-            ? err.message
-            : 'Unable to load your organisation details right now.';
+          getSafeErrorMessage(err, 'Unable to load your organisation details right now.');
         setLoadError(msg);
       } finally {
         setLoading(false);
@@ -299,7 +297,7 @@ export const OwnerOrganizationPage: React.FC = () => {
       });
     } catch (err) {
       const msg =
-        err instanceof ApiClientError ? err.message : 'Could not update owner profile.';
+        getSafeErrorMessage(err, 'Could not update owner profile.');
       setOrgFormError(msg);
       showToast({ variant: 'error', title: 'Save failed', message: msg });
     } finally {
@@ -334,9 +332,7 @@ export const OwnerOrganizationPage: React.FC = () => {
       });
     } catch (err) {
       const msg =
-        err instanceof ApiClientError
-          ? err.message
-          : 'Unable to send invitation.';
+        getSafeErrorMessage(err, 'Unable to send invitation.');
       setInviteError(msg);
       showToast({ variant: 'error', title: 'Invitation failed', message: msg });
     } finally {
@@ -378,7 +374,7 @@ export const OwnerOrganizationPage: React.FC = () => {
       });
     } catch (err) {
       const msg =
-        err instanceof ApiClientError ? err.message : 'Unable to revoke invitation.';
+        getSafeErrorMessage(err, 'Unable to revoke invitation.');
       showToast({ variant: 'error', title: 'Revoke failed', message: msg });
     } finally {
       setRevokingInviteId(null);
@@ -413,7 +409,7 @@ export const OwnerOrganizationPage: React.FC = () => {
       });
     } catch (err) {
       const msg =
-        err instanceof ApiClientError ? err.message : 'Unable to update team member access.';
+        getSafeErrorMessage(err, 'Unable to update team member access.');
       setMemberEditError(msg);
       showToast({ variant: 'error', title: 'Update failed', message: msg });
     } finally {

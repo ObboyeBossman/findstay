@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -164,7 +165,7 @@ export const OwnerVerificationPage: React.FC = () => {
         setStatusData(data);
         writeCache(cacheKey, data);
       } catch (err) {
-        setLoadError(err instanceof Error ? err.message : 'Unable to load verification status.');
+        setLoadError(getSafeErrorMessage(err, 'Unable to load verification status.'));
       } finally {
         setLoading(false);
       }
@@ -244,7 +245,7 @@ export const OwnerVerificationPage: React.FC = () => {
     } catch (err) {
       setDocErrors((prev) => ({
         ...prev,
-        [docType]: err instanceof Error ? err.message : 'Upload failed. Please retry.',
+        [docType]: getSafeErrorMessage(err, 'Upload failed. Please retry.'),
       }));
     } finally {
       setUploadingType(null);
@@ -262,7 +263,7 @@ export const OwnerVerificationPage: React.FC = () => {
       const signed = await fetchVerificationDocumentSignedUrl(token, assetId);
       setPreviewDoc({ title, signed });
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to open preview.');
+      setFormError(getSafeErrorMessage(err, 'Unable to open preview.'));
     } finally {
       setPreviewingAssetId(null);
     }
@@ -317,7 +318,7 @@ export const OwnerVerificationPage: React.FC = () => {
         invalidateCache('owner:listings:');
         await loadStatus(true);
       } catch (err) {
-        setFormError(err instanceof Error ? err.message : 'Unable to submit verification.');
+        setFormError(getSafeErrorMessage(err, 'Unable to submit verification.'));
       } finally {
         setSubmitting(false);
       }
@@ -371,7 +372,7 @@ export const OwnerVerificationPage: React.FC = () => {
       invalidateCache('owner:listings:');
       await loadStatus(true);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to resubmit verification.');
+      setFormError(getSafeErrorMessage(err, 'Unable to resubmit verification.'));
     } finally {
       setSubmitting(false);
     }
