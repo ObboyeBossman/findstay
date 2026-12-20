@@ -75,11 +75,14 @@ async function loadWishlistForUser(
     }
   }
 
+  const isSameUser = snapshot.userId === userId;
+  const keepVisibleWhileRefreshing = isSameUser && snapshot.loaded && snapshot.items.length > 0;
+
   setSnapshot({
     userId,
-    items: snapshot.userId === userId ? snapshot.items : [],
-    loading: true,
-    loaded: snapshot.userId === userId ? snapshot.loaded : false,
+    items: isSameUser ? snapshot.items : [],
+    loading: !keepVisibleWhileRefreshing,
+    loaded: isSameUser ? snapshot.loaded : false,
     error: null,
   });
 

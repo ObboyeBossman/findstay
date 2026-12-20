@@ -39,6 +39,12 @@ export const WishlistsPage: React.FC = () => {
   };
 
   useEffect(() => {
+    if (session?.access_token) {
+      void refresh();
+    }
+  }, [refresh, session?.access_token]);
+
+  useEffect(() => {
     if (!showIntroModal || loading || items.length > 0) return;
     markIntroSeen();
   }, [showIntroModal, loading, items.length]);
@@ -154,7 +160,7 @@ export const WishlistsPage: React.FC = () => {
               />
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
               {items.map((stay) => (
                 <StayCard
                   key={stay.propertyId}

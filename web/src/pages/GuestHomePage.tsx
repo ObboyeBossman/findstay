@@ -174,7 +174,7 @@ export const GuestHomePage: React.FC = () => {
     <section
       id="browse-stays"
       aria-label="Featured accommodations"
-      className="fs-warm-section min-h-full text-earth"
+      className="fs-warm-section min-h-full overflow-x-hidden text-earth"
     >
       <div className="w-full space-y-8 pb-24 pt-5 sm:pb-16">
             {/* Active filter indicator (only shown when filters are selected) */}
@@ -315,7 +315,7 @@ export const GuestHomePage: React.FC = () => {
                         </Link>
                       </div>
 
-                      <div className="fs-no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                      <div className="fs-no-scrollbar flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:pb-0 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                         {group.items.map((stay, idx) => {
                           const inDesktopPage = idx >= offset && idx < offset + ROW_PAGE_SIZE;
                           return (

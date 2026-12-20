@@ -396,107 +396,8 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
     >
       {/* Row 1: Brand Left + Centered Compact Search Bar + Trailing Controls */}
       <div className="fs-navbar-row relative mx-auto w-full max-w-8xl items-center gap-2 px-3 sm:gap-5 sm:px-6 lg:px-8">
-        {/* Left: Fries Menu Button (opens left-aligned menu popup) + BrandMark */}
+        {/* Left: BrandMark */}
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <div ref={menuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setActivePopover('none');
-                setMenuOpen((prev) => !prev);
-              }}
-              aria-label="Main menu"
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-              title="Menu"
-              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all active:scale-95 sm:h-11 sm:w-11 ${
-                menuOpen
-                  ? isDark
-                    ? 'bg-on-brand/20 text-on-brand hover:bg-on-brand/25'
-                    : 'bg-surface-hover text-earth'
-                  : isDark
-                    ? 'bg-on-brand/15 text-on-brand hover:bg-on-brand/25'
-                    : 'bg-surface-muted text-earth hover:bg-surface-hover'
-              }`}
-            >
-              {/* Fries menu icon: 3 horizontal bars with right-aligned shorter middle bar */}
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5 shrink-0 sm:h-6 sm:w-6"
-                aria-hidden="true"
-              >
-                <path
-                  d="M4 7H20M10 12H20M4 17H20"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
-
-            {menuOpen ? (
-              <div
-                role="menu"
-                aria-label="FindStay menu"
-                className="absolute left-0 top-full z-top mt-2.5 w-60 overflow-hidden rounded-2xl border border-border-subtle bg-surface-card py-2 text-earth shadow-xl sm:w-64"
-              >
-                <div className="space-y-0.5 px-1.5">
-                  <Link
-                    to="/"
-                    role="menuitem"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
-                  >
-                    <span>Home</span>
-                  </Link>
-                  <Link
-                    to="/wishlists"
-                    role="menuitem"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
-                  >
-                    <Heart className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
-                    <span>Wishlists</span>
-                  </Link>
-                  {session ? (
-                    <>
-                      <Link
-                        to="/profile"
-                        role="menuitem"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
-                      >
-                        <span>Settings</span>
-                      </Link>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          signOut();
-                        }}
-                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
-                      >
-                        <span>Log out</span>
-                      </button>
-                    </>
-                  ) : (
-                    <Link
-                      to="/auth/sign-in"
-                      role="menuitem"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
-                    >
-                      <span>Log in or sign up</span>
-                    </Link>
-                  )}
-                </div>
-              </div>
-            ) : null}
-          </div>
-
           <div
             onClick={() => {
               if (isExploreView) {
@@ -518,7 +419,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
             onSubmit={handleTopSearchSubmit}
             role="search"
             aria-label="Search stays across Ghana"
-            className={`flex h-9 w-full items-center gap-1.5 rounded-full border pl-3 pr-2 transition-all sm:h-11 sm:gap-2.5 sm:pl-4 sm:pr-3 ${
+            className={`flex h-9 w-full items-center gap-1.5 rounded-full border px-3 transition-all sm:h-11 sm:gap-2.5 sm:px-4 ${
               isSearchOpen
                 ? 'border-border-subtle bg-surface-card text-earth shadow-md'
                 : isDark
@@ -578,23 +479,6 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             ) : null}
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                setActivePopover((prev) => (prev === 'filter' ? 'none' : 'filter'));
-              }}
-              aria-label="Filters and categories"
-              aria-expanded={isFilterOpen}
-              title="Filters & Categories"
-              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors sm:h-9 sm:w-9 ${
-                isFilterOpen || hasAnyFilter
-                  ? 'bg-olive text-on-brand shadow-sm'
-                  : 'bg-surface-card text-earth shadow-sm hover:bg-surface-hover'
-              }`}
-            >
-              <Sliders className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
-            </button>
           </form>
 
           {/* 1) DEDICATED SEARCH POPOVER (only when Search bar is clicked / typing) */}
@@ -1096,13 +980,32 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
           ) : null}
         </div>
 
-        {/* Right: Profile Icon Button */}
+        {/* Right: Filter Button + Profile Icon Button (sm+) + Mobile Menu */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              setActivePopover((prev) => (prev === 'filter' ? 'none' : 'filter'));
+            }}
+            aria-label="Filters and categories"
+            aria-expanded={isFilterOpen}
+            title="Filters & Categories"
+            className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors sm:inline-flex sm:h-10 sm:w-10 ${
+              isFilterOpen || hasAnyFilter
+                ? 'border-olive bg-olive text-on-brand shadow-sm'
+                : isDark
+                  ? 'border-on-brand/25 bg-olive text-on-brand hover:bg-on-brand/15'
+                  : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:bg-surface-hover'
+            }`}
+          >
+            <Sliders className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+          </button>
           <Link
             to={session ? "/profile" : "/auth/sign-in"}
             aria-label={session ? "Your profile" : "Sign in"}
             title={session ? "Profile" : "Sign in"}
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all active:scale-95 sm:h-10 sm:w-10 ${
+            className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all active:scale-95 sm:inline-flex sm:h-10 sm:w-10 ${
               isDark
                 ? "bg-on-brand/15 text-on-brand hover:bg-on-brand/25"
                 : "bg-surface-muted text-earth hover:bg-surface-hover"
@@ -1110,8 +1013,8 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
           >
             <User className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
           </Link>
-          {/* Mobile-only Hamburger Menu Button (hidden on md+ where sidebar displays everything) */}
-          <div ref={menuRef} className="relative md:hidden">
+          {/* Right-aligned Main Menu Button */}
+          <div ref={menuRef} className="relative">
             <button
               type="button"
               onClick={() => {
@@ -1136,6 +1039,28 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                 aria-label="FindStay menu"
                 className="absolute right-0 top-full z-top mt-2.5 w-60 overflow-hidden rounded-2xl border border-border-subtle bg-surface-card py-2 text-earth shadow-xl sm:w-64"
               >
+                <div className="px-1.5 pb-1 sm:hidden">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setActivePopover('filter');
+                    }}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                  >
+                    <span className="inline-flex items-center gap-3">
+                      <Sliders className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+                      <span>Filters &amp; Categories</span>
+                    </span>
+                    {hasAnyFilter ? (
+                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-olive px-1.5 text-nano font-bold text-on-brand">
+                        {activeFilterCount}
+                      </span>
+                    ) : null}
+                  </button>
+                </div>
+                <div className="my-1 border-t border-border-subtle sm:hidden" />
                 {session ? (
                   <>
                     <div className="space-y-0.5 px-1.5">
@@ -1143,10 +1068,24 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                         to="/wishlists"
                         role="menuitem"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                        className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
                       >
-                        <Heart className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
-                        <span>Wishlists</span>
+                        <span className="inline-flex items-center gap-3">
+                          <Heart
+                            className={`h-4 w-4 shrink-0 ${
+                              Object.keys(savedIds).length > 0
+                                ? 'fill-terracotta text-terracotta'
+                                : 'text-earth/75'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>Wishlists</span>
+                        </span>
+                        {Object.keys(savedIds).length > 0 ? (
+                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-olive px-1.5 text-nano font-bold text-on-brand">
+                            {Object.keys(savedIds).length}
+                          </span>
+                        ) : null}
                       </Link>
                       <Link
                         to="/profile"
@@ -1321,10 +1260,24 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                         to="/wishlists"
                         role="menuitem"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-medium text-earth transition-colors hover:bg-surface-hover"
+                        className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-caption font-medium text-earth transition-colors hover:bg-surface-hover"
                       >
-                        <Heart className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
-                        <span>Wishlists</span>
+                        <span className="inline-flex items-center gap-3">
+                          <Heart
+                            className={`h-4 w-4 shrink-0 ${
+                              Object.keys(savedIds).length > 0
+                                ? 'fill-terracotta text-terracotta'
+                                : 'text-earth/75'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>Wishlists</span>
+                        </span>
+                        {Object.keys(savedIds).length > 0 ? (
+                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-olive px-1.5 text-nano font-bold text-on-brand">
+                            {Object.keys(savedIds).length}
+                          </span>
+                        ) : null}
                       </Link>
                       <Link
                         to="/privacy"

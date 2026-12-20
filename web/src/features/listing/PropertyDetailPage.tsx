@@ -51,6 +51,7 @@ import {
   resumeOwnerProperty,
   submitOwnerProperty,
 } from './api';
+import { shortAccommodationTypeLabel } from './filters';
 import { formatGhsPesewas, getPropertyStatusMeta } from './pricing';
 import { clearLocalPropertyDraft } from './propertySetupDraft';
 import type {
@@ -482,9 +483,12 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
             <span>{ownerStatusMeta.label}</span>
           </span>
         ) : property.ownerVerified ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-status-success-bg px-3 py-1 text-micro font-semibold text-status-success-fg">
-            <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Verified Stay</span>
+          <span
+            aria-label="Verified Stay"
+            title="Verified Stay"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-status-success-bg text-status-success-fg"
+          >
+            <BadgeCheck className="h-4 w-4" aria-hidden="true" />
           </span>
         ) : null}
       </div>
@@ -620,23 +624,21 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
         </section>
       ) : null}
 
-      {/* Main two-column layout with separate elevated cards */}
+      {/* Main two-column layout */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:items-start">
-        {/* Left column: stacked elevated cards */}
-        <div className="space-y-5 lg:col-span-2">
-          {/* Card 1: Name, location, action buttons & general data */}
-          <section className="space-y-5 rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md">
-            <header className="flex flex-wrap items-start justify-between gap-4">
+        {/* Left column: clean borderless sections */}
+        <div className="space-y-6 lg:col-span-2">
+          {/* Section 1: Name, location, action buttons & general data */}
+          <section className="space-y-4 border-b border-border-subtle pb-6">
+            <header className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1 space-y-1">
-                <h1 className="font-display text-heading-3 font-bold tracking-tight text-earth">
+                <h1 className="font-display text-heading-5 font-bold tracking-tight text-earth sm:text-heading-3">
                   {property.name}
                 </h1>
-                <p className="text-body-2 text-earth/70">
+                <p className="text-caption text-earth/70 sm:text-body-2">
                   {[
-                    property.areaName,
-                    property.town,
-                    property.accommodationTypeName,
-                    property.address,
+                    [property.areaName, property.town].filter(Boolean).join(', '),
+                    shortAccommodationTypeLabel(property.accommodationTypeCode),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -697,47 +699,47 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
               </div>
             </header>
 
-            <div className="grid grid-cols-2 gap-4 border-t border-border-subtle pt-5 sm:grid-cols-3">
-              <div className="flex items-center gap-3">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-muted text-earth">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border-subtle pt-4">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-muted text-earth">
                   <Home className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <div className="min-w-0">
-                  <p className="text-caption text-earth/65">Type</p>
-                  <p className="truncate text-body-2 font-semibold text-earth">
-                    {property.accommodationTypeName || 'Stay'}
+                <div>
+                  <p className="text-micro text-earth/65">Type</p>
+                  <p className="text-caption font-semibold text-earth sm:text-body-2">
+                    {shortAccommodationTypeLabel(property.accommodationTypeCode) || 'Stay'}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-muted text-earth">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-muted text-earth">
                   <BedDouble className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <div className="min-w-0">
-                  <p className="text-caption text-earth/65">Rooms</p>
-                  <p className="text-body-2 font-semibold text-earth">
+                <div>
+                  <p className="text-micro text-earth/65">Rooms</p>
+                  <p className="text-caption font-semibold text-earth sm:text-body-2">
                     {String(totalRoomUnits || property.units.length).padStart(2, '0')}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-muted text-earth">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-muted text-earth">
                   <Users className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <div className="min-w-0">
-                  <p className="text-caption text-earth/65">Guests</p>
-                  <p className="text-body-2 font-semibold text-earth">
-                    {totalUnitCapacity > 0 ? `Up to ${totalUnitCapacity}` : '—'}
+                <div>
+                  <p className="text-micro text-earth/65">Guests</p>
+                  <p className="text-caption font-semibold text-earth sm:text-body-2">
+                    {totalUnitCapacity > 0 ? `${totalUnitCapacity} max` : '—'}
                   </p>
                 </div>
               </div>
             </div>
           </section>
 
-          {/* Card 2: Overview */}
-          <section className="space-y-5 rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md">
+          {/* Section 2: Overview */}
+          <section className="space-y-4 border-b border-border-subtle pb-6">
             <h2 className="font-sans text-ui-title font-semibold text-earth">Overview</h2>
 
             {ownerMode && ownerDetail && ownerDetail.status === 'CORRECTIONS_REQUESTED' ? (
@@ -800,8 +802,8 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
             </div>
           </section>
 
-          {/* Card 3: Rooms */}
-          <section className="space-y-4 rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md">
+          {/* Section 3: Rooms */}
+          <section className="space-y-4 border-b border-border-subtle pb-6">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-sans text-ui-title font-semibold text-earth">Rooms</h2>
               <span className="text-caption text-earth/65">
@@ -864,8 +866,8 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
             )}
           </section>
 
-          {/* Card 4: Amenities */}
-          <section className="space-y-4 rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md">
+          {/* Section 4: Amenities */}
+          <section className="space-y-4 border-b border-border-subtle pb-6">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-sans text-ui-title font-semibold text-earth">Amenities</h2>
               <span className="text-caption text-earth/65">{property.amenityCodes.length}</span>
@@ -876,11 +878,11 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                 No amenities listed yet.
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {property.amenityCodes.map((code) => (
                   <div
                     key={code}
-                    className="flex items-center gap-3 rounded-2xl border border-border-subtle bg-surface-muted/45 px-4 py-3 text-body-2 text-earth"
+                    className="flex items-center gap-3 py-1 text-body-2 text-earth"
                   >
                     {amenityIcon(code)}
                     <span>{amenitiesMap[code]?.name ?? code.replace(/_/g, ' ')}</span>
@@ -890,8 +892,8 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
             )}
           </section>
 
-          {/* Card 5: Location & Rules */}
-          <section className="space-y-5 rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md">
+          {/* Section 5: Location & Rules */}
+          <section className="space-y-4 pb-2">
             <h2 className="font-sans text-ui-title font-semibold text-earth">Location &amp; Rules</h2>
 
             <div className="flex items-start gap-3">
@@ -1149,10 +1151,10 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                 type="button"
                 onClick={handleReserveClick}
                 disabled={nights <= 0}
-                className="flex min-h-touch w-full items-center justify-center gap-2 rounded-2xl bg-status-info-fg px-5 py-3.5 text-body-2 font-semibold text-on-brand shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="flex min-h-touch w-full items-center justify-center gap-2 rounded-xl bg-status-info-fg px-4 py-2.5 text-caption font-semibold text-on-brand shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
               >
-                <Calendar className="h-5 w-5" aria-hidden="true" />
-                <span>Check availability &amp; reserve</span>
+                <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="whitespace-nowrap">Reserve</span>
               </button>
             </div>
           )}

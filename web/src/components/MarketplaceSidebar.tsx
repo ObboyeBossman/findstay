@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../features/identity/AuthContext';
+import { useWishlist } from '../features/listing/useWishlist';
 import { scrollPageToTop } from '../lib/scroll';
 import { BrandMark } from './BrandMark';
 import {
@@ -25,6 +26,7 @@ interface SidebarNavRow {
   label: string;
   icon: LucideIcon;
   to?: string;
+  badge?: number;
   mockMessage?: string;
 }
 
@@ -35,12 +37,14 @@ interface SidebarNavRow {
  */
 export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface = 'warm' }) => {
   const { session, hasPermission, signOut } = useAuth();
+  const { savedIds } = useWishlist();
   const { sidebarOpen } = useMarketplaceSidebar();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
   const canViewNotifications = hasPermission('notification.read');
+  const wishlistCount = Object.keys(savedIds).length;
 
   const activePillClass =
     surface === 'warm'
@@ -53,7 +57,13 @@ export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface 
       label: 'Accommodation',
       items: [
         { id: 'home', label: 'Home', icon: Home, to: '/' },
-        { id: 'wishlists', label: 'Wishlists', icon: Heart, to: '/wishlists' },
+        {
+          id: 'wishlists',
+          label: 'Wishlists',
+          icon: Heart,
+          to: '/wishlists',
+          badge: wishlistCount > 0 ? wishlistCount : undefined,
+        },
         {
           id: 'messages',
           label: 'Messages',
@@ -159,7 +169,12 @@ export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface 
                       weight="bold"
                       aria-hidden="true"
                     />
-                    <span className="truncate">{item.label}</span>
+                    <span className="flex-1 truncate">{item.label}</span>
+                    {item.badge !== undefined ? (
+                      <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-olive px-1.5 text-nano font-bold text-on-brand">
+                        {item.badge}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}

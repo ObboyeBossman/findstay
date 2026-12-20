@@ -52,7 +52,7 @@ export const BrandMark: React.FC<BrandMarkProps> = ({
     <img
       src={logoImg}
       alt="FindStay"
-      className="fs-brand-mark h-7 w-auto object-contain sm:h-8"
+      className="fs-brand-mark h-5 w-auto object-contain sm:h-8"
     />
   </Link>
 );

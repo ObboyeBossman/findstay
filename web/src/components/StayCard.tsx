@@ -3,15 +3,7 @@ import { Link } from 'react-router-dom';
 import { shortAccommodationTypeLabel } from '../features/listing/filters';
 import type { PublicListingProjection } from '../features/listing/types';
 import { resolveMediaUrl } from '../features/media';
-import {
-  BedDouble,
-  Building2,
-  Heart,
-  MapPin,
-  Wifi,
-  Wind,
-  Zap,
-} from './icons';
+import { Building2, Heart } from './icons';
 
 export function formatCompactGhs(pesewas: number): string {
   const whole = Math.floor(Math.abs(Math.trunc(pesewas)) / 100);
@@ -29,30 +21,23 @@ interface StayCardProps {
 }
 
 /**
- * Compact architectural stay card matching the Row 1 Column 2 prototype:
- * square image + crisp white Verified pill + circular heart + inline Title & Rate +
- * 1-line description + hairline divider + 3-slot icon spec bar.
+ * Clean, responsive stay card:
+ * square rounded photo + bold title + 2-line location/type subtitle +
+ * bottom action bar with price pill on the left and circular wishlist button on the right.
  */
 export const StayCard: React.FC<StayCardProps> = ({ stay, isSaved, onToggleSaved }) => {
   const [imageBroken, setImageBroken] = useState(false);
   const coverUrl = resolveMediaUrl(stay.coverPhotoUrl);
-  const hasWifi = stay.amenities?.includes('WIFI');
-  const hasAc = stay.amenities?.includes('AIR_CONDITIONING');
-  const hasPower = stay.amenities?.includes('BACKUP_POWER');
-  const specThree = hasAc
-    ? { label: 'AC', icon: Wind }
-    : hasPower
-      ? { label: 'Power', icon: Zap }
-      : { label: stay.areaName || stay.town, icon: MapPin };
-  const SpecThreeIcon = specThree.icon;
+  const locationLabel = stay.areaName ? `${stay.areaName}, ${stay.town}` : stay.town;
+  const typeLabel = shortAccommodationTypeLabel(stay.accommodationTypeCode);
 
   return (
     <Link
       to={`/properties/${stay.propertyId}`}
-      className="group block focus-visible:outline-none"
+      className="group block min-w-0 focus-visible:outline-none"
     >
-      <article className="rounded-2xl border border-border-subtle bg-surface-card p-1.5 shadow-sm transition-all hover:border-border-subtle hover:shadow-md sm:rounded-3xl sm:p-2">
-        <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-surface-muted sm:rounded-2xl">
+      <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-card p-1.5 shadow-sm transition-all hover:shadow-md sm:p-2">
+        <div className="relative h-28 w-full overflow-hidden rounded-xl bg-surface-muted sm:h-auto sm:aspect-square">
           {coverUrl && !imageBroken ? (
             <img
               src={coverUrl}
@@ -68,63 +53,37 @@ export const StayCard: React.FC<StayCardProps> = ({ stay, isSaved, onToggleSaved
               <span className="mt-1 text-micro font-medium">{stay.town}</span>
             </div>
           )}
-
-          <button
-            type="button"
-            onClick={(e) => onToggleSaved(stay, e)}
-            aria-label={isSaved ? `Remove ${stay.name} from wishlists` : `Save ${stay.name}`}
-            className="absolute right-1.5 top-1.5 inline-flex h-7 w-7 items-center justify-center rounded-full border border-border-subtle bg-surface-card/95 text-earth shadow-sm backdrop-blur transition-colors hover:border-border-subtle hover:bg-surface-card sm:right-2 sm:top-2"
-          >
-            <Heart
-              className={`h-3.5 w-3.5 ${isSaved ? 'fill-earth text-earth' : ''}`}
-              aria-hidden="true"
-            />
-          </button>
         </div>
 
-        <div className="px-1 pb-0.5 pt-1.5 sm:pt-2">
-          <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-1.5">
-            <h3 className="truncate font-display text-caption font-semibold text-earth group-hover:underline">
-              {stay.name}
-            </h3>
-            <p className="shrink-0 truncate font-display text-micro font-semibold text-earth/85 sm:text-caption sm:font-bold sm:text-earth">
-              {formatCompactGhs(stay.fromPricePesewas)}
-              <span className="font-normal text-earth/75 sm:text-micro sm:font-medium">/nt</span>
-              <span className="font-normal text-earth/70 sm:hidden">
-                {' '}· {stay.areaName || stay.town}
-              </span>
-            </p>
-          </div>
+        <div className="flex min-w-0 flex-1 flex-col px-0.5 pb-0.5 pt-1.5 sm:pt-2.5">
+          <h3 className="truncate font-display text-caption font-bold text-earth sm:text-body-2">
+            {stay.name}
+          </h3>
 
-          <p className="mt-0.5 hidden truncate text-micro text-earth/80 sm:block">
-            {stay.areaName ? `${stay.areaName}, ${stay.town}` : stay.town}
-            {stay.description ? ` · ${stay.description}` : ''}
+          <p className="mt-0.5 line-clamp-1 text-micro leading-snug text-earth/65 sm:line-clamp-2 sm:min-h-8">
+            {locationLabel} · {typeLabel}
           </p>
 
-          <div className="mt-1.5 hidden items-center justify-between gap-1 border-t border-border-subtle/70 pt-1.5 text-micro font-medium text-earth/90 sm:flex">
-            <span className="inline-flex min-w-0 items-center gap-1 truncate">
-              <BedDouble className="h-3 w-3 shrink-0 text-earth/75" aria-hidden="true" />
-              <span className="truncate">
-                {shortAccommodationTypeLabel(stay.accommodationTypeCode)}
-              </span>
+          <div className="mt-1.5 flex min-w-0 items-center justify-between gap-1 sm:mt-2.5 sm:gap-2">
+            <span className="inline-flex min-w-0 items-center truncate rounded-lg border border-border-subtle bg-surface-card px-2 py-0.5 font-display text-micro font-semibold text-earth transition-colors group-hover:border-olive group-hover:bg-olive group-hover:text-on-brand sm:px-2.5 sm:py-1 sm:text-caption">
+              {formatCompactGhs(stay.fromPricePesewas)}/nt
             </span>
-            <span className="inline-flex min-w-0 items-center gap-1 truncate">
-              {hasWifi ? (
-                <>
-                  <Wifi className="h-3 w-3 shrink-0 text-earth/75" aria-hidden="true" />
-                  <span className="truncate">Wi-Fi</span>
-                </>
-              ) : (
-                <>
-                  <MapPin className="h-3 w-3 shrink-0 text-earth/75" aria-hidden="true" />
-                  <span className="truncate">{stay.areaName || stay.town}</span>
-                </>
-              )}
-            </span>
-            <span className="inline-flex min-w-0 items-center gap-1 truncate">
-              <SpecThreeIcon className="h-3 w-3 shrink-0 text-earth/75" aria-hidden="true" />
-              <span className="truncate">{specThree.label}</span>
-            </span>
+
+            <button
+              type="button"
+              onClick={(e) => onToggleSaved(stay, e)}
+              aria-label={isSaved ? `Remove ${stay.name} from wishlists` : `Save ${stay.name}`}
+              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors sm:h-8 sm:w-8 ${
+                isSaved
+                  ? 'border-terracotta/30 bg-surface-card text-terracotta'
+                  : 'border-border-subtle bg-surface-card text-earth/75 hover:border-earth/40 hover:text-earth'
+              }`}
+            >
+              <Heart
+                className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isSaved ? 'fill-terracotta text-terracotta' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
           </div>
         </div>
       </article>
