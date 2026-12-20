@@ -16,6 +16,11 @@ export interface RequireAccessProps extends AccessRequirement {
    * (useful when guarding top-level portal layouts like /owner and /admin).
    */
   standalone?: boolean;
+  /**
+   * Optional custom fallback rendered when the visitor is unauthenticated or
+   * lacks the required role/permission (e.g., dedicated Admin Sign-In screen at `/admin`).
+   */
+  unauthorizedFallback?: React.ReactNode;
   children?: React.ReactNode;
 }
 
@@ -23,7 +28,7 @@ export interface RequireAccessProps extends AccessRequirement {
  * Route and section guard enforcing authentication, role, and permission checks
  * in React (S1-06-T4). Unauthenticated visitors are redirected to `/auth/sign-in`;
  * authenticated users without the required role or permission see a clear
- * Access Denied screen.
+ * Access Denied screen (or `unauthorizedFallback` when supplied).
  *
  * Security note: UI guards improve user experience only; every API endpoint
  * independently enforces permissions via `@RequiresPermission` and `OrgScope`.
@@ -35,6 +40,7 @@ export const RequireAccess: React.FC<RequireAccessProps> = ({
   areaName,
   deniedReason,
   standalone = false,
+  unauthorizedFallback,
   children,
 }) => {
   const { session, sessionContext, loading, contextError, refreshSessionContext } = useAuth();
@@ -58,6 +64,9 @@ export const RequireAccess: React.FC<RequireAccessProps> = ({
   }
 
   if (!session) {
+    if (unauthorizedFallback) {
+      return <>{unauthorizedFallback}</>;
+    }
     return (
       <Navigate
         to="/auth/sign-in"
@@ -68,6 +77,9 @@ export const RequireAccess: React.FC<RequireAccessProps> = ({
   }
 
   if (!sessionContext) {
+    if (unauthorizedFallback) {
+      return <>{unauthorizedFallback}</>;
+    }
     return wrap(
       <AccessDeniedState
         areaName={areaName}
@@ -91,6 +103,9 @@ export const RequireAccess: React.FC<RequireAccessProps> = ({
   });
 
   if (!allowed) {
+    if (unauthorizedFallback) {
+      return <>{unauthorizedFallback}</>;
+    }
     return wrap(
       <AccessDeniedState
         areaName={areaName}

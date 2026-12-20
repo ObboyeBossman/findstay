@@ -1,5 +1,14 @@
+import { captureApiException } from './sentry';
+
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+
+function createRequestId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 export type ApiErrorDetail = {
   field: string;
@@ -56,18 +65,31 @@ export async function apiFetch<T>(
   options: RequestInit & { accessToken?: string } = {},
 ): Promise<T> {
   const { accessToken, headers, ...rest } = options;
+  const method = (rest.method ?? 'GET').toUpperCase();
+  const requestId = createRequestId();
   const mergedHeaders = new Headers(headers);
   if (!mergedHeaders.has('Content-Type') && rest.body) {
     mergedHeaders.set('Content-Type', 'application/json');
+  }
+  if (!mergedHeaders.has('X-Request-Id')) {
+    mergedHeaders.set('X-Request-Id', requestId);
   }
   if (accessToken) {
     mergedHeaders.set('Authorization', `Bearer ${accessToken}`);
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...rest,
-    headers: mergedHeaders,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...rest,
+      headers: mergedHeaders,
+    });
+  } catch (err) {
+    captureApiException(err, { requestId, path, method });
+    throw err;
+  }
+
+  const effectiveRequestId = response.headers.get('X-Request-Id') ?? requestId;
 
   if (!response.ok) {
     if (response.status === 401 && accessToken && unauthorizedHandler) {
@@ -95,7 +117,16 @@ export async function apiFetch<T>(
     } catch {
       // Response body was empty or non-JSON (e.g. 401 from BearerTokenAuthenticationEntryPoint)
     }
-    throw new ApiClientError(response.status, code, message, details);
+    const apiErr = new ApiClientError(response.status, code, message, details);
+    if (response.status >= 500) {
+      captureApiException(apiErr, {
+        requestId: effectiveRequestId,
+        path,
+        method,
+        status: response.status,
+      });
+    }
+    throw apiErr;
   }
 
   if (response.status === 204) {

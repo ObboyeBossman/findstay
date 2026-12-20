@@ -34,6 +34,9 @@ const OwnerLayout = lazy(() =>
 const AdminDashboardPage = lazy(() =>
   import('./features/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
 );
+const AdminSignInPage = lazy(() =>
+  import('./features/admin/AdminSignInPage').then((m) => ({ default: m.AdminSignInPage })),
+);
 const AdminReviewsPage = lazy(() =>
   import('./features/admin/AdminReviewsPage').then((m) => ({ default: m.AdminReviewsPage })),
 );
@@ -78,6 +81,11 @@ const InviteAcceptancePage = lazy(() =>
 const OwnerOrganizationPage = lazy(() =>
   import('./features/organization/OwnerOrganizationPage').then((m) => ({
     default: m.OwnerOrganizationPage,
+  })),
+);
+const OwnerPayoutsPage = lazy(() =>
+  import('./features/payout/OwnerPayoutsPage').then((m) => ({
+    default: m.OwnerPayoutsPage,
   })),
 );
 const OwnerVerificationPage = lazy(() =>
@@ -282,6 +290,17 @@ export const App: React.FC = () => (
                 element={<Navigate to="/owner/listings" replace />}
               />
               <Route
+                path="payouts"
+                element={
+                  <RequireAccess
+                    requiredRoles={['OWNER', 'STAFF']}
+                    areaName="Owner Payouts"
+                  >
+                    <OwnerPayoutsPage />
+                  </RequireAccess>
+                }
+              />
+              <Route
                 path="verification/*"
                 element={
                   <RequireAccess
@@ -346,6 +365,7 @@ export const App: React.FC = () => (
                   areaName="Admin Portal"
                   deniedReason="The Admin Portal is restricted to FindStay platform administrators."
                   standalone
+                  unauthorizedFallback={<AdminSignInPage />}
                 >
                   <AdminLayout />
                 </RequireAccess>

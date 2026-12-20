@@ -6,6 +6,7 @@ import { FormField, InlineError, useToast } from '../../components/ui';
 import { ApiClientError } from '../../lib/api';
 import { supabase, TURNSTILE_SITE_KEY } from '../../lib/supabase';
 import { resolveHomeRoute, useAuth } from './AuthContext';
+import { startGoogleOAuth, useGoogleOAuthAvailability } from './googleOAuth';
 import { TurnstileWidget } from './TurnstileWidget';
 
 function normalizeGhanaPhone(raw: string): string | null {
@@ -20,6 +21,7 @@ export const SignUpPage: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { provisionAccount } = useAuth();
+  const { available: googleOAuthAvailable } = useGoogleOAuthAvailability();
 
   const [step, setStep] = useState<'email' | 'details'>('email');
   const [email, setEmail] = useState('');
@@ -59,20 +61,9 @@ export const SignUpPage: React.FC = () => {
 
   const handleGoogleSignUp = async () => {
     setFormError(null);
-    if (!supabase) {
-      setFormError(
-        'Authentication is not configured yet (missing VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).',
-      );
-      return;
-    }
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
-    if (error) {
-      setFormError(error.message);
+    const result = await startGoogleOAuth();
+    if (!result.ok) {
+      setFormError(result.userMessage);
     }
   };
 
@@ -244,13 +235,15 @@ export const SignUpPage: React.FC = () => {
             </div>
 
             <div className="space-y-2.5">
-              <button
-                type="button"
-                onClick={handleGoogleSignUp}
-                className="inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-full border border-border-subtle bg-surface-card px-6 py-3 text-body-2 font-medium text-earth transition-colors hover:bg-surface-hover/50"
-              >
-                <span>Continue with Google</span>
-              </button>
+              {googleOAuthAvailable ? (
+                <button
+                  type="button"
+                  onClick={handleGoogleSignUp}
+                  className="inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-full border border-border-subtle bg-surface-card px-6 py-3 text-body-2 font-medium text-earth transition-colors hover:bg-surface-hover/50"
+                >
+                  <span>Continue with Google</span>
+                </button>
+              ) : null}
 
               <button
                 type="button"

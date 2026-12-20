@@ -51,6 +51,10 @@ findstay:
       enabled: ${NOTIFICATION_SMS_ENABLED:false}
       provider: ${NOTIFICATION_SMS_PROVIDER:noop}
     retry-scheduler-enabled: ${NOTIFICATION_RETRY_SCHEDULER_ENABLED:false}
+  paystack:
+    secret-key: ${PAYSTACK_SECRET_KEY:}
+    webhook-secret: ${PAYSTACK_WEBHOOK_SECRET:}
+    payout-scheduler-enabled: ${PAYOUT_SCHEDULER_ENABLED:false}
 
 management:
   endpoints:
@@ -60,3 +64,25 @@ management:
   endpoint:
     health:
       show-components: always  # component statuses on /actuator/health; details stay private
+
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:true}
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:true}
+
+sentry:
+  dsn: ${SENTRY_DSN:}
+  environment: ${SENTRY_ENVIRONMENT:${SPRING_PROFILES_ACTIVE:dev}}
+  release: ${SENTRY_RELEASE:findstay-api@0.1.0-SNAPSHOT}
+  send-default-pii: false
+  attach-stacktrace: true
+  ignored-exceptions-for-type:
+    - com.findstay.shared.error.AppException
+    - org.springframework.security.access.AccessDeniedException
+    - org.springframework.security.core.AuthenticationException
+    - org.springframework.web.bind.MethodArgumentNotValidException
+    - jakarta.validation.ConstraintViolationException
+    - org.springframework.web.servlet.resource.NoResourceFoundException
+    - org.springframework.web.context.request.async.AsyncRequestNotUsableException

@@ -266,12 +266,12 @@ export const AdminUsersPage: React.FC = () => {
   });
 
   return (
-    <div className="w-full min-w-0 space-y-5">
+    <div className="w-full min-w-0 space-y-3.5">
       {/* Search & Create Bar */}
-      <div className="flex flex-col gap-3 rounded-3xl border border-border-subtle bg-surface-card p-4 shadow-md sm:flex-row sm:items-center sm:p-5">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search
-            className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-earth/55"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-earth/55"
             aria-hidden="true"
           />
           <label htmlFor={searchId} className="sr-only">
@@ -283,7 +283,7 @@ export const AdminUsersPage: React.FC = () => {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search by name or email…"
-            className="w-full rounded-xl border border-border-subtle bg-canvas py-3 pl-11 pr-4 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 sm:text-body-1"
+            className="w-full rounded-xl border border-border-subtle bg-surface-card py-2 pl-9 pr-3 text-caption text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
           />
         </div>
 
@@ -294,10 +294,10 @@ export const AdminUsersPage: React.FC = () => {
               setModalError(null);
               setShowCreateForm((prev) => !prev);
             }}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-olive px-5 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-olive px-3.5 py-2 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover"
           >
-            <UserPlus className="h-4 w-4" aria-hidden="true" />
-            {showCreateForm ? 'Close' : 'Create User'}
+            <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+            {showCreateForm ? 'Close' : 'Add user'}
           </button>
         ) : null}
       </div>
@@ -306,18 +306,18 @@ export const AdminUsersPage: React.FC = () => {
       {showCreateForm && canManage ? (
         <form
           onSubmit={(e) => void handleCreateUser(e)}
-          className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8"
+          className="rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:p-5"
         >
-          <header className="border-b border-border-subtle/75 pb-4">
-            <h2 className="font-display text-heading-5 font-bold text-earth sm:text-heading-4">
+          <header className="border-b border-border-subtle/75 pb-2.5">
+            <h2 className="font-display text-body-1 font-bold text-earth">
               Create User
             </h2>
           </header>
 
-          <div className="mt-2 divide-y divide-border-subtle/75">
-            <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+          <div className="mt-1 divide-y divide-border-subtle/75">
+            <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
               <div className="sm:col-span-4">
-                <label htmlFor={newEmailId} className="block text-body-2 font-semibold text-earth">
+                <label htmlFor={newEmailId} className="block text-caption font-semibold text-earth">
                   Email Address <span className="text-status-error-fg">*</span>
                 </label>
               </div>
@@ -329,14 +329,14 @@ export const AdminUsersPage: React.FC = () => {
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 sm:text-body-1"
+                  className="w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-caption text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+            <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
               <div className="sm:col-span-4">
-                <label htmlFor={newNameId} className="block text-body-2 font-semibold text-earth">
+                <label htmlFor={newNameId} className="block text-caption font-semibold text-earth">
                   Full Name <span className="text-status-error-fg">*</span>
                 </label>
               </div>
@@ -348,14 +348,14 @@ export const AdminUsersPage: React.FC = () => {
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="e.g. Kofi Mensah"
-                  className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 sm:text-body-1"
+                  className="w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-caption text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+            <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
               <div className="sm:col-span-4">
-                <label htmlFor={newPhoneId} className="block text-body-2 font-semibold text-earth">
+                <label htmlFor={newPhoneId} className="block text-caption font-semibold text-earth">
                   Phone Number
                 </label>
               </div>
@@ -366,14 +366,14 @@ export const AdminUsersPage: React.FC = () => {
                   value={newPhone}
                   onChange={(e) => setNewPhone(e.target.value)}
                   placeholder="+233 24 400 0000"
-                  className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 sm:text-body-1"
+                  className="w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-caption text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+            <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
               <div className="sm:col-span-4">
-                <label htmlFor={newRoleId} className="block text-body-2 font-semibold text-earth">
+                <label htmlFor={newRoleId} className="block text-caption font-semibold text-earth">
                   Role <span className="text-status-error-fg">*</span>
                 </label>
               </div>
@@ -382,7 +382,7 @@ export const AdminUsersPage: React.FC = () => {
                   id={newRoleId}
                   value={newRole}
                   onChange={(e) => setNewRole(e.target.value as 'GUEST' | 'OWNER' | 'ADMIN')}
-                  className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 sm:text-body-1"
+                  className="w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-caption text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
                 >
                   <option value="GUEST">Guest</option>
                   <option value="OWNER">Owner</option>
@@ -393,25 +393,25 @@ export const AdminUsersPage: React.FC = () => {
           </div>
 
           {modalError ? (
-            <div className="pb-4">
+            <div className="pb-3">
               <InlineError id={modalErrorId} message={modalError} />
             </div>
           ) : null}
 
-          <div className="flex justify-end gap-3 border-t border-border-subtle/75 pt-5">
+          <div className="flex justify-end gap-2 border-t border-border-subtle/75 pt-3">
             <button
               type="button"
               onClick={() => setShowCreateForm(false)}
-              className="inline-flex items-center rounded-full border border-border-subtle bg-canvas px-5 py-2.5 text-body-2 font-medium text-earth hover:bg-surface-hover"
+              className="inline-flex items-center rounded-full border border-border-subtle bg-canvas px-3.5 py-1.5 text-caption font-medium text-earth hover:bg-surface-hover"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex items-center rounded-full bg-olive px-6 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm hover:bg-olive-hover disabled:opacity-50"
+              className="inline-flex items-center rounded-full bg-olive px-4 py-1.5 text-caption font-semibold text-on-brand shadow-sm hover:bg-olive-hover disabled:opacity-50"
             >
-              {busy ? 'Creating…' : 'Create Account'}
+              {busy ? 'Creating…' : 'Create'}
             </button>
           </div>
         </form>
@@ -421,22 +421,22 @@ export const AdminUsersPage: React.FC = () => {
       {suspendTarget ? (
         <form
           onSubmit={(e) => void handleSuspendUser(e)}
-          className="rounded-3xl border border-status-warning-border bg-status-warning-bg p-6 shadow-md"
+          className="rounded-2xl border border-status-warning-border bg-status-warning-bg p-4 shadow-sm"
         >
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-2.5">
             <AlertTriangle
-              className="mt-0.5 h-5 w-5 shrink-0 text-status-warning-fg"
+              className="mt-0.5 h-4 w-4 shrink-0 text-status-warning-fg"
               aria-hidden="true"
             />
-            <div className="flex-1 space-y-4">
-              <h2 className="font-display text-heading-5 font-bold text-status-warning-fg">
+            <div className="flex-1 space-y-3">
+              <h2 className="font-display text-body-1 font-bold text-status-warning-fg">
                 Suspend {suspendTarget.displayName} ({suspendTarget.email})
               </h2>
 
               <div>
                 <label
                   htmlFor={suspendReasonId}
-                  className="block text-body-2 font-semibold text-earth"
+                  className="block text-caption font-semibold text-earth"
                 >
                   Reason for Suspension <span className="text-status-error-fg">*</span>
                 </label>
@@ -447,13 +447,13 @@ export const AdminUsersPage: React.FC = () => {
                   value={suspendReason}
                   onChange={(e) => setSuspendReason(e.target.value)}
                   placeholder="Minimum 10 characters"
-                  className="mt-2 w-full rounded-xl border border-border-subtle bg-surface-card px-4 py-3 text-body-2 text-earth"
+                  className="mt-1.5 w-full rounded-xl border border-border-subtle bg-surface-card px-3 py-2 text-caption text-earth"
                 />
               </div>
 
               {modalError ? <InlineError id={modalErrorId} message={modalError} /> : null}
 
-              <div className="flex flex-wrap justify-end gap-3">
+              <div className="flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -461,17 +461,17 @@ export const AdminUsersPage: React.FC = () => {
                     setSuspendReason('');
                     setModalError(null);
                   }}
-                  className="inline-flex items-center rounded-full border border-border-subtle bg-surface-card px-5 py-2.5 text-body-2 font-medium text-earth hover:bg-surface-hover"
+                  className="inline-flex items-center rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-medium text-earth hover:bg-surface-hover"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={busy}
-                  className="inline-flex items-center gap-2 rounded-full bg-terracotta-dark px-6 py-2.5 text-body-2 font-semibold text-on-brand hover:bg-terracotta disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-terracotta-dark px-4 py-1.5 text-caption font-semibold text-on-brand hover:bg-terracotta disabled:opacity-50"
                 >
-                  <ShieldBan className="h-4 w-4" aria-hidden="true" />
-                  {busy ? 'Suspending…' : 'Confirm Suspension'}
+                  <ShieldBan className="h-3.5 w-3.5" aria-hidden="true" />
+                  {busy ? 'Suspending…' : 'Confirm'}
                 </button>
               </div>
             </div>
@@ -483,13 +483,13 @@ export const AdminUsersPage: React.FC = () => {
       {restoreTarget ? (
         <form
           onSubmit={(e) => void handleRestoreUser(e)}
-          className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md"
+          className="rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm"
         >
-          <h2 className="font-display text-heading-5 font-bold text-earth">
+          <h2 className="font-display text-body-1 font-bold text-earth">
             Restore {restoreTarget.displayName} ({restoreTarget.email})
           </h2>
-          <div className="mt-4">
-            <label htmlFor={restoreNoteId} className="block text-body-2 font-semibold text-earth">
+          <div className="mt-3">
+            <label htmlFor={restoreNoteId} className="block text-caption font-semibold text-earth">
               Restoration Note
             </label>
             <input
@@ -498,15 +498,15 @@ export const AdminUsersPage: React.FC = () => {
               value={restoreNote}
               onChange={(e) => setRestoreNote(e.target.value)}
               placeholder="Optional note"
-              className="mt-2 w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth"
+              className="mt-1.5 w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-caption text-earth"
             />
           </div>
           {modalError ? (
-            <div className="mt-3">
+            <div className="mt-2.5">
               <InlineError id={modalErrorId} message={modalError} />
             </div>
           ) : null}
-          <div className="mt-5 flex justify-end gap-3">
+          <div className="mt-3.5 flex justify-end gap-2">
             <button
               type="button"
               onClick={() => {
@@ -514,17 +514,17 @@ export const AdminUsersPage: React.FC = () => {
                 setRestoreNote('');
                 setModalError(null);
               }}
-              className="inline-flex items-center rounded-full border border-border-subtle bg-canvas px-5 py-2.5 text-body-2 font-medium text-earth hover:bg-surface-hover"
+              className="inline-flex items-center rounded-full border border-border-subtle bg-canvas px-3.5 py-1.5 text-caption font-medium text-earth hover:bg-surface-hover"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex items-center gap-2 rounded-full bg-olive px-6 py-2.5 text-body-2 font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full bg-olive px-4 py-1.5 text-caption font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
             >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              {busy ? 'Restoring…' : 'Restore Account'}
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              {busy ? 'Restoring…' : 'Restore'}
             </button>
           </div>
         </form>
@@ -541,26 +541,26 @@ export const AdminUsersPage: React.FC = () => {
           description="Try a different name, email, or status filter."
         />
       ) : (
-        <div className="space-y-4">
-          <ul className="space-y-4">
+        <div className="space-y-2.5">
+          <ul className="space-y-2">
             {items.map((user) => {
               const isSelf = currentUserId === user.id;
               const isSuspended = user.status === 'SUSPENDED';
               return (
                 <li
                   key={user.id}
-                  className="flex flex-col gap-3 rounded-3xl border border-border-subtle bg-surface-card p-5 shadow-md sm:flex-row sm:items-center sm:justify-between sm:p-6"
+                  className="flex flex-col gap-2 rounded-2xl border border-border-subtle bg-surface-card px-3.5 py-2.5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3"
                 >
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <p className="font-display text-heading-5 font-bold text-earth">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="truncate font-sans text-body-2 font-semibold text-earth">
                         {user.displayName}
                       </p>
-                      <span className="rounded-full bg-surface-muted px-3 py-0.5 text-caption font-semibold text-earth/80">
+                      <span className="rounded-full bg-surface-muted px-2 py-0.5 text-nano font-semibold text-earth/80">
                         {formatRoleLabel(user.roleCode)}
                       </span>
                       <span
-                        className={`rounded-full px-3 py-0.5 text-caption font-semibold ${
+                        className={`rounded-full px-2 py-0.5 text-nano font-semibold ${
                           isSuspended
                             ? 'bg-status-error-bg text-status-error-fg'
                             : 'bg-status-success-bg text-status-success-fg'
@@ -569,20 +569,20 @@ export const AdminUsersPage: React.FC = () => {
                         {isSuspended ? 'Suspended' : 'Active'}
                       </span>
                     </div>
-                    <p className="text-body-2 text-earth/80">
+                    <p className="truncate text-micro text-earth/75">
                       {user.email}
                       {user.phone ? ` · ${formatGhanaPhone(user.phone)}` : ''}
+                      <span className="text-earth/55"> · Joined {formatAuditGhanaTime(user.createdAt)}</span>
                     </p>
-                    <p className="text-caption text-earth/60">
-                      Joined {formatAuditGhanaTime(user.createdAt)}
-                      {isSuspended && user.suspensionReason
-                        ? ` · Reason: ${user.suspensionReason}`
-                        : ''}
-                    </p>
+                    {isSuspended && user.suspensionReason ? (
+                      <p className="text-nano text-status-error-fg">
+                        Reason: {user.suspensionReason}
+                      </p>
+                    ) : null}
                   </div>
 
                   {canManage ? (
-                    <div className="flex flex-col items-start gap-1.5 sm:items-end">
+                    <div className="flex shrink-0 items-center sm:justify-end">
                       {isSuspended ? (
                         <button
                           type="button"
@@ -591,10 +591,10 @@ export const AdminUsersPage: React.FC = () => {
                             setRestoreTarget(user);
                             setModalError(null);
                           }}
-                          className="inline-flex items-center gap-2 rounded-full bg-olive px-5 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-olive px-3 py-1 text-micro font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover"
                         >
-                          <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                          Restore User
+                          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                          Restore
                         </button>
                       ) : (
                         <button
@@ -606,10 +606,10 @@ export const AdminUsersPage: React.FC = () => {
                             setSuspendTarget(user);
                             setModalError(null);
                           }}
-                          className="inline-flex items-center gap-2 rounded-full border border-status-error-border/50 bg-status-error-bg px-5 py-2.5 text-body-2 font-semibold text-status-error-fg transition-colors hover:bg-status-error-bg/80 disabled:cursor-not-allowed disabled:opacity-45"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-status-error-border/50 bg-status-error-bg px-3 py-1 text-micro font-semibold text-status-error-fg transition-colors hover:bg-status-error-bg/80 disabled:cursor-not-allowed disabled:opacity-45"
                         >
-                          <ShieldBan className="h-4 w-4" aria-hidden="true" />
-                          Suspend User
+                          <ShieldBan className="h-3.5 w-3.5" aria-hidden="true" />
+                          Suspend
                         </button>
                       )}
                     </div>
@@ -619,28 +619,28 @@ export const AdminUsersPage: React.FC = () => {
             })}
           </ul>
 
-          <div className="flex items-center justify-between pt-2">
-            <span className="text-body-2 text-earth/70">
+          <div className="flex items-center justify-between pt-1">
+            <span className="text-micro text-earth/70 sm:text-caption">
               Showing {offset + 1}–{offset + items.length} of {total}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 disabled={offset === 0}
                 onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
-                className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth shadow-sm hover:bg-surface-hover disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth shadow-sm hover:bg-surface-hover disabled:opacity-50"
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                Previous
+                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Prev
               </button>
               <button
                 type="button"
                 disabled={offset + items.length >= total}
                 onClick={() => setOffset((o) => o + PAGE_SIZE)}
-                className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth shadow-sm hover:bg-surface-hover disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth shadow-sm hover:bg-surface-hover disabled:opacity-50"
               >
                 Next
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>

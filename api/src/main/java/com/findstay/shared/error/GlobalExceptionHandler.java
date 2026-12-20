@@ -1,5 +1,6 @@
 package com.findstay.shared.error;
 
+import io.sentry.Sentry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -70,6 +71,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Unhandled exception on {}", request.getRequestURI(), ex);
+        Sentry.captureException(ex);
         return respond(ErrorCode.INTERNAL_ERROR, 500, "An unexpected error occurred", List.of(),
                 request.getRequestURI(), null);
     }
@@ -106,6 +108,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         int status = statusCode.value();
         if (status >= 500) {
             log.error("Framework error on {}", path(request), ex);
+            Sentry.captureException(ex);
         }
         HttpStatus known = HttpStatus.resolve(status);
         String message = known != null ? known.getReasonPhrase() : "Request failed";

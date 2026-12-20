@@ -38,6 +38,7 @@ import {
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EmptyState, InlineError, SkeletonList, useToast } from '../../components/ui';
 import { invalidateCache } from '../../lib/resourceCache';
+import { useWishlist } from './useWishlist';
 import { useAuth } from '../identity';
 import { resolveMediaUrl } from '../media';
 import { fetchOwnerOrganization } from '../organization';
@@ -126,7 +127,8 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [activeSlide, setActiveSlide] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [saved, setSaved] = useState(false);
+  const { savedIds, toggleSaved } = useWishlist();
+  const saved = Boolean(propertyId && savedIds[propertyId]);
   const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
   const [busyAction, setBusyAction] = useState<'submit' | 'status' | 'delete' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -654,14 +656,12 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      setSaved((prev) => !prev);
-                      showToast({
-                        variant: 'info',
-                        title: saved ? 'Removed from saved' : 'Saved stay',
-                        message: property.name,
-                      });
-                    }}
+                    onClick={() =>
+                      void toggleSaved({
+                        propertyId: property.propertyId,
+                        name: property.name,
+                      })
+                    }
                     aria-label={saved ? 'Remove from saved' : 'Save stay'}
                     className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover"
                   >

@@ -1,4 +1,5 @@
 import {
+  Banknote,
   Bell,
   Building2,
   CalendarCheck2,
@@ -135,6 +136,14 @@ export function buildUnifiedPortalConfig(params: {
           mobileLabel: 'Calendar',
           icon: CalendarCheck2,
           requiredPermissions: ['availability.read'],
+        },
+        {
+          to: '/owner/payouts',
+          label: 'Payouts',
+          shortLabel: 'Payouts',
+          mobileLabel: 'Payouts',
+          icon: Banknote,
+          requiredRoles: ['OWNER', 'STAFF'],
         },
       ],
       secondaryItems: [

@@ -38,12 +38,11 @@ import { scrollPageToTop } from '../lib/scroll';
 import { fetchPublicProperties } from '../features/listing/api';
 import {
   filterPublicListings,
-  readSavedStayIds,
-  SAVED_STAYS_EVENT,
   shortAccommodationTypeLabel,
 } from '../features/listing/filters';
 import { formatGhsPesewas } from '../features/listing/pricing';
 import type { PublicListingProjection } from '../features/listing/types';
+import { useWishlist } from '../features/listing/useWishlist';
 import { BrandMark } from './BrandMark';
 import { useToast } from './ui';
 
@@ -159,10 +158,11 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
   const [menuOpen, setMenuOpen] = useState(false);
   const { becomingHost, startHosting } = useBecomeHost();
   const [whereInput, setWhereInput] = useState(() => searchParams.get('q') ?? '');
+  const [searchInputFocused, setSearchInputFocused] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>(() => readRecentSearches());
   const [publicListings, setPublicListings] = useState<PublicListingProjection[]>([]);
   const [listingsLoading, setListingsLoading] = useState(false);
-  const [savedIds, setSavedIds] = useState<Record<string, boolean>>(() => readSavedStayIds());
+  const { savedIds } = useWishlist();
 
   const headerRef = useRef<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -178,12 +178,6 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
   useEffect(() => {
     setWhereInput(searchParams.get('q') ?? '');
   }, [searchParams]);
-
-  useEffect(() => {
-    const syncSaved = () => setSavedIds(readSavedStayIds());
-    window.addEventListener(SAVED_STAYS_EVENT, syncSaved);
-    return () => window.removeEventListener(SAVED_STAYS_EVENT, syncSaved);
-  }, []);
 
   useEffect(() => {
     if (!isAnyPopoverOpen || fetchStartedRef.current) return;
@@ -511,7 +505,10 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
             }}
             className="flex translate-y-0.5 items-center"
           >
-            <BrandMark tone={isDark ? 'dark' : 'light'} />
+            <BrandMark
+              tone={isDark ? 'dark' : 'light'}
+              hideLabelOnMobile={searchInputFocused}
+            />
           </div>
         </div>
 
@@ -543,8 +540,12 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
               inputMode="search"
               value={whereInput}
               onFocus={() => {
+                setSearchInputFocused(true);
                 setMenuOpen(false);
                 setActivePopover('search');
+              }}
+              onBlur={() => {
+                setSearchInputFocused(false);
               }}
               onClick={() => {
                 setMenuOpen(false);

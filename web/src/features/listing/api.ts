@@ -210,3 +210,21 @@ export function resumeOwnerProperty(
     },
   );
 }
+
+export function fetchWishlist(accessToken: string): Promise<PublicListingProjection[]> {
+  return apiFetch<PublicListingProjection[]>('/wishlists', { accessToken });
+}
+
+export function addWishlistItem(accessToken: string, propertyId: string): Promise<void> {
+  return apiFetch<void>(`/wishlists/${encodeURIComponent(propertyId)}`, {
+    method: 'PUT',
+    accessToken,
+  });
+}
+
+export function removeWishlistItem(accessToken: string, propertyId: string): Promise<void> {
+  return apiFetch<void>(`/wishlists/${encodeURIComponent(propertyId)}`, {
+    method: 'DELETE',
+    accessToken,
+  });
+}

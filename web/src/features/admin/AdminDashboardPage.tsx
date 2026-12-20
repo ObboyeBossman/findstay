@@ -96,18 +96,18 @@ export const AdminDashboardPage: React.FC = () => {
   }, [loadSummary]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-heading-3 font-bold text-earth sm:text-heading-2">
+    <div className="w-full min-w-0 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="font-display text-heading-5 font-bold text-earth sm:text-heading-4">
           Dashboard
         </h1>
 
         <button
           type="button"
           onClick={() => void loadSummary(true)}
-          className="inline-flex w-fit items-center justify-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth shadow-sm transition-colors hover:bg-surface-hover"
+          className="inline-flex w-fit items-center justify-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-surface-hover"
         >
-          <RefreshCw className="h-4 w-4 text-olive" aria-hidden="true" />
+          <RefreshCw className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
           Refresh
         </button>
       </div>
@@ -118,168 +118,168 @@ export const AdminDashboardPage: React.FC = () => {
         <AdminDashboardSkeleton />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
             {/* KPI 1: Pending Verifications */}
-            <article className="flex flex-col justify-between rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-muted text-olive">
-                  <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            <article className="flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-muted text-olive">
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <span
-                  className={`rounded-full border px-2.5 py-0.5 text-micro font-bold ${
+                  className={`rounded-full border px-2 py-0.5 text-nano font-bold ${
                     summary.pendingVerificationsCount > 0
                       ? 'border-status-warning-border bg-status-warning-bg text-status-warning-fg'
                       : 'border-status-success-border bg-status-success-bg text-status-success-fg'
                   }`}
                 >
-                  {summary.pendingVerificationsCount > 0 ? 'Needs Review' : 'Clear'}
+                  {summary.pendingVerificationsCount > 0 ? 'Review' : 'Clear'}
                 </span>
               </div>
-              <div className="mt-4">
-                <p className="text-caption font-semibold text-earth/75">Pending Verifications</p>
-                <p className="mt-1 font-display text-heading-2 font-bold text-earth">
+              <div className="mt-2.5">
+                <p className="text-micro font-semibold text-earth/75">Verifications</p>
+                <p className="mt-0.5 font-display text-heading-4 font-bold text-earth">
                   {summary.pendingVerificationsCount}
                 </p>
               </div>
               <Link
                 to="/admin/reviews"
-                className="mt-4 inline-flex items-center gap-1 text-caption font-semibold text-olive hover:underline"
+                className="mt-2.5 inline-flex items-center gap-1 text-micro font-semibold text-olive hover:underline"
               >
                 Open Queue
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ArrowRight className="h-3 w-3" aria-hidden="true" />
               </Link>
             </article>
 
             {/* KPI 2: Pending Listings */}
-            <article className="flex flex-col justify-between rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-muted text-olive">
-                  <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
+            <article className="flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-muted text-olive">
+                  <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <span
-                  className={`rounded-full border px-2.5 py-0.5 text-micro font-bold ${
+                  className={`rounded-full border px-2 py-0.5 text-nano font-bold ${
                     summary.pendingListingsCount > 0
                       ? 'border-status-warning-border bg-status-warning-bg text-status-warning-fg'
                       : 'border-status-success-border bg-status-success-bg text-status-success-fg'
                   }`}
                 >
-                  {summary.pendingListingsCount > 0 ? 'Needs Review' : 'Clear'}
+                  {summary.pendingListingsCount > 0 ? 'Review' : 'Clear'}
                 </span>
               </div>
-              <div className="mt-4">
-                <p className="text-caption font-semibold text-earth/75">Pending Listings</p>
-                <p className="mt-1 font-display text-heading-2 font-bold text-earth">
+              <div className="mt-2.5">
+                <p className="text-micro font-semibold text-earth/75">Pending Stays</p>
+                <p className="mt-0.5 font-display text-heading-4 font-bold text-earth">
                   {summary.pendingListingsCount}
                 </p>
               </div>
               <Link
                 to="/admin/reviews"
-                className="mt-4 inline-flex items-center gap-1 text-caption font-semibold text-olive hover:underline"
+                className="mt-2.5 inline-flex items-center gap-1 text-micro font-semibold text-olive hover:underline"
               >
-                Review Listings
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                Review Stays
+                <ArrowRight className="h-3 w-3" aria-hidden="true" />
               </Link>
             </article>
 
             {/* KPI 3: Active Published Listings */}
-            <article className="flex flex-col justify-between rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-muted text-olive">
-                  <Building2 className="h-5 w-5" aria-hidden="true" />
+            <article className="flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-muted text-olive">
+                  <Building2 className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <span className="rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-micro font-bold text-status-success-fg">
+                <span className="rounded-full border border-status-success-border bg-status-success-bg px-2 py-0.5 text-nano font-bold text-status-success-fg">
                   Live
                 </span>
               </div>
-              <div className="mt-4">
-                <p className="text-caption font-semibold text-earth/75">Published Listings</p>
-                <p className="mt-1 font-display text-heading-2 font-bold text-earth">
+              <div className="mt-2.5">
+                <p className="text-micro font-semibold text-earth/75">Published</p>
+                <p className="mt-0.5 font-display text-heading-4 font-bold text-earth">
                   {summary.publishedListingsCount}
                 </p>
-                <p className="mt-0.5 text-micro text-earth/65">
+                <p className="text-nano text-earth/60">
                   {summary.suspendedListingsCount} suspended
                 </p>
               </div>
               <Link
                 to="/admin/reviews"
-                className="mt-4 inline-flex items-center gap-1 text-caption font-semibold text-olive hover:underline"
+                className="mt-2.5 inline-flex items-center gap-1 text-micro font-semibold text-olive hover:underline"
               >
-                Moderate Listings
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                Moderate
+                <ArrowRight className="h-3 w-3" aria-hidden="true" />
               </Link>
             </article>
 
             {/* KPI 4: Platform Users */}
-            <article className="flex flex-col justify-between rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-muted text-olive">
-                  <Users className="h-5 w-5" aria-hidden="true" />
+            <article className="flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-muted text-olive">
+                  <Users className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <span className="rounded-full border border-status-info-border bg-status-info-bg px-2.5 py-0.5 text-micro font-bold text-status-info-fg">
-                  {summary.suspendedUsersCount} suspended
+                <span className="rounded-full border border-status-info-border bg-status-info-bg px-2 py-0.5 text-nano font-bold text-status-info-fg">
+                  {summary.suspendedUsersCount} susp.
                 </span>
               </div>
-              <div className="mt-4">
-                <p className="text-caption font-semibold text-earth/75">Platform Users</p>
-                <p className="mt-1 font-display text-heading-2 font-bold text-earth">
+              <div className="mt-2.5">
+                <p className="text-micro font-semibold text-earth/75">Users</p>
+                <p className="mt-0.5 font-display text-heading-4 font-bold text-earth">
                   {summary.totalUsersCount}
                 </p>
-                <p className="mt-0.5 text-micro text-earth/65">
+                <p className="text-nano text-earth/60">
                   {summary.activeUsersCount} active
                 </p>
               </div>
               <Link
                 to="/admin/users"
-                className="mt-4 inline-flex items-center gap-1 text-caption font-semibold text-olive hover:underline"
+                className="mt-2.5 inline-flex items-center gap-1 text-micro font-semibold text-olive hover:underline"
               >
-                Manage Users
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                Manage
+                <ArrowRight className="h-3 w-3" aria-hidden="true" />
               </Link>
             </article>
           </div>
 
           {/* Recent Activity Feed */}
-          <section className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md">
+          <section className="rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-heading-4 font-bold text-earth">
+              <h2 className="font-display text-body-1 font-bold text-earth">
                 Recent Activity
               </h2>
               <Link
                 to="/admin/audit"
-                className="text-body-2 font-semibold text-olive hover:underline"
+                className="text-caption font-semibold text-olive hover:underline"
               >
-                View Full Log
+                Full Log
               </Link>
             </div>
 
             {summary.recentActivity.length === 0 ? (
-              <p className="mt-3 text-body-2 text-earth/65">
+              <p className="mt-2.5 text-caption text-earth/65">
                 No recent activity yet.
               </p>
             ) : (
-              <ul className="mt-4 space-y-2.5">
+              <ul className="mt-3 space-y-1.5">
                 {summary.recentActivity.map((entry) => {
                   const meta = getAuditActionMeta(entry.action);
                   return (
                     <li
                       key={entry.id}
-                      className="flex flex-col gap-2 rounded-2xl border border-border-subtle bg-canvas p-4 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col gap-1.5 rounded-xl border border-border-subtle bg-canvas px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`rounded-full border px-3 py-0.5 text-caption font-semibold ${meta.toneClass}`}
+                          className={`rounded-full border px-2 py-0.5 text-nano font-semibold ${meta.toneClass}`}
                         >
                           {meta.label}
                         </span>
-                        <span className="text-body-2 font-semibold text-earth">
+                        <span className="text-caption font-semibold text-earth">
                           {entry.actorName ?? 'Administrator'}
                         </span>
-                        <span className="text-caption text-earth/70">
+                        <span className="text-micro text-earth/65">
                           · {formatEntityLabel(entry.entityType)}
                         </span>
                       </div>
-                      <span className="inline-flex items-center gap-1.5 text-caption text-earth/65">
-                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1 text-nano text-earth/60 sm:text-micro">
+                        <Clock className="h-3 w-3" aria-hidden="true" />
                         {formatAuditGhanaTime(entry.createdAt)}
                       </span>
                     </li>

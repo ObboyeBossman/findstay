@@ -173,6 +173,25 @@ class IdentityAdminService implements IdentityAdminApi {
         return toView(account, profile);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<AdminUserView> listActiveAdmins() {
+        List<UserAccount> admins = accountRepository.findAll().stream()
+                .filter(a -> !a.isSuspended()
+                        && a.getRole() != null
+                        && "ADMIN".equalsIgnoreCase(a.getRole().getCode()))
+                .toList();
+        if (admins.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> ids = admins.stream().map(UserAccount::getId).toList();
+        Map<UUID, UserProfile> profilesById = new HashMap<>();
+        profileRepository.findAllById(ids).forEach(p -> profilesById.put(p.getUserId(), p));
+        return admins.stream()
+                .map(a -> toView(a, profilesById.get(a.getId())))
+                .toList();
+    }
+
     private static AdminUserView toView(UserAccount account, UserProfile profile) {
         String name = (profile != null && profile.getFullName() != null && !profile.getFullName().isBlank())
                 ? profile.getFullName()

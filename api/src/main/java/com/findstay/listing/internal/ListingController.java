@@ -78,6 +78,33 @@ class ListingController {
     }
 
     // -------------------------------------------------------------------------
+    // User Wishlists (Authenticated)
+    // -------------------------------------------------------------------------
+
+    @GetMapping("/wishlists")
+    List<PublicListingProjection> listWishlist(@AuthenticationPrincipal Jwt jwt) {
+        return listingService.listWishlist(OrgScope.requireUserId(jwt));
+    }
+
+    @PutMapping("/wishlists/{propertyId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void addToWishlist(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID propertyId
+    ) {
+        listingService.addToWishlist(OrgScope.requireUserId(jwt), propertyId);
+    }
+
+    @DeleteMapping("/wishlists/{propertyId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void removeFromWishlist(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID propertyId
+    ) {
+        listingService.removeFromWishlist(OrgScope.requireUserId(jwt), propertyId);
+    }
+
+    // -------------------------------------------------------------------------
     // Owner property CRUD, units, photos, preview, submit, pause/resume
     // -------------------------------------------------------------------------
 

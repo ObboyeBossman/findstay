@@ -1,5 +1,7 @@
 package com.findstay.notification.internal;
 
+import com.findstay.identity.api.AdminUserView;
+import com.findstay.identity.api.IdentityAdminApi;
 import com.findstay.notification.api.NotificationRequest;
 import com.findstay.notification.api.NotificationSender;
 import com.findstay.notification.internal.NotificationAdapters.EmailProviderAdapter;
@@ -16,6 +18,7 @@ import com.findstay.shared.job.BackgroundJobs;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -41,6 +44,7 @@ import java.util.UUID;
 class NotificationService implements NotificationSender {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
+    static final String ADMIN_NOTIFICATION_DELIVERY_FAILED = "ADMIN_NOTIFICATION_DELIVERY_FAILED";
     static final int MAX_ATTEMPTS = 3;
     private static final List<Duration> RETRY_BACKOFFS = List.of(
             Duration.ofMinutes(1),
@@ -58,6 +62,7 @@ class NotificationService implements NotificationSender {
     private final Clock clock;
     private final boolean smsEnabled;
     private final boolean retrySchedulerEnabled;
+    private final IdentityAdminApi identityAdminApi;
 
     NotificationService(
             NotificationRepository notifications,
@@ -71,6 +76,35 @@ class NotificationService implements NotificationSender {
             Clock clock,
             @Value("${findstay.notifications.sms.enabled:false}") boolean smsEnabled,
             @Value("${findstay.notifications.retry-scheduler-enabled:false}") boolean retrySchedulerEnabled) {
+        this(
+                notifications,
+                templates,
+                preferences,
+                deliveries,
+                emailAdapter,
+                smsAdapter,
+                backgroundJobs,
+                idGenerator,
+                clock,
+                smsEnabled,
+                retrySchedulerEnabled,
+                null);
+    }
+
+    @Autowired
+    NotificationService(
+            NotificationRepository notifications,
+            NotificationTemplateRepository templates,
+            NotificationPreferenceRepository preferences,
+            NotificationDeliveryRepository deliveries,
+            EmailProviderAdapter emailAdapter,
+            SmsProviderAdapter smsAdapter,
+            BackgroundJobs backgroundJobs,
+            IdGenerator idGenerator,
+            Clock clock,
+            @Value("${findstay.notifications.sms.enabled:false}") boolean smsEnabled,
+            @Value("${findstay.notifications.retry-scheduler-enabled:false}") boolean retrySchedulerEnabled,
+            IdentityAdminApi identityAdminApi) {
         this.notifications = notifications;
         this.templates = templates;
         this.preferences = preferences;
@@ -82,6 +116,7 @@ class NotificationService implements NotificationSender {
         this.clock = clock;
         this.smsEnabled = smsEnabled;
         this.retrySchedulerEnabled = retrySchedulerEnabled;
+        this.identityAdminApi = identityAdminApi;
     }
 
     @PostConstruct
@@ -125,7 +160,7 @@ class NotificationService implements NotificationSender {
                 && request.recipientEmail() != null && !request.recipientEmail().isBlank()) {
             RenderedContent emailContent = renderChannel(request.eventType(), NotificationDelivery.CHANNEL_EMAIL,
                     vars, inApp.title(), inApp.body());
-            dispatchOutbound(saved.getId(), NotificationDelivery.CHANNEL_EMAIL,
+            dispatchOutbound(saved.getId(), request.eventType(), NotificationDelivery.CHANNEL_EMAIL,
                     request.recipientEmail().trim(), emailContent, now);
         }
 
@@ -135,7 +170,7 @@ class NotificationService implements NotificationSender {
                 && request.recipientPhone() != null && !request.recipientPhone().isBlank()) {
             RenderedContent smsContent = renderChannel(request.eventType(), NotificationDelivery.CHANNEL_SMS,
                     vars, inApp.title(), inApp.body());
-            dispatchOutbound(saved.getId(), NotificationDelivery.CHANNEL_SMS,
+            dispatchOutbound(saved.getId(), request.eventType(), NotificationDelivery.CHANNEL_SMS,
                     request.recipientPhone().trim(), smsContent, now);
         }
 
@@ -167,7 +202,7 @@ class NotificationService implements NotificationSender {
             }
             RenderedContent content = renderChannel(
                     notif.getEventType(), delivery.getChannel(), data, notif.getTitle(), notif.getBody());
-            attemptDelivery(delivery, target, content, now);
+            attemptDelivery(delivery, notif.getEventType(), target, content, now);
             processed++;
         }
         return processed;
@@ -250,17 +285,19 @@ class NotificationService implements NotificationSender {
 
     private void dispatchOutbound(
             UUID notificationId,
+            String eventType,
             String channel,
             String target,
             RenderedContent content,
             Instant now) {
         NotificationDelivery delivery = new NotificationDelivery(idGenerator.newId(), notificationId, channel, now);
         deliveries.saveAndFlush(delivery);
-        attemptDelivery(delivery, target, content, now);
+        attemptDelivery(delivery, eventType, target, content, now);
     }
 
     private void attemptDelivery(
             NotificationDelivery delivery,
+            String eventType,
             String target,
             RenderedContent content,
             Instant now) {
@@ -269,17 +306,52 @@ class NotificationService implements NotificationSender {
                     ? emailAdapter.sendEmail(target, content.title(), content.body())
                     : smsAdapter.sendSms(target, content.body());
             delivery.recordSuccess(messageId, now);
+            deliveries.saveAndFlush(delivery);
         } catch (Exception ex) {
             int nextAttemptIndex = delivery.getAttempts();
             Instant nextRetry = (delivery.getAttempts() + 1 < MAX_ATTEMPTS)
                     ? now.plus(RETRY_BACKOFFS.get(Math.min(nextAttemptIndex, RETRY_BACKOFFS.size() - 1)))
                     : null;
+            String errorMsg = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
             log.warn("Notification delivery failed [deliveryId={}, channel={}, attempt={}, error={}]",
-                    delivery.getId(), delivery.getChannel(), delivery.getAttempts() + 1, ex.getMessage());
-            delivery.recordFailure(ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage(),
-                    nextRetry, now);
+                    delivery.getId(), delivery.getChannel(), delivery.getAttempts() + 1, errorMsg);
+            delivery.recordFailure(errorMsg, nextRetry, now);
+            deliveries.saveAndFlush(delivery);
+            notifyAdminsOfDeliveryFailure(delivery, eventType, errorMsg);
         }
-        deliveries.saveAndFlush(delivery);
+    }
+
+    private void notifyAdminsOfDeliveryFailure(
+            NotificationDelivery delivery,
+            String sourceEventType,
+            String errorMessage) {
+        if (identityAdminApi == null || ADMIN_NOTIFICATION_DELIVERY_FAILED.equals(sourceEventType)) {
+            return;
+        }
+        try {
+            List<AdminUserView> admins = identityAdminApi.listActiveAdmins();
+            if (admins.isEmpty()) {
+                return;
+            }
+            Map<String, Object> vars = Map.of(
+                    "deliveryId", delivery.getId().toString(),
+                    "channel", delivery.getChannel(),
+                    "sourceEventType", sourceEventType == null ? "UNKNOWN" : sourceEventType,
+                    "error", errorMessage);
+            for (AdminUserView admin : admins) {
+                send(new NotificationRequest(
+                        admin.id(),
+                        ADMIN_NOTIFICATION_DELIVERY_FAILED,
+                        "Notification delivery failed (" + delivery.getChannel() + ")",
+                        "Outbound " + delivery.getChannel() + " delivery failed for " + sourceEventType + ": " + errorMessage,
+                        vars,
+                        null,
+                        null));
+            }
+        } catch (Exception adminEx) {
+            log.warn("Unable to dispatch admin alert for failed delivery {}: {}",
+                    delivery.getId(), adminEx.getMessage());
+        }
     }
 
     private boolean isChannelEnabled(UUID userId, String eventType, String channel, boolean defaultValue) {

@@ -135,7 +135,7 @@ export const AdminSettingsPage: React.FC = () => {
   const featureFlags = settings.filter((s) => s.isFeatureFlag);
 
   return (
-    <div className="space-y-5">
+    <div className="w-full min-w-0 space-y-3.5">
       {error ? <InlineError id={errorId} message={error} /> : null}
 
       {loading ? (
@@ -143,30 +143,30 @@ export const AdminSettingsPage: React.FC = () => {
       ) : (
         <>
           {/* Section 1: Platform Parameters */}
-          <section className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8">
-            <header className="flex items-center gap-2.5 border-b border-border-subtle/75 pb-4">
-              <Settings className="h-5 w-5 text-olive" aria-hidden="true" />
-              <h2 className="font-display text-heading-5 font-bold text-earth sm:text-heading-4">
+          <section className="rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:p-5">
+            <header className="flex items-center gap-2 border-b border-border-subtle/75 pb-2.5">
+              <Settings className="h-4 w-4 text-olive" aria-hidden="true" />
+              <h2 className="font-display text-body-1 font-bold text-earth">
                 Platform Parameters
               </h2>
             </header>
 
-            <ul className="mt-2 divide-y divide-border-subtle/75">
+            <ul className="mt-1 divide-y divide-border-subtle/75">
               {parameters.map((item) => {
                 const currentDraft = draftValues[item.key] ?? item.value;
                 const isDirty = currentDraft.trim() !== item.value;
                 return (
                   <li
                     key={item.key}
-                    className="grid grid-cols-1 gap-3 py-5 lg:grid-cols-12 lg:items-center lg:gap-6"
+                    className="grid grid-cols-1 gap-2 py-3 lg:grid-cols-12 lg:items-center lg:gap-4"
                   >
                     <div className="lg:col-span-6">
-                      <span className="block text-body-2 font-semibold text-earth">
+                      <span className="block text-caption font-semibold text-earth">
                         {formatSettingTitle(item.key)}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5 lg:col-span-6 lg:justify-end">
+                    <div className="flex flex-wrap items-center gap-2 lg:col-span-6 lg:justify-end">
                       <input
                         type="text"
                         aria-label={`Value for ${item.key}`}
@@ -175,16 +175,16 @@ export const AdminSettingsPage: React.FC = () => {
                         onChange={(e) =>
                           setDraftValues((prev) => ({ ...prev, [item.key]: e.target.value }))
                         }
-                        className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-2.5 text-body-2 text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60 sm:w-52"
+                        className="w-full rounded-xl border border-border-subtle bg-canvas px-3 py-1.5 text-caption text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60 sm:w-44"
                       />
                       {canWrite ? (
                         <button
                           type="button"
                           disabled={!isDirty || savingKey === item.key}
                           onClick={() => void handleSaveSetting(item, currentDraft)}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-olive px-5 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
                         >
-                          <Save className="h-4 w-4" aria-hidden="true" />
+                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
                           {savingKey === item.key ? 'Saving…' : 'Update'}
                         </button>
                       ) : null}
@@ -196,28 +196,28 @@ export const AdminSettingsPage: React.FC = () => {
           </section>
 
           {/* Section 2: Feature Flags */}
-          <section className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8">
-            <header className="flex items-center gap-2.5 border-b border-border-subtle/75 pb-4">
-              <Flag className="h-5 w-5 text-olive" aria-hidden="true" />
-              <h2 className="font-display text-heading-5 font-bold text-earth sm:text-heading-4">
+          <section className="rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:p-5">
+            <header className="flex items-center gap-2 border-b border-border-subtle/75 pb-2.5">
+              <Flag className="h-4 w-4 text-olive" aria-hidden="true" />
+              <h2 className="font-display text-body-1 font-bold text-earth">
                 Feature Flags
               </h2>
             </header>
 
-            <ul className="mt-2 divide-y divide-border-subtle/75">
+            <ul className="mt-1 divide-y divide-border-subtle/75">
               {featureFlags.map((flag) => {
                 const enabled = flag.value.toLowerCase() === 'true';
                 return (
                   <li
                     key={flag.key}
-                    className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="text-body-2 font-semibold text-earth">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-caption font-semibold text-earth">
                         {formatSettingTitle(flag.key)}
                       </span>
                       <span
-                        className={`rounded-full px-3 py-0.5 text-caption font-semibold ${
+                        className={`rounded-full px-2 py-0.5 text-nano font-semibold ${
                           enabled
                             ? 'bg-status-success-bg text-status-success-fg'
                             : 'bg-surface-muted text-earth/75'
@@ -234,7 +234,7 @@ export const AdminSettingsPage: React.FC = () => {
                         aria-checked={enabled}
                         disabled={savingKey === flag.key}
                         onClick={() => void handleSaveSetting(flag, enabled ? 'false' : 'true')}
-                        className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-5 py-2.5 text-body-2 font-semibold shadow-sm transition-colors disabled:opacity-50 ${
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1 text-micro font-semibold shadow-sm transition-colors disabled:opacity-50 ${
                           enabled
                             ? 'border-olive bg-olive text-on-brand hover:bg-olive-hover'
                             : 'border-border-subtle bg-canvas text-earth hover:bg-surface-hover'

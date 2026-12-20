@@ -154,30 +154,30 @@ export const AdminAuditLogPage: React.FC = () => {
   const hasNext = offset + items.length < total;
 
   return (
-    <div className="space-y-5">
+    <div className="w-full min-w-0 space-y-3.5">
       {/* Filter Form */}
       <form
         onSubmit={handleApplyFilters}
-        className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md"
+        className="rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-4"
       >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Filter className="h-4 w-4 text-olive" aria-hidden="true" />
-            <h2 className="font-display text-heading-5 font-bold text-earth">Filter Activity</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Filter className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
+            <h2 className="font-display text-body-2 font-bold text-earth">Filter Activity</h2>
           </div>
           <button
             type="button"
             onClick={() => void loadLogs(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-4 py-1.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+            className="inline-flex items-center justify-center gap-1 rounded-full border border-border-subtle bg-canvas px-3 py-1 text-micro font-semibold text-earth transition-colors hover:bg-surface-hover"
           >
-            <RefreshCw className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
+            <RefreshCw className="h-3 w-3 text-olive" aria-hidden="true" />
             Refresh
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label htmlFor={actionId} className="block text-body-2 font-semibold text-earth">
+            <label htmlFor={actionId} className="block text-micro font-semibold text-earth">
               Action
             </label>
             <input
@@ -187,7 +187,7 @@ export const AdminAuditLogPage: React.FC = () => {
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
               placeholder="All actions"
-              className="mt-1.5 w-full rounded-xl border border-border-subtle bg-canvas px-4 py-2.5 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+              className="mt-1 w-full rounded-xl border border-border-subtle bg-canvas px-3 py-1.5 text-caption text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
             />
             <datalist id="findstay-audit-actions">
               {COMMON_AUDIT_ACTIONS.map((a) => (
@@ -197,14 +197,14 @@ export const AdminAuditLogPage: React.FC = () => {
           </div>
 
           <div>
-            <label htmlFor={entityTypeId} className="block text-body-2 font-semibold text-earth">
+            <label htmlFor={entityTypeId} className="block text-micro font-semibold text-earth">
               Category
             </label>
             <select
               id={entityTypeId}
               value={entityTypeFilter}
               onChange={(e) => setEntityTypeFilter(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-border-subtle bg-canvas px-4 py-2.5 text-body-2 text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+              className="mt-1 w-full rounded-xl border border-border-subtle bg-canvas px-3 py-1.5 text-caption text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
             >
               <option value="">All categories</option>
               {AUDIT_ENTITY_TYPES.map((t) => (
@@ -216,7 +216,7 @@ export const AdminAuditLogPage: React.FC = () => {
           </div>
 
           <div>
-            <label htmlFor={fromDateId} className="block text-body-2 font-semibold text-earth">
+            <label htmlFor={fromDateId} className="block text-micro font-semibold text-earth">
               From
             </label>
             <input
@@ -224,12 +224,12 @@ export const AdminAuditLogPage: React.FC = () => {
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-border-subtle bg-canvas px-4 py-2.5 text-body-2 text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+              className="mt-1 w-full rounded-xl border border-border-subtle bg-canvas px-3 py-1.5 text-caption text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
             />
           </div>
 
           <div>
-            <label htmlFor={toDateId} className="block text-body-2 font-semibold text-earth">
+            <label htmlFor={toDateId} className="block text-micro font-semibold text-earth">
               To
             </label>
             <input
@@ -237,25 +237,25 @@ export const AdminAuditLogPage: React.FC = () => {
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-border-subtle bg-canvas px-4 py-2.5 text-body-2 text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+              className="mt-1 w-full rounded-xl border border-border-subtle bg-canvas px-3 py-1.5 text-caption text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
             />
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap justify-end gap-2.5">
+        <div className="mt-3 flex flex-wrap justify-end gap-2">
           <button
             type="button"
             onClick={handleResetFilters}
-            className="inline-flex items-center rounded-full border border-border-subtle bg-canvas px-5 py-2 text-body-2 font-medium text-earth hover:bg-surface-hover"
+            className="inline-flex items-center rounded-full border border-border-subtle bg-canvas px-3.5 py-1 text-micro font-medium text-earth hover:bg-surface-hover"
           >
             Clear
           </button>
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-full bg-olive px-5 py-2 text-body-2 font-semibold text-on-brand shadow-sm hover:bg-olive-hover"
+            className="inline-flex items-center gap-1.5 rounded-full bg-olive px-3.5 py-1 text-micro font-semibold text-on-brand shadow-sm hover:bg-olive-hover"
           >
-            <FileSearch className="h-4 w-4" aria-hidden="true" />
-            Apply Filters
+            <FileSearch className="h-3.5 w-3.5" aria-hidden="true" />
+            Apply
           </button>
         </div>
       </form>
@@ -271,16 +271,16 @@ export const AdminAuditLogPage: React.FC = () => {
           description="Try widening your date range or clearing filters to view all recorded platform events."
         />
       ) : (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-earth/75">
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-micro text-earth/75">
             <span>
               Showing <strong className="font-semibold text-earth">{offset + 1}</strong>–
               <strong className="font-semibold text-earth">{offset + items.length}</strong> of{' '}
-              <strong className="font-semibold text-earth">{total}</strong> permanent entries
+              <strong className="font-semibold text-earth">{total}</strong> entries
             </span>
           </div>
 
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {items.map((entry) => {
               const meta = getAuditActionMeta(entry.action);
               const reason = extractAuditReason(entry.metadata);
@@ -288,37 +288,37 @@ export const AdminAuditLogPage: React.FC = () => {
               return (
                 <li
                   key={entry.id}
-                  className="rounded-3xl border border-border-subtle bg-surface-card p-5 shadow-md sm:p-6"
+                  className="rounded-2xl border border-border-subtle bg-surface-card px-3.5 py-2.5 shadow-sm sm:px-4 sm:py-3"
                 >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`inline-flex items-center rounded-full border px-3 py-0.5 text-caption font-semibold ${meta.toneClass}`}
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-nano font-semibold ${meta.toneClass}`}
                         >
                           {meta.label}
                         </span>
-                        <span className="text-body-2 font-semibold text-earth">
+                        <span className="text-caption font-semibold text-earth">
                           {formatEntityLabel(entry.entityType)}
                         </span>
                       </div>
 
                       {reason ? (
-                        <p className="text-body-2 text-earth/85">
+                        <p className="text-micro text-earth/85">
                           <span className="font-semibold text-earth">Reason: </span>
                           {reason}
                         </p>
                       ) : null}
 
-                      <div className="flex flex-wrap items-center gap-4 text-caption text-earth/70">
-                        <span className="inline-flex items-center gap-1.5">
-                          <User className="h-4 w-4 text-olive" aria-hidden="true" />
+                      <div className="flex flex-wrap items-center gap-3 text-micro text-earth/65">
+                        <span className="inline-flex items-center gap-1">
+                          <User className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
                           <span className="font-medium text-earth">
                             {entry.actorName ?? 'System'}
                           </span>
                         </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <Clock className="h-4 w-4 text-olive" aria-hidden="true" />
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
                           {formatAuditGhanaTime(entry.createdAt)}
                         </span>
                       </div>
@@ -327,14 +327,14 @@ export const AdminAuditLogPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setExpandedId(isExpanded ? null : entry.id)}
-                      className="inline-flex shrink-0 items-center justify-center rounded-full border border-border-subtle bg-canvas px-4 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                      className="inline-flex shrink-0 items-center justify-center rounded-full border border-border-subtle bg-canvas px-3 py-1 text-micro font-semibold text-earth transition-colors hover:bg-surface-hover"
                     >
-                      {isExpanded ? 'Hide Details' : 'Details'}
+                      {isExpanded ? 'Hide' : 'Details'}
                     </button>
                   </div>
 
                   {isExpanded ? (
-                    <pre className="mt-3 overflow-x-auto rounded-xl border border-border-subtle bg-surface-muted p-3 font-mono text-micro text-earth">
+                    <pre className="mt-2.5 overflow-x-auto rounded-xl border border-border-subtle bg-surface-muted p-2.5 font-mono text-micro text-earth">
                       {JSON.stringify(
                         {
                           id: entry.id,
@@ -356,24 +356,24 @@ export const AdminAuditLogPage: React.FC = () => {
           </ul>
 
           {/* Pagination Controls */}
-          <div className="flex items-center justify-between pt-2">
+          <div className="flex items-center justify-between pt-1">
             <button
               type="button"
               disabled={!hasPrev}
               onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth shadow-sm hover:bg-surface-hover disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth shadow-sm hover:bg-surface-hover disabled:opacity-50"
             >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              Previous
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Prev
             </button>
             <button
               type="button"
               disabled={!hasNext}
               onClick={() => setOffset((o) => o + PAGE_SIZE)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-semibold text-earth shadow-sm hover:bg-surface-hover disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth shadow-sm hover:bg-surface-hover disabled:opacity-50"
             >
               Next
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>

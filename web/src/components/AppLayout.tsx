@@ -15,6 +15,7 @@ import { useAuth } from '../features/identity/AuthContext';
 import { scrollPageToTop } from '../lib/scroll';
 import { ScopedRouteLoader } from './FullScreenLoader';
 import { MarketplaceNavbar } from './MarketplaceNavbar';
+import { SignInPromptModal } from './SignInPromptModal';
 
 /**
  * FindStay Marketplace Shell:
@@ -124,6 +125,8 @@ export const AppLayout: React.FC = () => {
           </NavLink>
         </nav>
       </div>
+
+      <SignInPromptModal />
     </div>
   );
 };

@@ -384,53 +384,53 @@ export const OwnerVerificationPage: React.FC = () => {
   return (
     <section
       aria-labelledby="owner-verification-heading"
-      className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8"
+      className="rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:p-5"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle/75 pb-4">
-        <div className="flex items-center gap-2.5">
-          <BadgeCheck className="h-5 w-5 text-olive" weight="duotone" aria-hidden="true" />
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle/75 pb-3">
+        <div className="flex items-center gap-2">
+          <BadgeCheck className="h-4 w-4 text-olive" weight="duotone" aria-hidden="true" />
           <h2
             id="owner-verification-heading"
-            className="font-display text-heading-5 font-bold text-earth sm:text-heading-4"
+            className="font-display text-body-1 font-bold text-earth"
           >
             Owner Verification
           </h2>
         </div>
 
         <span
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-caption font-semibold ${statusBadgeStyle(
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-micro font-semibold ${statusBadgeStyle(
             caseStatus,
           )}`}
         >
           {caseStatus === 'APPROVED' ? (
-            <BadgeCheck className="h-4 w-4" weight="duotone" aria-hidden="true" />
+            <BadgeCheck className="h-3.5 w-3.5" weight="duotone" aria-hidden="true" />
           ) : caseStatus === 'PENDING' ? (
-            <Clock className="h-4 w-4" weight="duotone" aria-hidden="true" />
+            <Clock className="h-3.5 w-3.5" weight="duotone" aria-hidden="true" />
           ) : caseStatus === 'REJECTED' ? (
-            <XCircle className="h-4 w-4" weight="duotone" aria-hidden="true" />
+            <XCircle className="h-3.5 w-3.5" weight="duotone" aria-hidden="true" />
           ) : caseStatus === 'PARTIALLY_REJECTED' ? (
-            <AlertTriangle className="h-4 w-4" weight="duotone" aria-hidden="true" />
+            <AlertTriangle className="h-3.5 w-3.5" weight="duotone" aria-hidden="true" />
           ) : (
-            <LockKey className="h-4 w-4" weight="duotone" aria-hidden="true" />
+            <LockKey className="h-3.5 w-3.5" weight="duotone" aria-hidden="true" />
           )}
           <span>{statusDisplayLabel(caseStatus)}</span>
         </span>
       </header>
 
       {loadError ? (
-        <div className="pt-4">
+        <div className="pt-3">
           <InlineError id="verification-load-error" message={loadError} />
         </div>
       ) : null}
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="mt-2">
+      <form onSubmit={(e) => void handleSubmit(e)} className="mt-1">
         <div className="divide-y divide-border-subtle/75">
           {/* Row 1: Ghana Card Number */}
-          <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+          <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
             <div className="sm:col-span-4">
               <label
                 htmlFor={cardInputId}
-                className="block text-body-2 font-semibold text-earth"
+                className="block text-caption font-semibold text-earth"
               >
                 Ghana Card Number{' '}
                 {isEditable && !isResubmitMode ? (
@@ -438,7 +438,7 @@ export const OwnerVerificationPage: React.FC = () => {
                 ) : null}
               </label>
             </div>
-            <div className="space-y-2 sm:col-span-8">
+            <div className="space-y-1.5 sm:col-span-8">
               {isEditable ? (
                 <>
                   <input
@@ -455,10 +455,10 @@ export const OwnerVerificationPage: React.FC = () => {
                     autoComplete="off"
                     aria-invalid={Boolean(cardError)}
                     aria-describedby={cardError ? cardErrorId : undefined}
-                    className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 font-mono text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 sm:text-body-1"
+                    className="w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 font-mono text-caption text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
                   />
                   {isDraftCardValid ? (
-                    <div className="inline-flex items-center gap-2 rounded-full bg-status-success-bg px-3 py-1 text-caption font-medium text-status-success-fg">
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-status-success-bg px-2.5 py-0.5 text-micro font-medium text-status-success-fg">
                       <LockKey className="h-3.5 w-3.5" weight="duotone" aria-hidden="true" />
                       <span className="font-mono font-semibold">
                         {maskGhanaCardNumber(normalizedDraftCard)}
@@ -468,13 +468,13 @@ export const OwnerVerificationPage: React.FC = () => {
                   {cardError ? <InlineError id={cardErrorId} message={cardError} /> : null}
                 </>
               ) : currentCase ? (
-                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border-subtle bg-canvas px-4 py-3">
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border-subtle bg-canvas px-3 py-2">
                   <LockKey className="h-4 w-4 shrink-0 text-olive" weight="duotone" aria-hidden="true" />
-                  <span className="font-mono text-body-2 font-semibold tracking-wider text-earth sm:text-body-1">
+                  <span className="font-mono text-caption font-semibold tracking-wider text-earth">
                     {currentCase.maskedGhanaCardNumber}
                   </span>
-                  <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-status-success-bg px-2.5 py-0.5 text-micro font-semibold text-status-success-fg">
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-status-success-bg px-2 py-0.5 text-nano font-semibold text-status-success-fg">
+                    <Check className="h-3 w-3" aria-hidden="true" />
                     <span>Encrypted</span>
                   </span>
                 </div>
@@ -495,10 +495,10 @@ export const OwnerVerificationPage: React.FC = () => {
             return (
               <div
                 key={docType}
-                className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6"
+                className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4"
               >
                 <div className="sm:col-span-4">
-                  <span className="block text-body-2 font-semibold text-earth">
+                  <span className="block text-caption font-semibold text-earth">
                     {getDocumentLabel(docType)}{' '}
                     {isEditable && !docLockedApproved ? (
                       <span className="text-status-error-fg">*</span>
@@ -506,7 +506,7 @@ export const OwnerVerificationPage: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="space-y-2 sm:col-span-8">
+                <div className="space-y-1.5 sm:col-span-8">
                   <input
                     ref={(el) => {
                       fileInputRefs.current[docType] = el;
@@ -518,29 +518,29 @@ export const OwnerVerificationPage: React.FC = () => {
                     className="sr-only"
                   />
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-canvas px-4 py-3">
-                    <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-canvas px-3 py-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       {isUploaded ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-status-success-bg px-2.5 py-0.5 text-caption font-semibold text-status-success-fg">
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-status-success-bg px-2 py-0.5 text-micro font-semibold text-status-success-fg">
+                          <Check className="h-3 w-3" aria-hidden="true" />
                           <span>Uploaded</span>
                         </span>
                       ) : existing?.status === 'REJECTED' ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-status-error-bg px-2.5 py-0.5 text-caption font-semibold text-status-error-fg">
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-status-error-bg px-2 py-0.5 text-micro font-semibold text-status-error-fg">
                           <span>Rejected</span>
                         </span>
                       ) : (
-                        <span className="text-body-2 text-earth/50">No file uploaded</span>
+                        <span className="text-caption text-earth/50">No file uploaded</span>
                       )}
 
                       {draft ? (
-                        <span className="truncate text-caption text-earth/80">
+                        <span className="truncate text-micro text-earth/80">
                           {draft.filename} ({formatBytes(draft.sizeBytes)})
                         </span>
                       ) : null}
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       {activeAssetId ? (
                         <button
                           type="button"
@@ -548,9 +548,9 @@ export const OwnerVerificationPage: React.FC = () => {
                           onClick={() =>
                             void handlePreviewAsset(activeAssetId, getDocumentLabel(docType))
                           }
-                          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-caption font-semibold text-earth/80 transition-colors hover:bg-surface-hover hover:text-earth disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-micro font-semibold text-earth/80 transition-colors hover:bg-surface-hover hover:text-earth disabled:opacity-50"
                         >
-                          <Eye className="h-4 w-4" aria-hidden="true" />
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>{previewingAssetId === activeAssetId ? 'Loading…' : 'View'}</span>
                         </button>
                       ) : null}
@@ -560,16 +560,16 @@ export const OwnerVerificationPage: React.FC = () => {
                           type="button"
                           disabled={isUploading}
                           onClick={() => fileInputRefs.current[docType]?.click()}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-surface-hover disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth shadow-sm transition-colors hover:bg-surface-hover disabled:opacity-50"
                         >
                           {draft || existing ? (
                             <>
-                              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>Replace</span>
                             </>
                           ) : (
                             <>
-                              <UploadCloud className="h-4 w-4" weight="duotone" aria-hidden="true" />
+                              <UploadCloud className="h-3.5 w-3.5" weight="duotone" aria-hidden="true" />
                               <span>Upload</span>
                             </>
                           )}
@@ -589,7 +589,7 @@ export const OwnerVerificationPage: React.FC = () => {
                   ) : null}
 
                   {existing?.fixNote ? (
-                    <p className="text-caption font-medium text-status-warning-fg">
+                    <p className="text-micro font-medium text-status-warning-fg">
                       {existing.fixNote}
                     </p>
                   ) : null}
@@ -602,11 +602,11 @@ export const OwnerVerificationPage: React.FC = () => {
 
           {/* Submitted / Decision Metadata (only when a case exists) */}
           {currentCase ? (
-            <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+            <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
               <div className="sm:col-span-4">
-                <span className="block text-body-2 font-semibold text-earth">Submitted</span>
+                <span className="block text-caption font-semibold text-earth">Submitted</span>
               </div>
-              <div className="flex flex-wrap items-center gap-4 text-body-2 text-earth/80 sm:col-span-8">
+              <div className="flex flex-wrap items-center gap-2 text-caption text-earth/80 sm:col-span-8">
                 <span>{formatAccraTimestamp(currentCase.submittedAt)}</span>
                 {currentCase.decidedAt ? (
                   <span className="text-earth/55">
@@ -618,16 +618,16 @@ export const OwnerVerificationPage: React.FC = () => {
           ) : null}
 
           {currentCase && currentCase.decisions.length > 0 ? (
-            <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-start sm:gap-6">
+            <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-start sm:gap-4">
               <div className="sm:col-span-4">
-                <span className="block text-body-2 font-semibold text-earth">Reviewer Notes</span>
+                <span className="block text-caption font-semibold text-earth">Reviewer Notes</span>
               </div>
-              <div className="space-y-1.5 text-body-2 text-earth/85 sm:col-span-8">
+              <div className="space-y-1 text-caption text-earth/85 sm:col-span-8">
                 {currentCase.decisions[0].reason ? (
                   <p>{currentCase.decisions[0].reason}</p>
                 ) : null}
                 {currentCase.decisions[0].corrections.length > 0 ? (
-                  <ul className="list-disc space-y-1 pl-5">
+                  <ul className="list-disc space-y-0.5 pl-4">
                     {currentCase.decisions[0].corrections.map((item, idx) => (
                       <li key={idx}>{item}</li>
                     ))}
@@ -639,23 +639,23 @@ export const OwnerVerificationPage: React.FC = () => {
         </div>
 
         {formError ? (
-          <div className="pb-4">
+          <div className="pb-3">
             <InlineError id={formErrorId} message={formError} />
           </div>
         ) : null}
 
         {isEditable ? (
-          <div className="flex items-center justify-end border-t border-border-subtle/75 pt-5">
+          <div className="flex items-center justify-end border-t border-border-subtle/75 pt-3.5">
             <button
               type="submit"
               disabled={submitting || Boolean(uploadingType)}
-              className="inline-flex items-center justify-center rounded-full bg-olive px-6 py-2.5 text-body-2 font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-60"
+              className="inline-flex items-center justify-center rounded-full bg-olive px-4 py-1.5 text-caption font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-60"
             >
               {submitting
                 ? 'Submitting…'
                 : isResubmitMode
                   ? 'Resubmit'
-                  : 'Submit verification'}
+                  : 'Submit'}
             </button>
           </div>
         ) : null}

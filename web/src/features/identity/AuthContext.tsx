@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { ApiClientError, apiFetch, setUnauthorizedHandler } from '../../lib/api';
+import { setSentryUser } from '../../lib/sentry';
+import { rememberLastAccount } from '../../components/SignInPromptModal';
 import { clearAllCache } from '../../lib/resourceCache';
 import { supabase } from '../../lib/supabase';
 import {
@@ -100,6 +102,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const resolvedUserId = userId ?? activeUserIdRef.current;
     if (resolvedUserId) {
       writeStoredSessionContext(resolvedUserId, ctx);
+    }
+    const email = ctx.profile?.email?.trim();
+    if (email) {
+      const displayName = ctx.profile?.fullName?.trim() || email.split('@')[0] || 'Guest';
+      const firstName = displayName.split(/\s+/)[0] || displayName;
+      rememberLastAccount({ firstName, email });
     }
   }, []);
 
@@ -204,6 +212,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const clearSessionExpired = useCallback(() => {
     setSessionExpired(false);
   }, []);
+
+  useEffect(() => {
+    setSentryUser(session?.user?.id ?? null);
+  }, [session?.user?.id]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {

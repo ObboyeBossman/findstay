@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiClientError } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { resolveHomeRoute, useAuth } from './AuthContext';
+import { mapOAuthCallbackError } from './googleOAuth';
 import { canAccessAdminPortal, canAccessOwnerPortal } from './permissions';
 
 type CallbackState = 'verifying' | 'success' | 'error';
@@ -24,17 +25,21 @@ export const AuthCallbackPage: React.FC = () => {
       if (!supabase) {
         if (active) {
           setState('error');
-          setErrorMessage('Authentication is not configured in this environment.');
+          setErrorMessage('Sign-in is temporarily unavailable. Please try again later.');
         }
         return;
       }
 
-      const urlError =
-        searchParams.get('error_description') ?? searchParams.get('error');
-      if (urlError) {
+      const urlError = searchParams.get('error');
+      const urlErrorDescription = searchParams.get('error_description');
+      const urlErrorCode = searchParams.get('error_code');
+      if (urlError || urlErrorDescription || urlErrorCode) {
+        const friendly = mapOAuthCallbackError({
+          urlError: urlErrorDescription ?? urlError,
+          urlErrorCode: urlErrorCode ?? urlError,
+        });
         if (active) {
-          setState('error');
-          setErrorMessage(urlError);
+          navigate('/auth/sign-in', { replace: true, state: { oauthError: friendly } });
         }
         return;
       }
@@ -46,7 +51,11 @@ export const AuthCallbackPage: React.FC = () => {
         if (code) {
           const { data, error } = await supabase.auth.exchangeCodeForSession(code);
           if (error) {
-            throw error;
+            const friendly = mapOAuthCallbackError({ err: error });
+            if (active) {
+              navigate('/auth/sign-in', { replace: true, state: { oauthError: friendly } });
+            }
+            return;
           }
           accessToken = data.session?.access_token;
         } else {
@@ -58,7 +67,9 @@ export const AuthCallbackPage: React.FC = () => {
         }
 
         if (!accessToken) {
-          throw new Error('This verification link has expired or has already been used.');
+          setState('error');
+          setErrorMessage('This verification link has expired or has already been used.');
+          return;
         }
 
         const roleIntent = searchParams.get('role')?.trim().toLowerCase();
@@ -78,7 +89,11 @@ export const AuthCallbackPage: React.FC = () => {
               : resolveHomeRoute(ctx);
         } catch (apiErr) {
           if (apiErr instanceof ApiClientError && apiErr.status === 403) {
-            throw apiErr;
+            if (active) {
+              setState('error');
+              setErrorMessage('Your account does not have access to FindStay.');
+            }
+            return;
           }
           // API may not be running during frontend-only auth testing; lazy /me provision handles it later.
         }
@@ -91,12 +106,8 @@ export const AuthCallbackPage: React.FC = () => {
         }, 800);
       } catch (err) {
         if (!active) return;
-        setState('error');
-        setErrorMessage(
-          err instanceof Error
-            ? err.message
-            : 'This verification link has expired or is invalid.',
-        );
+        const friendly = mapOAuthCallbackError({ err });
+        navigate('/auth/sign-in', { replace: true, state: { oauthError: friendly } });
       }
     };
 

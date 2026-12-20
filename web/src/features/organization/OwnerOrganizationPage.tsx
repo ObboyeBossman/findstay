@@ -446,15 +446,15 @@ export const OwnerOrganizationPage: React.FC = () => {
 
   if (loadError) {
     return (
-      <div className="space-y-4 rounded-3xl border border-status-error-border bg-surface-card p-6 shadow-md">
+      <div className="space-y-3 rounded-2xl border border-status-error-border bg-surface-card p-4 shadow-sm">
         <StatusBadge variant="error" label="Could not load owner profile" />
-        <p className="text-body-2 text-earth/80">{loadError}</p>
+        <p className="text-caption text-earth/80">{loadError}</p>
         <button
           type="button"
           onClick={() => void loadAll(true)}
-          className="inline-flex min-h-touch items-center gap-2 rounded-lg bg-olive px-4 py-2 text-caption font-semibold text-ivory hover:bg-olive-hover"
+          className="inline-flex items-center gap-1.5 rounded-full bg-olive px-3.5 py-1.5 text-caption font-semibold text-ivory hover:bg-olive-hover"
         >
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Retry</span>
         </button>
       </div>
@@ -462,34 +462,34 @@ export const OwnerOrganizationPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full min-w-0 space-y-5">
+    <div className="w-full min-w-0 space-y-3.5">
       {activeSection === 'verification' ? (
         <OwnerVerificationPage />
       ) : activeSection === 'business' ? (
         /* Section 1: Business Details Card */
         <section
           aria-labelledby="company-profile-heading"
-          className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8"
+          className="rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:p-5"
         >
-          <header className="border-b border-border-subtle/75 pb-4">
-            <div className="flex items-center gap-2.5">
-              <Suitcase className="h-5 w-5 text-olive" weight="duotone" aria-hidden="true" />
+          <header className="border-b border-border-subtle/75 pb-2.5">
+            <div className="flex items-center gap-2">
+              <Suitcase className="h-4 w-4 text-olive" weight="duotone" aria-hidden="true" />
               <h2
                 id="company-profile-heading"
-                className="font-display text-heading-5 font-bold text-earth sm:text-heading-4"
+                className="font-display text-body-1 font-bold text-earth"
               >
                 Business Details
               </h2>
             </div>
           </header>
 
-          <form onSubmit={handleSaveOrg} className="mt-2">
+          <form onSubmit={handleSaveOrg} className="mt-1">
             <div className="divide-y divide-border-subtle/75">
-              <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+              <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                 <div className="sm:col-span-4">
                   <label
                     htmlFor="org-legal-name"
-                    className="block text-body-2 font-semibold text-earth"
+                    className="block text-caption font-semibold text-earth"
                   >
                     Legal or Full Name <span className="text-status-error-fg">*</span>
                   </label>
@@ -503,16 +503,16 @@ export const OwnerOrganizationPage: React.FC = () => {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Full name or business name"
-                    className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60 sm:text-body-1"
+                    className="w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-caption text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+              <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                 <div className="sm:col-span-4">
                   <label
                     htmlFor="org-display-name"
-                    className="block text-body-2 font-semibold text-earth"
+                    className="block text-caption font-semibold text-earth"
                   >
                     Public Name <span className="text-status-error-fg">*</span>
                   </label>
@@ -526,16 +526,16 @@ export const OwnerOrganizationPage: React.FC = () => {
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Shown to guests on listings"
-                    className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60 sm:text-body-1"
+                    className="w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-caption text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+              <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                 <div className="sm:col-span-4">
                   <label
                     htmlFor="org-contact-email"
-                    className="block text-body-2 font-semibold text-earth"
+                    className="block text-caption font-semibold text-earth"
                   >
                     Email Address <span className="text-status-error-fg">*</span>
                   </label>
@@ -549,16 +549,16 @@ export const OwnerOrganizationPage: React.FC = () => {
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
                     placeholder="bookings@yourstay.gh"
-                    className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60 sm:text-body-1"
+                    className="w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-caption text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+              <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                 <div className="sm:col-span-4">
                   <label
                     htmlFor="org-contact-phone"
-                    className="block text-body-2 font-semibold text-earth"
+                    className="block text-caption font-semibold text-earth"
                   >
                     Phone Number
                   </label>
@@ -572,58 +572,58 @@ export const OwnerOrganizationPage: React.FC = () => {
                     onChange={(e) => setContactPhone(e.target.value)}
                     onBlur={() => setContactPhone((prev) => formatGhanaPhoneDisplay(prev))}
                     placeholder="+233 24 123 4567"
-                    className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60 sm:text-body-1"
+                    className="w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-caption text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60"
                   />
                 </div>
               </div>
             </div>
 
             {orgFormError ? (
-              <div className="pb-4">
+              <div className="pb-3">
                 <InlineError id="org-profile-error" message={orgFormError} />
               </div>
             ) : null}
 
             <PermissionGate requiredPermissions={['org.write']}>
-              <div className="flex items-center justify-end border-t border-border-subtle/75 pt-5">
+              <div className="flex items-center justify-end border-t border-border-subtle/75 pt-3.5">
                 <button
                   type="submit"
                   disabled={savingOrg}
-                  className="inline-flex items-center justify-center rounded-full bg-olive px-6 py-2.5 text-body-2 font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-60"
+                  className="inline-flex items-center justify-center rounded-full bg-olive px-4 py-1.5 text-caption font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-60"
                 >
-                  {savingOrg ? 'Saving…' : 'Save changes'}
+                  {savingOrg ? 'Saving…' : 'Save'}
                 </button>
               </div>
             </PermissionGate>
           </form>
         </section>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-3.5">
           {/* Section 2: Invite a Team Member Card */}
           <PermissionGate requiredPermissions={['org.staff.manage']}>
             <section
               aria-labelledby="invite-staff-heading"
-              className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8"
+              className="rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:p-5"
             >
-              <header className="border-b border-border-subtle/75 pb-4">
-                <div className="flex items-center gap-2.5">
-                  <Send className="h-5 w-5 text-olive" weight="duotone" aria-hidden="true" />
+              <header className="border-b border-border-subtle/75 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <Send className="h-4 w-4 text-olive" weight="duotone" aria-hidden="true" />
                   <h2
                     id="invite-staff-heading"
-                    className="font-display text-heading-5 font-bold text-earth sm:text-heading-4"
+                    className="font-display text-body-1 font-bold text-earth"
                   >
                     Invite a Team Member
                   </h2>
                 </div>
               </header>
 
-              <form onSubmit={handleSendInvite} className="mt-2">
+              <form onSubmit={handleSendInvite} className="mt-1">
                 <div className="divide-y divide-border-subtle/75">
-                  <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                  <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                     <div className="sm:col-span-4">
                       <label
                         htmlFor="invite-staff-email"
-                        className="block text-body-2 font-semibold text-earth"
+                        className="block text-caption font-semibold text-earth"
                       >
                         Email Address <span className="text-status-error-fg">*</span>
                       </label>
@@ -637,44 +637,44 @@ export const OwnerOrganizationPage: React.FC = () => {
                         value={inviteEmail}
                         onChange={(e) => setInviteEmail(e.target.value)}
                         placeholder="manager@example.com"
-                        className="w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60 sm:text-body-1"
+                        className="w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-caption text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 disabled:opacity-60"
                       />
                     </div>
                   </div>
                 </div>
 
                 {inviteError ? (
-                  <div className="pb-4">
+                  <div className="pb-3">
                     <InlineError id="invite-staff-error" message={inviteError} />
                   </div>
                 ) : null}
 
-                <div className="flex items-center justify-end border-t border-border-subtle/75 pt-5">
+                <div className="flex items-center justify-end border-t border-border-subtle/75 pt-3.5">
                   <button
                     type="submit"
                     disabled={sendingInvite}
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-olive px-6 py-2.5 text-body-2 font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full bg-olive px-4 py-1.5 text-caption font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-60"
                   >
-                    <Send className="h-4 w-4" weight="duotone" aria-hidden="true" />
+                    <Send className="h-3.5 w-3.5" weight="duotone" aria-hidden="true" />
                     <span>{sendingInvite ? 'Sending…' : 'Send invite'}</span>
                   </button>
                 </div>
               </form>
 
             {latestCreatedInvite ? (
-              <div className="mt-5 rounded-2xl border border-status-success-border bg-status-success-bg/70 p-4 sm:p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-start gap-2.5">
+              <div className="mt-3.5 rounded-2xl border border-status-success-border bg-status-success-bg/70 p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-start gap-2">
                     <CheckCircle2
-                      className="mt-0.5 h-5 w-5 shrink-0 text-status-success-fg"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-status-success-fg"
                       weight="duotone"
                       aria-hidden="true"
                     />
                     <div className="min-w-0">
-                      <p className="text-body-2 font-semibold text-status-success-fg">
+                      <p className="text-caption font-semibold text-status-success-fg">
                         Invite link ready for {latestCreatedInvite.email}
                       </p>
-                      <p className="mt-0.5 text-caption text-earth/70">
+                      <p className="mt-0.5 text-micro text-earth/70">
                         Single-use link · valid until{' '}
                         {formatAccraDateTime(latestCreatedInvite.expiresAt)}
                       </p>
@@ -684,32 +684,32 @@ export const OwnerOrganizationPage: React.FC = () => {
                     type="button"
                     onClick={() => setLatestCreatedInvite(null)}
                     aria-label="Dismiss invite link"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-earth/60 transition-colors hover:bg-surface-card hover:text-earth"
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-earth/60 transition-colors hover:bg-surface-card hover:text-earth"
                   >
-                    <X className="h-4 w-4" aria-hidden="true" />
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
 
-                <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
                   <input
                     type="text"
                     readOnly
                     aria-label="Invite acceptance URL"
                     value={`${window.location.origin}/owner/invitations/${latestCreatedInvite.acceptToken}`}
                     onFocus={(e) => e.currentTarget.select()}
-                    className="min-w-0 flex-1 rounded-xl border border-border-subtle bg-surface-card px-3.5 py-2 font-mono text-caption text-earth focus:border-status-info-border focus:outline-none"
+                    className="min-w-0 flex-1 rounded-xl border border-border-subtle bg-surface-card px-3 py-1.5 font-mono text-micro text-earth focus:border-status-info-border focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => handleCopyInviteLink(latestCreatedInvite.acceptToken)}
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-olive px-4 py-2 text-caption font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover"
+                    className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full bg-olive px-3.5 py-1.5 text-micro font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover"
                   >
                     {copiedLink ? (
-                      <Check className="h-4 w-4" aria-hidden="true" />
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     ) : (
-                      <Copy className="h-4 w-4" aria-hidden="true" />
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
-                    <span>{copiedLink ? 'Copied' : 'Copy link'}</span>
+                    <span>{copiedLink ? 'Copied' : 'Copy'}</span>
                   </button>
                 </div>
               </div>
@@ -720,25 +720,25 @@ export const OwnerOrganizationPage: React.FC = () => {
       {/* Section 3: Team Members */}
       <section
         aria-labelledby="team-members-heading"
-        className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8"
+        className="rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:p-5"
       >
-        <div className="flex items-center gap-2.5">
-          <UsersThree className="h-5 w-5 text-olive" weight="duotone" aria-hidden="true" />
+        <div className="flex items-center gap-2">
+          <UsersThree className="h-4 w-4 text-olive" weight="duotone" aria-hidden="true" />
           <h2
             id="team-members-heading"
-            className="font-display text-heading-5 font-bold text-earth sm:text-heading-4"
+            className="font-display text-body-1 font-bold text-earth"
           >
             Team Members ({members.length})
           </h2>
         </div>
 
-        <div className="mt-4 space-y-3">
+        <div className="mt-3 space-y-2">
           {members.map((member) => {
             const isEditing = editingMemberId === member.userId;
             return (
               <div
                 key={member.membershipId}
-                className="rounded-2xl border border-border-subtle bg-canvas p-4"
+                className="rounded-xl border border-border-subtle bg-canvas px-3.5 py-2.5"
               >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0 space-y-1">
@@ -845,28 +845,28 @@ export const OwnerOrganizationPage: React.FC = () => {
       <PermissionGate requiredPermissions={['org.staff.manage']}>
         <section
           aria-labelledby="invitations-heading"
-          className="rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-8"
+          className="rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:p-5"
         >
-          <div className="flex items-center gap-2.5">
-            <Inbox className="h-5 w-5 text-olive" weight="duotone" aria-hidden="true" />
+          <div className="flex items-center gap-2">
+            <Inbox className="h-4 w-4 text-olive" weight="duotone" aria-hidden="true" />
             <h2
               id="invitations-heading"
-              className="font-display text-heading-5 font-bold text-earth sm:text-heading-4"
+              className="font-display text-body-1 font-bold text-earth"
             >
               Pending Invites ({invitations.length})
             </h2>
           </div>
 
           {invitations.length === 0 ? (
-            <p className="mt-3 text-body-2 text-earth/60">No pending invites.</p>
+            <p className="mt-2 text-caption text-earth/60">No pending invites.</p>
           ) : (
-            <div className="mt-4 space-y-3">
+            <div className="mt-3 space-y-2">
               {invitations.map((inv) => {
                 const badge = invitationBadge(inv.status);
                 return (
                   <div
                     key={inv.id}
-                    className="flex flex-col gap-2 rounded-2xl border border-border-subtle bg-canvas p-4 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2 rounded-xl border border-border-subtle bg-canvas px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">

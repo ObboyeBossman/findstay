@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Building2,
+  CalendarCheck2,
   Check,
   CheckCircle2,
   ExternalLink,
@@ -23,10 +24,12 @@ import { InlineError, useToast } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from './AuthContext';
+import { GuestBookingHistorySection } from './GuestBookingHistorySection';
 import type { PlatformRole, Profile } from './types';
 
 type ProfileTab =
   | 'profile'
+  | 'bookings'
   | 'notifications'
   | 'organisation'
   | 'security'
@@ -41,6 +44,7 @@ const RESET_COOLDOWN_SECONDS = 60;
 
 const SETTINGS_NAV: ReadonlyArray<{ id: ProfileTab; label: string; icon: LucideIcon }> = [
   { id: 'profile', label: 'Account', icon: User },
+  { id: 'bookings', label: 'Bookings', icon: CalendarCheck2 },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'organisation', label: 'Business', icon: Building2 },
   { id: 'security', label: 'Security', icon: KeyRound },
@@ -78,7 +82,13 @@ function getInitials(name: string): string {
 }
 
 function normalizeTabParam(raw: string | null): ProfileTab {
-  if (raw === 'notifications' || raw === 'organisation' || raw === 'security' || raw === 'privacy') {
+  if (
+    raw === 'bookings' ||
+    raw === 'notifications' ||
+    raw === 'organisation' ||
+    raw === 'security' ||
+    raw === 'privacy'
+  ) {
     return raw;
   }
   return 'profile';
@@ -477,7 +487,7 @@ export const ProfilePage: React.FC = () => {
   };
 
   const inputClass =
-    'w-full rounded-xl border border-border-subtle bg-canvas px-4 py-3 text-body-2 text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25 sm:text-body-1';
+    'w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-caption text-earth placeholder:text-earth/45 focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25';
 
   const activeNavEntry = SETTINGS_NAV.find((item) => item.id === activeTab) ?? SETTINGS_NAV[0];
   const ActiveNavIcon = activeNavEntry.icon;
@@ -493,15 +503,15 @@ export const ProfilePage: React.FC = () => {
         onChange={handlePhotoSelect}
       />
 
-      <div className="overflow-hidden rounded-3xl border border-border-subtle bg-surface-card shadow-md">
+      <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface-card shadow-sm">
         <div className={inPortalShell ? 'block' : 'grid grid-cols-1 lg:grid-cols-12'}>
           {/* Left Secondary Settings Rail (only when standalone outside PortalShell) */}
           {!inPortalShell ? (
             <aside
               aria-label="Settings sections"
-              className="border-b border-border-subtle bg-ivory/75 p-4 sm:p-5 lg:col-span-3 lg:border-b-0 lg:border-r"
+              className="border-b border-border-subtle bg-ivory/75 p-3.5 sm:p-4 lg:col-span-3 lg:border-b-0 lg:border-r"
             >
-              <h1 className="px-3 pb-3 font-display text-heading-5 font-semibold tracking-tight text-earth">
+              <h1 className="px-2.5 pb-2 font-display text-body-1 font-semibold tracking-tight text-earth">
                 Settings
               </h1>
 
@@ -556,12 +566,12 @@ export const ProfilePage: React.FC = () => {
           ) : null}
 
           {/* Right Account / Settings Pane */}
-          <div className={`min-w-0 bg-surface-card p-6 sm:p-8 ${inPortalShell ? '' : 'lg:col-span-9'}`}>
+          <div className={`min-w-0 bg-surface-card p-4 sm:p-5 ${inPortalShell ? '' : 'lg:col-span-9'}`}>
             {/* Clean Top Header Bar */}
-            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle/75 pb-4">
-              <div className="flex items-center gap-2.5">
-                <ActiveNavIcon className="h-5 w-5 text-olive" weight="duotone" aria-hidden="true" />
-                <h2 className="font-display text-heading-5 font-bold text-earth sm:text-heading-4">
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle/75 pb-3">
+              <div className="flex items-center gap-2">
+                <ActiveNavIcon className="h-4 w-4 text-olive" weight="duotone" aria-hidden="true" />
+                <h2 className="font-display text-body-1 font-bold text-earth sm:text-heading-5">
                   {activeNavEntry.label}
                 </h2>
               </div>
@@ -580,43 +590,43 @@ export const ProfilePage: React.FC = () => {
             </header>
 
             {activeTab === 'profile' ? (
-              <form onSubmit={handleSaveProfile} className="mt-2">
+              <form onSubmit={handleSaveProfile} className="mt-1">
                 <div className="divide-y divide-border-subtle/75">
                   {/* Profile Picture Row */}
-                  <div className="grid grid-cols-1 gap-3 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                  <div className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                     <div className="sm:col-span-4">
-                      <span className="block text-body-2 font-semibold text-earth">
+                      <span className="block text-caption font-semibold text-earth">
                         Profile Picture
                       </span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-4 sm:col-span-8">
+                    <div className="flex flex-wrap items-center gap-3 sm:col-span-8">
                       {avatarUrl ? (
                         <img
                           src={avatarUrl}
                           alt={trimmedFullName}
-                          className="h-16 w-16 shrink-0 rounded-full border border-border-subtle object-cover shadow-sm"
+                          className="h-11 w-11 shrink-0 rounded-full border border-border-subtle object-cover shadow-sm"
                         />
                       ) : (
-                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-olive font-display text-body-1 font-bold text-on-brand shadow-sm">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-olive font-display text-caption font-bold text-on-brand shadow-sm">
                           {getInitials(trimmedFullName)}
                         </div>
                       )}
-                      <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-surface-hover"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3 py-1.5 text-micro font-semibold text-earth shadow-sm transition-colors hover:bg-surface-hover"
                         >
-                          <Upload className="h-4 w-4" aria-hidden="true" />
+                          <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Upload</span>
                         </button>
                         <button
                           type="button"
                           disabled={!avatarUrl}
                           onClick={handleRemovePhoto}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-4 py-2 text-caption font-semibold text-earth/80 transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3 py-1.5 text-micro font-semibold text-earth/80 transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
                         >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Remove</span>
                         </button>
                       </div>
@@ -624,11 +634,11 @@ export const ProfilePage: React.FC = () => {
                   </div>
 
                   {/* Full Name Row */}
-                  <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                  <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                     <div className="sm:col-span-4">
                       <label
                         htmlFor="account-full-name"
-                        className="block text-body-2 font-semibold text-earth"
+                        className="block text-caption font-semibold text-earth"
                       >
                         Full Name <span className="text-status-error-fg">*</span>
                       </label>
@@ -652,31 +662,31 @@ export const ProfilePage: React.FC = () => {
                   </div>
 
                   {/* Email Row */}
-                  <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                  <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                     <div className="sm:col-span-4">
-                      <span className="block text-body-2 font-semibold text-earth">
+                      <span className="block text-caption font-semibold text-earth">
                         Email Address
                       </span>
                     </div>
                     <div className="sm:col-span-8">
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-ivory/70 px-4 py-3">
-                        <span className="min-w-0 truncate font-mono text-body-2 text-earth sm:text-body-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-ivory/70 px-3 py-2">
+                        <span className="min-w-0 truncate font-mono text-caption text-earth">
                           {activeEmail}
                         </span>
                         <div className="flex shrink-0 items-center gap-1.5">
                           <StatusBadge variant="success" label="Verified" icon={CheckCircle2} />
-                          <Lock className="h-4 w-4 text-earth/45" aria-hidden="true" />
+                          <Lock className="h-3.5 w-3.5 text-earth/45" aria-hidden="true" />
                         </div>
                       </div>
                     </div>
                   </div>
 
                   {/* Ghana Phone Number Row */}
-                  <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                  <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                     <div className="sm:col-span-4">
                       <label
                         htmlFor="account-phone"
-                        className="block text-body-2 font-semibold text-earth"
+                        className="block text-caption font-semibold text-earth"
                       >
                         Phone Number
                       </label>
@@ -700,11 +710,11 @@ export const ProfilePage: React.FC = () => {
                   </div>
 
                   {/* Preferred Language Row */}
-                  <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                  <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                     <div className="sm:col-span-4">
                       <label
                         htmlFor="account-language"
-                        className="block text-body-2 font-semibold text-earth"
+                        className="block text-caption font-semibold text-earth"
                       >
                         Preferred Language
                       </label>
@@ -723,27 +733,27 @@ export const ProfilePage: React.FC = () => {
                   </div>
 
                   {/* Currency & Region Row */}
-                  <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                  <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                     <div className="sm:col-span-4">
-                      <span className="block text-body-2 font-semibold text-earth">
+                      <span className="block text-caption font-semibold text-earth">
                         Currency &amp; Region
                       </span>
                     </div>
                     <div className="sm:col-span-8">
-                      <div className="flex items-center justify-between rounded-xl border border-border-subtle bg-ivory/70 px-4 py-3 text-body-2 text-earth sm:text-body-1">
+                      <div className="flex items-center justify-between rounded-xl border border-border-subtle bg-ivory/70 px-3 py-2 text-caption text-earth">
                         <span>Ghana Cedis (GH₵)</span>
-                        <span className="text-caption font-medium text-earth/60">Africa/Accra</span>
+                        <span className="text-micro font-medium text-earth/60">Africa/Accra</span>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-3 border-t border-border-subtle/75 pt-5">
+                <div className="flex items-center justify-end gap-2 border-t border-border-subtle/75 pt-3.5">
                   <button
                     type="button"
                     disabled={saving}
                     onClick={syncFormFromContext}
-                    className="inline-flex items-center justify-center rounded-full border border-border-subtle bg-canvas px-5 py-2.5 text-body-2 font-medium text-earth transition-colors hover:bg-surface-hover disabled:opacity-50"
+                    className="inline-flex items-center justify-center rounded-full border border-border-subtle bg-canvas px-3.5 py-1.5 text-caption font-medium text-earth transition-colors hover:bg-surface-hover disabled:opacity-50"
                   >
                     Cancel
                   </button>
@@ -751,68 +761,68 @@ export const ProfilePage: React.FC = () => {
                     type="submit"
                     disabled={saving}
                     aria-busy={saving}
-                    className="inline-flex items-center justify-center rounded-full bg-olive px-6 py-2.5 text-body-2 font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
+                    className="inline-flex items-center justify-center rounded-full bg-olive px-4 py-1.5 text-caption font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
                   >
-                    {saving ? 'Saving…' : 'Save changes'}
+                    {saving ? 'Saving…' : 'Save'}
                   </button>
                 </div>
               </form>
             ) : null}
 
             {activeTab === 'notifications' ? (
-              <section className="mt-2 divide-y divide-border-subtle/75">
-                <div className="flex items-center justify-between gap-4 py-5">
-                  <span className="text-body-2 font-semibold text-earth">Email Notifications</span>
+              <section className="mt-1 divide-y divide-border-subtle/75">
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <span className="text-caption font-semibold text-earth">Email Notifications</span>
                   <input
                     type="checkbox"
                     aria-label="Email Notifications"
                     checked={emailAlerts}
                     onChange={(e) => setEmailAlerts(e.target.checked)}
-                    className="h-5 w-5 shrink-0 rounded border-border-subtle accent-olive"
+                    className="h-4 w-4 shrink-0 rounded border-border-subtle accent-olive"
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-4 py-5">
-                  <span className="text-body-2 font-semibold text-earth">SMS Check-In Alerts</span>
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <span className="text-caption font-semibold text-earth">SMS Check-In Alerts</span>
                   <input
                     type="checkbox"
                     aria-label="SMS Check-In Alerts"
                     checked={smsAlerts}
                     onChange={(e) => setSmsAlerts(e.target.checked)}
-                    className="h-5 w-5 shrink-0 rounded border-border-subtle accent-olive"
+                    className="h-4 w-4 shrink-0 rounded border-border-subtle accent-olive"
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-4 py-5">
-                  <span className="text-body-2 font-semibold text-earth">In-App Inbox Alerts</span>
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <span className="text-caption font-semibold text-earth">In-App Inbox Alerts</span>
                   <input
                     type="checkbox"
                     aria-label="In-App Inbox Alerts"
                     checked={inAppAlerts}
                     onChange={(e) => setInAppAlerts(e.target.checked)}
-                    className="h-5 w-5 shrink-0 rounded border-border-subtle accent-olive"
+                    className="h-4 w-4 shrink-0 rounded border-border-subtle accent-olive"
                   />
                 </div>
               </section>
             ) : null}
 
             {activeTab === 'organisation' ? (
-              <section className="mt-2 divide-y divide-border-subtle/75">
-                <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+              <section className="mt-1 divide-y divide-border-subtle/75">
+                <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                   <div className="sm:col-span-4">
-                    <span className="block text-body-2 font-semibold text-earth">
+                    <span className="block text-caption font-semibold text-earth">
                       Active Business
                     </span>
                   </div>
                   <div className="sm:col-span-8">
-                    <span className="text-body-1 font-semibold text-earth">{orgName}</span>
+                    <span className="text-body-2 font-semibold text-earth">{orgName}</span>
                   </div>
                 </div>
 
                 {canUpgradeToOwner ? (
-                  <div className="grid grid-cols-1 gap-3 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                  <div className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                     <div className="sm:col-span-4">
-                      <span className="block text-body-2 font-semibold text-earth">
+                      <span className="block text-caption font-semibold text-earth">
                         Owner Access
                       </span>
                     </div>
@@ -822,40 +832,40 @@ export const ProfilePage: React.FC = () => {
                         disabled={upgradingToOwner}
                         aria-busy={upgradingToOwner}
                         onClick={() => void handleBecomeOwner()}
-                        className="inline-flex items-center gap-2 rounded-full bg-status-info-fg px-5 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90 disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-status-info-fg px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90 disabled:opacity-50"
                       >
-                        <Building2 className="h-4 w-4" aria-hidden="true" />
+                        <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{upgradingToOwner ? 'Activating…' : 'Become an owner'}</span>
                       </button>
                     </div>
                   </div>
                 ) : null}
 
-                <div className="grid grid-cols-1 gap-3 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                <div className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                   <div className="sm:col-span-4">
-                    <span className="block text-body-2 font-semibold text-earth">Shortcuts</span>
+                    <span className="block text-caption font-semibold text-earth">Shortcuts</span>
                   </div>
-                  <div className="flex flex-wrap gap-2.5 sm:col-span-8">
+                  <div className="flex flex-wrap gap-2 sm:col-span-8">
                     <Link
                       to="/"
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-4 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3 py-1.5 text-micro font-semibold text-earth transition-colors hover:bg-surface-hover"
                     >
                       <span>Marketplace</span>
-                      <ExternalLink className="h-4 w-4 text-earth/60" aria-hidden="true" />
+                      <ExternalLink className="h-3.5 w-3.5 text-earth/60" aria-hidden="true" />
                     </Link>
                     {isOwnerOrStaff ? (
                       <Link
                         to="/owner/org"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-4 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3 py-1.5 text-micro font-semibold text-earth transition-colors hover:bg-surface-hover"
                       >
                         <span>My Business</span>
-                        <ExternalLink className="h-4 w-4 text-earth/60" aria-hidden="true" />
+                        <ExternalLink className="h-3.5 w-3.5 text-earth/60" aria-hidden="true" />
                       </Link>
                     ) : null}
                     {isAdmin ? (
                       <Link
                         to="/admin"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-4 py-2 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3 py-1.5 text-micro font-semibold text-earth transition-colors hover:bg-surface-hover"
                       >
                         <span>Admin</span>
                         <ExternalLink className="h-4 w-4 text-earth/60" aria-hidden="true" />
@@ -867,28 +877,28 @@ export const ProfilePage: React.FC = () => {
             ) : null}
 
             {activeTab === 'security' ? (
-              <section className="mt-2 space-y-5">
+              <section className="mt-1 space-y-3.5">
                 {resetError ? (
-                  <div className="pt-3">
+                  <div className="pt-2">
                     <InlineError id="security-reset-error" message={resetError} />
                   </div>
                 ) : null}
 
                 {resetStage === 'idle' ? (
-                  <div className="grid grid-cols-1 gap-3 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                  <div className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                     <div className="sm:col-span-4">
-                      <span className="block text-body-2 font-semibold text-earth">Password</span>
+                      <span className="block text-caption font-semibold text-earth">Password</span>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-8">
-                      <span className="font-mono text-body-2 text-earth/75">{activeEmail}</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 sm:col-span-8">
+                      <span className="font-mono text-caption text-earth/75">{activeEmail}</span>
                       <button
                         type="button"
                         disabled={resetLoading}
                         onClick={() => void handleSendPasswordReset()}
-                        className="inline-flex items-center gap-2 rounded-full bg-olive px-5 py-2.5 text-body-2 font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-olive px-3.5 py-1.5 text-caption font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
                       >
-                        <KeyRound className="h-4 w-4" aria-hidden="true" />
-                        <span>{resetLoading ? 'Sending code…' : 'Change password'}</span>
+                        <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{resetLoading ? 'Sending…' : 'Change password'}</span>
                       </button>
                     </div>
                   </div>
@@ -897,9 +907,9 @@ export const ProfilePage: React.FC = () => {
                 {resetStage === 'otp' ? (
                   <form
                     onSubmit={handleVerifyResetOtp}
-                    className="mt-4 max-w-md space-y-4 rounded-2xl border border-border-subtle bg-canvas p-5"
+                    className="mt-2 max-w-md space-y-3 rounded-2xl border border-border-subtle bg-canvas p-4"
                   >
-                    <p className="text-body-2 font-semibold text-earth">
+                    <p className="text-caption font-semibold text-earth">
                       Enter 6-digit code sent to {activeEmail}
                     </p>
 
@@ -942,26 +952,26 @@ export const ProfilePage: React.FC = () => {
                             setResetOtpDigits(next);
                             resetOtpRefs.current[Math.min(pasted.length, 5)]?.focus();
                           }}
-                          className="min-h-touch w-full rounded-xl border border-border-subtle bg-surface-card text-center text-body-1 font-semibold text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
+                          className="h-10 w-full rounded-xl border border-border-subtle bg-surface-card text-center text-body-2 font-semibold text-earth focus:border-status-info-border focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
                         />
                       ))}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="submit"
                         disabled={resetLoading || resetOtp.length !== 6}
-                        className="inline-flex items-center justify-center rounded-full bg-olive px-5 py-2.5 text-body-2 font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
+                        className="inline-flex items-center justify-center rounded-full bg-olive px-3.5 py-1.5 text-caption font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
                       >
-                        {resetLoading ? 'Verifying…' : 'Verify code'}
+                        {resetLoading ? 'Verifying…' : 'Verify'}
                       </button>
                       <button
                         type="button"
                         disabled={resetCooldown > 0 || resetLoading}
                         onClick={() => void handleSendPasswordReset()}
-                        className="inline-flex items-center justify-center rounded-full border border-border-subtle bg-surface-card px-4 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover disabled:opacity-50"
+                        className="inline-flex items-center justify-center rounded-full border border-border-subtle bg-surface-card px-3 py-1.5 text-micro font-semibold text-earth transition-colors hover:bg-surface-hover disabled:opacity-50"
                       >
-                        {resetCooldown > 0 ? `Resend (${resetCooldown}s)` : 'Resend code'}
+                        {resetCooldown > 0 ? `Resend (${resetCooldown}s)` : 'Resend'}
                       </button>
                       <button
                         type="button"
@@ -969,7 +979,7 @@ export const ProfilePage: React.FC = () => {
                           setResetStage('idle');
                           setResetError(null);
                         }}
-                        className="inline-flex items-center justify-center rounded-full px-3 py-2 text-caption font-medium text-earth/70 hover:text-earth"
+                        className="inline-flex items-center justify-center rounded-full px-2.5 py-1.5 text-micro font-medium text-earth/70 hover:text-earth"
                       >
                         Cancel
                       </button>
@@ -978,13 +988,13 @@ export const ProfilePage: React.FC = () => {
                 ) : null}
 
                 {resetStage === 'new-password' ? (
-                  <form onSubmit={handleUpdatePassword} noValidate className="mt-2">
+                  <form onSubmit={handleUpdatePassword} noValidate className="mt-1">
                     <div className="divide-y divide-border-subtle/75">
-                      <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                      <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                         <div className="sm:col-span-4">
                           <label
                             htmlFor="security-new-password"
-                            className="block text-body-2 font-semibold text-earth"
+                            className="block text-caption font-semibold text-earth"
                           >
                             New Password
                           </label>
@@ -1001,13 +1011,13 @@ export const ProfilePage: React.FC = () => {
                               onChange={(e) => setNewPassword(e.target.value)}
                               placeholder="Enter new password"
                               aria-invalid={passwordErrors.password ? 'true' : undefined}
-                              className={`${inputClass} pr-11`}
+                              className={`${inputClass} pr-10`}
                             />
                             <button
                               type="button"
                               onClick={() => setShowNewPassword((v) => !v)}
                               aria-label={showNewPassword ? 'Hide password' : 'Show password'}
-                              className="absolute right-1.5 top-1/2 inline-flex min-h-touch min-w-touch -translate-y-1/2 items-center justify-center rounded-lg text-earth/60 hover:text-earth"
+                              className="absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-earth/60 hover:text-earth"
                             >
                               {showNewPassword ? (
                                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -1023,11 +1033,11 @@ export const ProfilePage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                      <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                         <div className="sm:col-span-4">
                           <label
                             htmlFor="security-confirm-password"
-                            className="block text-body-2 font-semibold text-earth"
+                            className="block text-caption font-semibold text-earth"
                           >
                             Confirm Password
                           </label>
@@ -1053,7 +1063,7 @@ export const ProfilePage: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end gap-3 border-t border-border-subtle/75 pt-5">
+                    <div className="flex items-center justify-end gap-2 border-t border-border-subtle/75 pt-3.5">
                       <button
                         type="button"
                         disabled={resetLoading}
@@ -1063,16 +1073,16 @@ export const ProfilePage: React.FC = () => {
                           setConfirmNewPassword('');
                           setPasswordErrors({});
                         }}
-                        className="inline-flex items-center justify-center rounded-full border border-border-subtle bg-canvas px-5 py-2.5 text-body-2 font-medium text-earth hover:bg-surface-hover"
+                        className="inline-flex items-center justify-center rounded-full border border-border-subtle bg-canvas px-3.5 py-1.5 text-caption font-medium text-earth hover:bg-surface-hover"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
                         disabled={resetLoading}
-                        className="inline-flex items-center justify-center rounded-full bg-olive px-6 py-2.5 text-body-2 font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
+                        className="inline-flex items-center justify-center rounded-full bg-olive px-4 py-1.5 text-caption font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-50"
                       >
-                        {resetLoading ? 'Updating…' : 'Update password'}
+                        {resetLoading ? 'Updating…' : 'Update'}
                       </button>
                     </div>
                   </form>
@@ -1080,43 +1090,47 @@ export const ProfilePage: React.FC = () => {
               </section>
             ) : null}
 
+            {activeTab === 'bookings' ? (
+              <GuestBookingHistorySection accessToken={session?.access_token} />
+            ) : null}
+
             {activeTab === 'privacy' ? (
-              <section className="mt-2 divide-y divide-border-subtle/75">
-                <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+              <section className="mt-1 divide-y divide-border-subtle/75">
+                <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                   <div className="sm:col-span-4">
-                    <span className="block text-body-2 font-semibold text-earth">Consent</span>
+                    <span className="block text-caption font-semibold text-earth">Consent</span>
                   </div>
-                  <div className="flex items-center gap-2 text-body-2 text-earth sm:col-span-8">
-                    <Check className="h-4 w-4 text-status-success-fg" aria-hidden="true" />
+                  <div className="flex items-center gap-2 text-caption text-earth sm:col-span-8">
+                    <Check className="h-3.5 w-3.5 text-status-success-fg" aria-hidden="true" />
                     <span>Policy Version 1.0 Accepted (Act 843)</span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                   <div className="sm:col-span-4">
-                    <span className="block text-body-2 font-semibold text-earth">
+                    <span className="block text-caption font-semibold text-earth">
                       Data Residency
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 text-body-2 text-earth sm:col-span-8">
-                    <Globe className="h-4 w-4 text-status-info-fg" aria-hidden="true" />
+                  <div className="flex items-center gap-2 text-caption text-earth sm:col-span-8">
+                    <Globe className="h-3.5 w-3.5 text-status-info-fg" aria-hidden="true" />
                     <span>Africa/Accra</span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-center sm:gap-6">
+                <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
                   <div className="sm:col-span-4">
-                    <span className="block text-body-2 font-semibold text-earth">
+                    <span className="block text-caption font-semibold text-earth">
                       Privacy Notice
                     </span>
                   </div>
                   <div className="sm:col-span-8">
                     <Link
                       to="/privacy"
-                      className="inline-flex items-center gap-1.5 text-body-2 font-semibold text-status-info-fg hover:underline"
+                      className="inline-flex items-center gap-1.5 text-caption font-semibold text-status-info-fg hover:underline"
                     >
                       <span>Read FindStay Privacy Notice</span>
-                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                   </div>
                 </div>

@@ -4,7 +4,6 @@ import { shortAccommodationTypeLabel } from '../features/listing/filters';
 import type { PublicListingProjection } from '../features/listing/types';
 import { resolveMediaUrl } from '../features/media';
 import {
-  BadgeCheck,
   BedDouble,
   Building2,
   Heart,
@@ -52,8 +51,8 @@ export const StayCard: React.FC<StayCardProps> = ({ stay, isSaved, onToggleSaved
       to={`/properties/${stay.propertyId}`}
       className="group block focus-visible:outline-none"
     >
-      <article className="rounded-3xl border border-border-subtle bg-surface-card p-2 shadow-sm transition-all hover:border-border-subtle hover:shadow-md">
-        <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-surface-muted">
+      <article className="rounded-2xl border border-border-subtle bg-surface-card p-1.5 shadow-sm transition-all hover:border-border-subtle hover:shadow-md sm:rounded-3xl sm:p-2">
+        <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-surface-muted sm:rounded-2xl">
           {coverUrl && !imageBroken ? (
             <img
               src={coverUrl}
@@ -70,18 +69,11 @@ export const StayCard: React.FC<StayCardProps> = ({ stay, isSaved, onToggleSaved
             </div>
           )}
 
-          {stay.ownerVerified ? (
-            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card/95 px-2.5 py-0.5 text-micro font-semibold text-earth shadow-sm backdrop-blur">
-              <BadgeCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>Verified</span>
-            </span>
-          ) : null}
-
           <button
             type="button"
             onClick={(e) => onToggleSaved(stay, e)}
             aria-label={isSaved ? `Remove ${stay.name} from wishlists` : `Save ${stay.name}`}
-            className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full border border-border-subtle bg-surface-card/95 text-earth shadow-sm backdrop-blur transition-colors hover:border-border-subtle hover:bg-surface-card"
+            className="absolute right-1.5 top-1.5 inline-flex h-7 w-7 items-center justify-center rounded-full border border-border-subtle bg-surface-card/95 text-earth shadow-sm backdrop-blur transition-colors hover:border-border-subtle hover:bg-surface-card sm:right-2 sm:top-2"
           >
             <Heart
               className={`h-3.5 w-3.5 ${isSaved ? 'fill-earth text-earth' : ''}`}
@@ -90,23 +82,26 @@ export const StayCard: React.FC<StayCardProps> = ({ stay, isSaved, onToggleSaved
           </button>
         </div>
 
-        <div className="px-1 pb-0.5 pt-2">
-          <div className="flex items-baseline justify-between gap-1.5">
+        <div className="px-1 pb-0.5 pt-1.5 sm:pt-2">
+          <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-1.5">
             <h3 className="truncate font-display text-caption font-semibold text-earth group-hover:underline">
               {stay.name}
             </h3>
-            <p className="shrink-0 font-display text-caption font-bold text-earth">
+            <p className="shrink-0 truncate font-display text-micro font-semibold text-earth/85 sm:text-caption sm:font-bold sm:text-earth">
               {formatCompactGhs(stay.fromPricePesewas)}
-              <span className="text-micro font-medium text-earth/75">/nt</span>
+              <span className="font-normal text-earth/75 sm:text-micro sm:font-medium">/nt</span>
+              <span className="font-normal text-earth/70 sm:hidden">
+                {' '}· {stay.areaName || stay.town}
+              </span>
             </p>
           </div>
 
-          <p className="mt-0.5 truncate text-micro text-earth/80">
+          <p className="mt-0.5 hidden truncate text-micro text-earth/80 sm:block">
             {stay.areaName ? `${stay.areaName}, ${stay.town}` : stay.town}
             {stay.description ? ` · ${stay.description}` : ''}
           </p>
 
-          <div className="mt-1.5 flex items-center justify-between gap-1 border-t border-border-subtle/70 pt-1.5 text-micro font-medium text-earth/90">
+          <div className="mt-1.5 hidden items-center justify-between gap-1 border-t border-border-subtle/70 pt-1.5 text-micro font-medium text-earth/90 sm:flex">
             <span className="inline-flex min-w-0 items-center gap-1 truncate">
               <BedDouble className="h-3 w-3 shrink-0 text-earth/75" aria-hidden="true" />
               <span className="truncate">

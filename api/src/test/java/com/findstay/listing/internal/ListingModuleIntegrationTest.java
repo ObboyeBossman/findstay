@@ -509,6 +509,49 @@ class ListingModuleIntegrationTest extends AbstractIntegrationTest {
         return new UploadedPhoto(assetId, documentId);
     }
 
+    @Test
+    void userWishlistPersistsAddListAndRemoveAcrossSessions() throws Exception {
+        UUID guestId = UUID.randomUUID();
+        seedUser(guestId, "wishlist-guest@findstay.gh", "GUEST");
+
+        // Unauthenticated requests are rejected
+        mockMvc.perform(get("/api/v1/wishlists"))
+                .andExpect(status().isUnauthorized());
+
+        // Pick an active public listing from V1_20 seed (or insert one if none)
+        UUID activePropertyId = jdbc.queryForObject(
+                "SELECT property_id FROM listing.public_listing WHERE status = 'ACTIVE' LIMIT 1",
+                UUID.class
+        );
+        assertThat(activePropertyId).isNotNull();
+
+        // Add stay to wishlist (idempotent PUT)
+        mockMvc.perform(put("/api/v1/wishlists/{propertyId}", activePropertyId)
+                        .with(jwt().jwt(j -> j.subject(guestId.toString()))))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(put("/api/v1/wishlists/{propertyId}", activePropertyId)
+                        .with(jwt().jwt(j -> j.subject(guestId.toString()))))
+                .andExpect(status().isNoContent());
+
+        // Fetch wishlist after refresh / re-login -> stay is present
+        mockMvc.perform(get("/api/v1/wishlists")
+                        .with(jwt().jwt(j -> j.subject(guestId.toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].propertyId").value(activePropertyId.toString()));
+
+        // Remove stay -> wishlist is empty again
+        mockMvc.perform(delete("/api/v1/wishlists/{propertyId}", activePropertyId)
+                        .with(jwt().jwt(j -> j.subject(guestId.toString()))))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/wishlists")
+                        .with(jwt().jwt(j -> j.subject(guestId.toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
     private void seedUser(UUID userId, String email, String roleCode) {
         UUID roleId = jdbc.queryForObject(
                 "SELECT id FROM identity.role WHERE code = ?",

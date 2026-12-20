@@ -4,15 +4,13 @@ import { ArrowLeft, Building2, X } from '../components/icons';
 import { StayGridSkeleton } from '../components/PortalShimmers';
 import { useRouteLoadingGate } from '../components/routeLoaderStore';
 import { StayCard } from '../components/StayCard';
-import { InlineError, useToast } from '../components/ui';
+import { InlineError } from '../components/ui';
+import { useWishlist } from '../features/listing/useWishlist';
 import { readCache, writeCache } from '../lib/resourceCache';
 import {
   fetchPublicProperties,
   filterPublicListings,
-  readSavedStayIds,
-  SAVED_STAYS_EVENT,
   shortAccommodationTypeLabel,
-  writeSavedStayIds,
   type PublicListingProjection,
 } from '../features/listing';
 
@@ -31,7 +29,7 @@ function normalizePlaceParam(raw: string | undefined): string {
 export const AllStaysPage: React.FC = () => {
   const { place } = useParams<{ place?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { showToast } = useToast();
+  const { savedIds, toggleSaved } = useWishlist();
 
   const publicAllKey = 'public:listings:all';
   const initialCached = readCache<PublicListingProjection[]>(publicAllKey);
@@ -39,15 +37,8 @@ export const AllStaysPage: React.FC = () => {
   const [listings, setListings] = useState<PublicListingProjection[]>(() => initialCached ?? []);
   const [loading, setLoading] = useState(!initialCached);
   const [error, setError] = useState<string | null>(null);
-  const [savedIds, setSavedIds] = useState<Record<string, boolean>>(() => readSavedStayIds());
 
   useRouteLoadingGate(loading);
-
-  useEffect(() => {
-    const syncSaved = () => setSavedIds(readSavedStayIds());
-    window.addEventListener(SAVED_STAYS_EVENT, syncSaved);
-    return () => window.removeEventListener(SAVED_STAYS_EVENT, syncSaved);
-  }, []);
 
   useEffect(() => {
     const cached = readCache<PublicListingProjection[]>(publicAllKey);
@@ -99,22 +90,6 @@ export const AllStaysPage: React.FC = () => {
       }),
     [listings, selectedPlace, selectedType, maxPesewas, savedOnly, savedIds, searchQuery],
   );
-
-  const toggleSaved = (listing: PublicListingProjection, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setSavedIds((prev) => {
-      const next = !prev[listing.propertyId];
-      const updated = { ...prev, [listing.propertyId]: next };
-      writeSavedStayIds(updated);
-      showToast({
-        variant: 'info',
-        title: next ? 'Saved to wishlists' : 'Removed from wishlists',
-        message: listing.name,
-      });
-      return updated;
-    });
-  };
 
   return (
     <div className="fs-warm-section min-h-screen w-full text-earth">
@@ -204,7 +179,7 @@ export const AllStaysPage: React.FC = () => {
         {loading ? (
           <StayGridSkeleton cards={8} />
         ) : filtered.length === 0 ? (
-          <div className="mx-auto flex max-w-sm flex-col items-center rounded-3xl border border-border-subtle bg-surface-card p-8 text-center shadow-sm">
+          <div className="mx-auto flex max-w-sm flex-col items-center px-4 py-8 text-center">
             <Building2 className="mb-2 h-6 w-6 text-earth/70" aria-hidden="true" />
             <h2 className="font-display text-body-1 font-bold text-earth">
               No matching accommodations
@@ -220,7 +195,7 @@ export const AllStaysPage: React.FC = () => {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {filtered.map((stay) => (
               <StayCard
                 key={stay.propertyId}

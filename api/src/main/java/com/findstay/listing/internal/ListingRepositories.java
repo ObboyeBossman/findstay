@@ -56,7 +56,14 @@ interface RatePlanRepository extends JpaRepository<RatePlan, UUID> {
 
 interface PublicListingRepository extends JpaRepository<PublicListing, UUID> {
     Optional<PublicListing> findByPropertyId(UUID propertyId);
+    List<PublicListing> findByPropertyIdIn(List<UUID> propertyIds);
     List<PublicListing> findByStatusOrderByPublishedAtDesc(String status);
+}
+
+interface WishlistItemRepository extends JpaRepository<WishlistItem, WishlistItem.WishlistItemId> {
+    List<WishlistItem> findByIdUserIdOrderByCreatedAtDesc(UUID userId);
+    boolean existsByIdUserIdAndIdPropertyId(UUID userId, UUID propertyId);
+    void deleteByIdUserIdAndIdPropertyId(UUID userId, UUID propertyId);
 }
 
 interface ListingStatusHistoryRepository extends JpaRepository<ListingStatusHistory, UUID> {

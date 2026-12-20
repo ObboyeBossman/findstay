@@ -50,7 +50,8 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain filterChain(
             HttpSecurity http,
-            @Value("${findstay.security.require-https:false}") boolean requireHttps) throws Exception {
+            @Value("${findstay.security.require-https:false}") boolean requireHttps,
+            @Value("${springdoc.api-docs.enabled:true}") boolean apiDocsEnabled) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults()) // browser origins for /api/v1 (TA-02) — see CorsConfig
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -64,17 +65,23 @@ public class SecurityConfig {
                         .httpStrictTransportSecurity(hsts -> hsts
                                 .includeSubDomains(true)
                                 .maxAgeInSeconds(31_536_000)))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
-                        .requestMatchers("/api/v1/health").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/lookup").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/invitations/*").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/catalog/reference").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/properties/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/privacy-notice").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/media/local/**").permitAll()
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/media/local/**").permitAll()
-                        .anyRequest().authenticated())
+                .authorizeHttpRequests(auth -> {
+                    auth.requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                            .requestMatchers("/api/v1/health").permitAll()
+                            .requestMatchers(HttpMethod.POST, "/api/v1/auth/lookup").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/v1/invitations/*").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/v1/catalog/reference").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/v1/properties/**").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/v1/privacy-notice").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/v1/media/local/**").permitAll()
+                            .requestMatchers(HttpMethod.PUT, "/api/v1/media/local/**").permitAll()
+                            .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/paystack/**").permitAll();
+                    if (apiDocsEnabled) {
+                        auth.requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
+                                .permitAll();
+                    }
+                    auth.anyRequest().authenticated();
+                })
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()));
         if (requireHttps) {
             http.requiresChannel(channel -> channel.anyRequest().requiresSecure());

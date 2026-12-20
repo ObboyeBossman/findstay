@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
-  ArrowUp,
   Building2,
   ChevronLeft,
   ChevronRight,
@@ -11,18 +10,16 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { StayGridSkeleton } from '../components/PortalShimmers';
 import { useRouteLoadingGate } from '../components/routeLoaderStore';
 import { StayCard } from '../components/StayCard';
-import { InlineError, useToast } from '../components/ui';
+import { InlineError } from '../components/ui';
 import { useAuth, useBecomeHost } from '../features/identity';
+import { useWishlist } from '../features/listing/useWishlist';
 import { readCache, writeCache } from '../lib/resourceCache';
 import { scrollPageToTop } from '../lib/scroll';
 import {
   fetchPublicProperties,
   filterPublicListings,
   formatGhsPesewas,
-  readSavedStayIds,
-  SAVED_STAYS_EVENT,
   shortAccommodationTypeLabel,
-  writeSavedStayIds,
   type PublicListingProjection,
 } from '../features/listing';
 
@@ -40,9 +37,9 @@ const ROW_PAGE_SIZE = 5;
 const ROW_STEP = 3;
 
 export const GuestHomePage: React.FC = () => {
-  const { showToast } = useToast();
   const { session, canAccessOwnerPortal } = useAuth();
   const { becomingHost, startHosting } = useBecomeHost();
+  const { savedIds, toggleSaved } = useWishlist();
   const navigate = useNavigate();
   const { hash } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -57,14 +54,7 @@ export const GuestHomePage: React.FC = () => {
   const [loading, setLoading] = useState(!initialPublicCached);
   const [error, setError] = useState<string | null>(null);
 
-  const [savedIds, setSavedIds] = useState<Record<string, boolean>>(() => readSavedStayIds());
   const [rowOffsets, setRowOffsets] = useState<Record<string, number>>({});
-
-  useEffect(() => {
-    const syncSaved = () => setSavedIds(readSavedStayIds());
-    window.addEventListener(SAVED_STAYS_EVENT, syncSaved);
-    return () => window.removeEventListener(SAVED_STAYS_EVENT, syncSaved);
-  }, []);
 
   useEffect(() => {
     if (hash === '#destinations') {
@@ -138,22 +128,6 @@ export const GuestHomePage: React.FC = () => {
 
   const clearAllFilters = () => {
     setSearchParams({});
-  };
-
-  const toggleSaved = (listing: PublicListingProjection, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setSavedIds((prev) => {
-      const next = !prev[listing.propertyId];
-      const updated = { ...prev, [listing.propertyId]: next };
-      writeSavedStayIds(updated);
-      showToast({
-        variant: 'info',
-        title: next ? 'Saved to wishlists' : 'Removed from wishlists',
-        message: listing.name,
-      });
-      return updated;
-    });
   };
 
   const placeRows = useMemo(() => {
@@ -248,7 +222,7 @@ export const GuestHomePage: React.FC = () => {
             {loading ? (
               <StayGridSkeleton cards={8} />
             ) : filteredListings.length === 0 ? (
-              <div className="mx-auto flex max-w-sm flex-col items-center rounded-3xl border border-border-subtle bg-surface-card p-8 text-center shadow-sm">
+              <div className="mx-auto flex max-w-sm flex-col items-center px-4 py-8 text-center">
                 <Building2 className="mb-2 h-6 w-6 text-earth/70" aria-hidden="true" />
                 <h3 className="font-display text-body-1 font-bold text-earth">
                   {hasActiveFilters ? 'No matching stays' : 'No stays published yet'}
@@ -284,19 +258,18 @@ export const GuestHomePage: React.FC = () => {
                 ) : null}
               </div>
             ) : (
-              <div className="space-y-8">
+              <div className="space-y-6 sm:space-y-8">
                 {placeRows.map((group) => {
                   const maxOffset = Math.max(0, group.items.length - ROW_PAGE_SIZE);
                   const offset = Math.min(rowOffsets[group.place] ?? 0, maxOffset);
                   const canGoPrev = offset > 0;
                   const canGoNext = offset < maxOffset;
-                  const visibleItems = group.items.slice(offset, offset + ROW_PAGE_SIZE);
 
                   return (
                     <section
                       key={group.place}
                       aria-label={`Stays in ${group.place}`}
-                      className="space-y-3"
+                      className="space-y-2.5 sm:space-y-3"
                     >
                       <div className="flex items-center justify-between gap-2 sm:gap-4">
                         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -342,15 +315,24 @@ export const GuestHomePage: React.FC = () => {
                         </Link>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                        {visibleItems.map((stay) => (
-                          <StayCard
-                            key={stay.propertyId}
-                            stay={stay}
-                            isSaved={Boolean(savedIds[stay.propertyId])}
-                            onToggleSaved={toggleSaved}
-                          />
-                        ))}
+                      <div className="fs-no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                        {group.items.map((stay, idx) => {
+                          const inDesktopPage = idx >= offset && idx < offset + ROW_PAGE_SIZE;
+                          return (
+                            <div
+                              key={stay.propertyId}
+                              className={`w-40 shrink-0 snap-start sm:w-auto ${
+                                inDesktopPage ? '' : 'sm:hidden'
+                              }`}
+                            >
+                              <StayCard
+                                stay={stay}
+                                isSaved={Boolean(savedIds[stay.propertyId])}
+                                onToggleSaved={toggleSaved}
+                              />
+                            </div>
+                          );
+                        })}
                       </div>
                     </section>
                   );
@@ -513,14 +495,6 @@ export const GuestHomePage: React.FC = () => {
                   <span>English (GH)</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-bold text-earth">GHS (GH₵)</span>
-                  <button
-                    type="button"
-                    onClick={scrollPageToTop}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-olive px-4 py-1.5 text-caption font-semibold text-on-brand transition-colors hover:bg-olive-hover"
-                  >
-                    <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Back to top</span>
-                  </button>
                 </div>
               </div>
             </footer>

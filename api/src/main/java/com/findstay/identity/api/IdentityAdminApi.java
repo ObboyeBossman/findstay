@@ -1,5 +1,6 @@
 package com.findstay.identity.api;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -17,4 +18,6 @@ public interface IdentityAdminApi {
     AdminUserView suspendUser(UUID userId, UUID adminUserId, String reason);
 
     AdminUserView restoreUser(UUID userId, UUID adminUserId);
+
+    List<AdminUserView> listActiveAdmins();
 }

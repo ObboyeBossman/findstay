@@ -374,9 +374,9 @@ export const AdminReviewsPage: React.FC = () => {
           description="No owner verifications or property listings match this filter right now."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {/* Queue List */}
-          <ul className="space-y-2.5" aria-label="Review items">
+          <ul className="space-y-2" aria-label="Review items">
             {queue.map((item) => {
               const selected =
                 selectedKey?.id === item.id && selectedKey?.kind === item.kind;
@@ -386,33 +386,33 @@ export const AdminReviewsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedKey({ kind: item.kind, id: item.id })}
-                    className={`w-full rounded-3xl border p-5 text-left transition-all ${
+                    className={`w-full rounded-2xl border p-3.5 text-left transition-all ${
                       selected
-                        ? 'border-roadmap-ring bg-status-info-bg/60 shadow-md'
-                        : 'border-border-subtle bg-surface-card shadow-md hover:bg-surface-hover'
+                        ? 'border-roadmap-ring bg-status-info-bg/60 shadow-sm'
+                        : 'border-border-subtle bg-surface-card shadow-sm hover:bg-surface-hover'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 text-micro font-bold uppercase tracking-wide text-olive">
+                      <span className="inline-flex items-center gap-1 text-nano font-bold uppercase tracking-wide text-olive">
                         {item.kind === 'VERIFICATION' ? (
-                          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                          <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                         ) : (
-                          <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Building2 className="h-3 w-3" aria-hidden="true" />
                         )}
                         {item.kind === 'VERIFICATION' ? 'Verification' : 'Listing'}
                       </span>
                       <span
-                        className={`rounded-full border px-2.5 py-0.5 text-nano font-bold ${badge.badgeClass}`}
+                        className={`rounded-full border px-2 py-0.5 text-nano font-bold ${badge.badgeClass}`}
                       >
                         {badge.label}
                       </span>
                     </div>
 
-                    <p className="mt-2 font-display text-heading-5 font-bold text-earth">
+                    <p className="mt-1.5 font-sans text-body-2 font-semibold text-earth">
                       {item.title}
                     </p>
-                    <p className="mt-0.5 text-caption text-earth/75">{item.subtitle}</p>
-                    <p className="mt-2 flex items-center gap-1 text-micro text-earth/60">
+                    <p className="mt-0.5 text-micro text-earth/75">{item.subtitle}</p>
+                    <p className="mt-1.5 flex items-center gap-1 text-nano text-earth/60">
                       <Clock className="h-3 w-3" aria-hidden="true" />
                       {formatAccraTime(item.updatedAt)}
                     </p>
@@ -423,7 +423,7 @@ export const AdminReviewsPage: React.FC = () => {
           </ul>
 
           {/* Detailed Inspector */}
-          <section className="space-y-5 lg:col-span-2">
+          <section className="space-y-4 lg:col-span-2">
             {loadingDetail ? (
               <AdminListSkeleton rows={2} />
             ) : !detail ? (
@@ -433,26 +433,26 @@ export const AdminReviewsPage: React.FC = () => {
                 description="Choose an item from the queue to inspect documents, rooms, prices, and record a decision."
               />
             ) : (
-              <div className="space-y-5 rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:p-7">
+              <div className="space-y-4 rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:p-5">
                 {/* Header */}
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-4">
+                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border-subtle pb-3">
                   <div>
-                    <p className="text-micro font-bold uppercase tracking-wide text-olive">
+                    <p className="text-nano font-bold uppercase tracking-wide text-olive">
                       {detail.kind === 'VERIFICATION'
                         ? 'Owner Verification'
                         : 'Property Listing'}
                     </p>
-                    <h2 className="mt-1 font-display text-heading-3 font-bold text-earth">
+                    <h2 className="mt-0.5 font-display text-heading-5 font-bold text-earth">
                       {detail.kind === 'VERIFICATION'
                         ? detail.organizationName
                         : (detail.listing?.name ?? detail.organizationName)}
                     </h2>
-                    <p className="mt-0.5 text-body-2 text-earth/75">
+                    <p className="mt-0.5 text-caption text-earth/75">
                       Business: <strong className="font-semibold text-earth">{detail.organizationName}</strong>
                     </p>
                   </div>
                   <span
-                    className={`rounded-full border px-3 py-1 text-micro font-bold ${getReviewStatusBadge(detail.status).badgeClass}`}
+                    className={`rounded-full border px-2.5 py-0.5 text-nano font-bold ${getReviewStatusBadge(detail.status).badgeClass}`}
                   >
                     {getReviewStatusBadge(detail.status).label}
                   </span>
@@ -460,12 +460,12 @@ export const AdminReviewsPage: React.FC = () => {
 
                 {/* Verification Detail */}
                 {detail.kind === 'VERIFICATION' && detail.verificationCase ? (
-                  <div className="space-y-4">
-                    <div className="rounded-2xl border border-border-subtle bg-canvas p-4">
-                      <p className="text-caption font-semibold text-earth/70">
+                  <div className="space-y-3">
+                    <div className="rounded-xl border border-border-subtle bg-canvas px-3.5 py-2.5">
+                      <p className="text-micro font-semibold text-earth/70">
                         Ghana Card Number
                       </p>
-                      <p className="mt-1 font-mono text-heading-5 font-bold text-earth">
+                      <p className="mt-0.5 font-mono text-body-1 font-bold text-earth">
                         {detail.verificationCase.maskedGhanaCardNumber}
                       </p>
                     </div>
@@ -634,70 +634,70 @@ export const AdminReviewsPage: React.FC = () => {
 
                 {/* Three-Way Decision Controls for PENDING items */}
                 {isPendingItem && canDecide ? (
-                  <div className="space-y-4 border-t border-border-subtle pt-4">
-                    <h3 className="font-display text-heading-5 font-bold text-earth">
-                      Record Review Decision
+                  <div className="space-y-3 border-t border-border-subtle pt-3.5">
+                    <h3 className="font-display text-body-1 font-bold text-earth">
+                      Record Decision
                     </h3>
 
                     <div>
-                      <label htmlFor={reasonId} className="block text-caption font-semibold text-earth">
-                        Written Reason / Reviewer Notes (required for Corrections &amp; Reject)
+                      <label htmlFor={reasonId} className="block text-micro font-semibold text-earth">
+                        Reason / Notes (required for Corrections &amp; Reject)
                       </label>
                       <textarea
                         id={reasonId}
-                        rows={3}
+                        rows={2}
                         value={decisionReason}
                         onChange={(e) => setDecisionReason(e.target.value)}
-                        placeholder="Explain your approval note, required corrections, or rejection reason..."
-                        className="mt-1 w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2.5 text-body-2 text-earth"
+                        placeholder="Explain approval note, corrections, or rejection reason..."
+                        className="mt-1 w-full rounded-xl border border-border-subtle bg-canvas px-3 py-2 text-caption text-earth"
                       />
                     </div>
 
                     <div>
                       <label
                         htmlFor={correctionsId}
-                        className="block text-caption font-semibold text-earth"
+                        className="block text-micro font-semibold text-earth"
                       >
-                        Specific Fix Checklist (optional, one item per line — used when requesting corrections)
+                        Fix Checklist (optional, one per line)
                       </label>
                       <textarea
                         id={correctionsId}
                         rows={2}
                         value={correctionLinesRaw}
                         onChange={(e) => setCorrectionLinesRaw(e.target.value)}
-                        placeholder="e.g. Upload higher-resolution photo of GTA licence"
-                        className="mt-1 w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2 text-body-2 text-earth"
+                        placeholder="e.g. Upload higher-resolution photo of Ghana Card"
+                        className="mt-1 w-full rounded-xl border border-border-subtle bg-canvas px-3 py-1.5 text-caption text-earth"
                       />
                     </div>
 
-                    <div className="flex flex-wrap gap-2.5">
+                    <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         disabled={submitting}
                         onClick={() => void handleDecision('APPROVE')}
-                        className="inline-flex min-h-touch items-center gap-2 rounded-xl bg-olive px-5 py-2.5 text-body-2 font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
                       >
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                        {detail.kind === 'LISTING' ? 'Approve & Publish' : 'Approve Owner'}
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        {detail.kind === 'LISTING' ? 'Approve' : 'Approve'}
                       </button>
 
                       <button
                         type="button"
                         disabled={submitting}
                         onClick={() => void handleDecision('REQUEST_CORRECTIONS')}
-                        className="inline-flex min-h-touch items-center gap-2 rounded-xl border border-status-warning-border bg-status-warning-bg px-4 py-2.5 text-body-2 font-semibold text-status-warning-fg hover:bg-sand/40 disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-status-warning-border bg-status-warning-bg px-3.5 py-1.5 text-caption font-semibold text-status-warning-fg hover:bg-sand/40 disabled:opacity-50"
                       >
-                        <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                        Request Corrections
+                        <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                        Fixes needed
                       </button>
 
                       <button
                         type="button"
                         disabled={submitting}
                         onClick={() => void handleDecision('REJECT')}
-                        className="inline-flex min-h-touch items-center gap-2 rounded-xl border border-status-error-border bg-status-error-bg px-4 py-2.5 text-body-2 font-semibold text-status-error-fg hover:bg-surface-hover disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-status-error-border bg-status-error-bg px-3.5 py-1.5 text-caption font-semibold text-status-error-fg hover:bg-surface-hover disabled:opacity-50"
                       >
-                        <XCircle className="h-4 w-4" aria-hidden="true" />
+                        <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                         Reject
                       </button>
                     </div>
@@ -706,16 +706,16 @@ export const AdminReviewsPage: React.FC = () => {
 
                 {/* Suspend / Restore Controls for Live or Suspended Listings */}
                 {canSuspendListing || canRestoreListing ? (
-                  <div className="space-y-3 border-t border-border-subtle pt-4">
-                    <h3 className="font-display text-heading-5 font-bold text-earth">
-                      Listing Moderation
+                  <div className="space-y-2.5 border-t border-border-subtle pt-3.5">
+                    <h3 className="font-display text-body-1 font-bold text-earth">
+                      Moderation
                     </h3>
                     <div>
                       <label
                         htmlFor={moderationReasonId}
-                        className="block text-caption font-semibold text-earth"
+                        className="block text-micro font-semibold text-earth"
                       >
-                        Mandatory Written Reason *
+                        Mandatory Reason *
                       </label>
                       <textarea
                         id={moderationReasonId}
@@ -724,10 +724,10 @@ export const AdminReviewsPage: React.FC = () => {
                         onChange={(e) => setModerationReason(e.target.value)}
                         placeholder={
                           canSuspendListing
-                            ? 'Explain why this published listing is being suspended...'
-                            : 'Explain why this suspended listing is cleared for restoration...'
+                            ? 'Explain why this listing is being suspended...'
+                            : 'Explain why this listing is cleared for restoration...'
                         }
-                        className="mt-1 w-full rounded-xl border border-border-subtle bg-canvas px-3.5 py-2 text-body-2 text-earth"
+                        className="mt-1 w-full rounded-xl border border-border-subtle bg-canvas px-3 py-1.5 text-caption text-earth"
                       />
                     </div>
                     {canSuspendListing ? (
@@ -735,20 +735,20 @@ export const AdminReviewsPage: React.FC = () => {
                         type="button"
                         disabled={submitting}
                         onClick={() => void handleModeration('SUSPEND')}
-                        className="inline-flex min-h-touch items-center gap-2 rounded-xl border border-status-error-border bg-status-error-bg px-4 py-2.5 text-body-2 font-semibold text-status-error-fg hover:bg-surface-hover disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-status-error-border bg-status-error-bg px-3.5 py-1.5 text-caption font-semibold text-status-error-fg hover:bg-surface-hover disabled:opacity-50"
                       >
-                        <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-                        Suspend Published Listing
+                        <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                        Suspend
                       </button>
                     ) : (
                       <button
                         type="button"
                         disabled={submitting}
                         onClick={() => void handleModeration('RESTORE')}
-                        className="inline-flex min-h-touch items-center gap-2 rounded-xl bg-olive px-5 py-2.5 text-body-2 font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
                       >
-                        <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                        Restore Listing to Active
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        Restore
                       </button>
                     )}
                   </div>

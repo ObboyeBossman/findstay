@@ -70,6 +70,7 @@ class ListingService implements CatalogQuery, ListingModerationApi {
     private final UnitRepository unitRepository;
     private final RatePlanRepository ratePlanRepository;
     private final PublicListingRepository publicListingRepository;
+    private final WishlistItemRepository wishlistItemRepository;
     private final ListingStatusHistoryRepository statusHistoryRepository;
     private final VerificationReviewApi verificationReviewApi;
     private final MediaServiceApi mediaServiceApi;
@@ -90,6 +91,7 @@ class ListingService implements CatalogQuery, ListingModerationApi {
             UnitRepository unitRepository,
             RatePlanRepository ratePlanRepository,
             PublicListingRepository publicListingRepository,
+            WishlistItemRepository wishlistItemRepository,
             ListingStatusHistoryRepository statusHistoryRepository,
             VerificationReviewApi verificationReviewApi,
             MediaServiceApi mediaServiceApi,
@@ -109,6 +111,7 @@ class ListingService implements CatalogQuery, ListingModerationApi {
         this.unitRepository = unitRepository;
         this.ratePlanRepository = ratePlanRepository;
         this.publicListingRepository = publicListingRepository;
+        this.wishlistItemRepository = wishlistItemRepository;
         this.statusHistoryRepository = statusHistoryRepository;
         this.verificationReviewApi = verificationReviewApi;
         this.mediaServiceApi = mediaServiceApi;
@@ -1296,5 +1299,49 @@ class ListingService implements CatalogQuery, ListingModerationApi {
         if (value == null) return null;
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    // -------------------------------------------------------------------------
+    // User Wishlists (Saved Stays)
+    // -------------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    List<PublicListingProjection> listWishlist(UUID userId) {
+        List<WishlistItem> savedItems = wishlistItemRepository.findByIdUserIdOrderByCreatedAtDesc(userId);
+        if (savedItems.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> propertyIds = savedItems.stream()
+                .map(WishlistItem::getPropertyId)
+                .toList();
+        Map<UUID, PublicListing> activeByPropertyId = new HashMap<>();
+        for (PublicListing listing : publicListingRepository.findByPropertyIdIn(propertyIds)) {
+            if ("ACTIVE".equals(listing.getStatus())) {
+                activeByPropertyId.put(listing.getPropertyId(), listing);
+            }
+        }
+        List<PublicListingProjection> result = new ArrayList<>(savedItems.size());
+        for (WishlistItem saved : savedItems) {
+            PublicListing listing = activeByPropertyId.get(saved.getPropertyId());
+            if (listing != null) {
+                result.add(toPublicProjection(listing));
+            }
+        }
+        return result;
+    }
+
+    @Transactional
+    void addToWishlist(UUID userId, UUID propertyId) {
+        PublicListing listing = publicListingRepository.findByPropertyId(propertyId)
+                .filter(l -> "ACTIVE".equals(l.getStatus()))
+                .orElseThrow(() -> AppException.notFound("Property", propertyId));
+        if (!wishlistItemRepository.existsByIdUserIdAndIdPropertyId(userId, listing.getPropertyId())) {
+            wishlistItemRepository.save(new WishlistItem(userId, listing.getPropertyId(), clock.instant()));
+        }
+    }
+
+    @Transactional
+    void removeFromWishlist(UUID userId, UUID propertyId) {
+        wishlistItemRepository.deleteByIdUserIdAndIdPropertyId(userId, propertyId);
     }
 }

@@ -12,7 +12,7 @@ import {
   UserCircle,
   X,
 } from '../../components/icons';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { type FindStayRoleChoice, RoleSelectModal } from '../../components/RoleSelectModal';
 import { InlineError, useToast } from '../../components/ui';
 import { ApiClientError, apiFetch } from '../../lib/api';
@@ -26,6 +26,7 @@ import {
   authInputClass,
   useAuthPanelTransition,
 } from './AuthShell';
+import { startGoogleOAuth, useGoogleOAuthAvailability } from './googleOAuth';
 import { canAccessAdminPortal, canAccessOwnerPortal } from './permissions';
 import { TurnstileWidget } from './TurnstileWidget';
 
@@ -113,8 +114,10 @@ type BannerState =
 
 export const AuthFlowPage: React.FC<Props> = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const { showToast } = useToast();
+  const { available: googleOAuthAvailable } = useGoogleOAuthAvailability();
   const {
     session,
     loading: authLoading,
@@ -175,6 +178,14 @@ export const AuthFlowPage: React.FC<Props> = () => {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [otpCooldown]);
+
+  useEffect(() => {
+    const state = location.state as { oauthError?: string } | null;
+    if (state?.oauthError) {
+      setBanner({ kind: 'error', message: state.oauthError });
+      navigate(location.pathname + location.search, { replace: true, state: null });
+    }
+  }, [location.pathname, location.search, location.state, navigate]);
 
   const redirectParam = searchParams.get('redirect');
   const safeRedirect =
@@ -338,28 +349,13 @@ export const AuthFlowPage: React.FC<Props> = () => {
 
   const handleGoogleAuth = async () => {
     setBanner(null);
-    if (!supabase) {
-      setBanner({
-        kind: 'error',
-        message:
-          'Authentication is not configured yet (missing VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).',
-      });
-      return;
-    }
     setOauthLoading(true);
-    const oauthCallbackUrl =
-      accountType === 'OWNER'
-        ? `${window.location.origin}/auth/callback?role=owner`
-        : `${window.location.origin}/auth/callback`;
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: oauthCallbackUrl,
-      },
+    const result = await startGoogleOAuth({
+      roleIntent: accountType === 'OWNER' ? 'owner' : 'guest',
     });
-    if (error) {
+    if (!result.ok) {
       setOauthLoading(false);
-      setBanner({ kind: 'error', message: error.message });
+      setBanner({ kind: 'error', message: result.userMessage });
     }
   };
 
@@ -1114,12 +1110,14 @@ export const AuthFlowPage: React.FC<Props> = () => {
 
             <AuthDottedDivider label="Or continue with" dimmed={emailStepBusy} />
 
-            <div className="grid grid-cols-2 gap-3">
-              <GoogleProviderTile
-                onClick={handleGoogleAuth}
-                disabled={emailStepBusy}
-                loading={oauthLoading}
-              />
+            <div className={`grid gap-3 ${googleOAuthAvailable ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {googleOAuthAvailable ? (
+                <GoogleProviderTile
+                  onClick={handleGoogleAuth}
+                  disabled={emailStepBusy}
+                  loading={oauthLoading}
+                />
+              ) : null}
 
               <button
                 type="button"
