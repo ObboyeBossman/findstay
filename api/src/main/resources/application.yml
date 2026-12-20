@@ -26,6 +26,11 @@ spring:
     resources:
       add-mappings: false
 
+springdoc:
+  api-docs:
+    enabled: true
+    version: OPENAPI_3_1
+
 findstay:
   auth:
     issuer: ${SUPABASE_JWT_ISSUER:}

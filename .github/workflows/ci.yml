@@ -35,25 +35,54 @@ jobs:
         run: npm run build
 
   api:
-    name: api — tests, @Req & module boundaries
+    name: api — tests, OpenAPI compatibility & module boundaries
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16.4-alpine
+        env:
+          POSTGRES_DB: findstay
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d findstay"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
-      # mvn test = unit tests + the Testcontainers suite on a real throwaway
+      # mvn verify = unit tests + the Testcontainers suite on a real throwaway
       # PostgreSQL (Docker is present on the runner) + the @Req tagging check
       # + ApplicationModules.verify() (the module-boundary check, C5).
       # DOCKER_API_VERSION: the runner's modern daemon rejects docker-java's
       # legacy default (1.32 < minimum 1.40); pin a version every Docker 25+
       # daemon speaks.
-      - name: Build & test (incl. Modulith boundary check)
+      - name: Build, test & generate OpenAPI contract
         working-directory: api
-        run: mvn -B test
+        run: mvn -B verify
         env:
           DOCKER_API_VERSION: '1.44'
-
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/findstay
+          SPRING_DATASOURCE_USERNAME: postgres
+          SPRING_DATASOURCE_PASSWORD: postgres
+      - name: Check OpenAPI compatibility with previous release
+        working-directory: api
+        run: |
+          previous_release_tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD)"
+          git show "${previous_release_tag}:api/openapi.yaml" > target/previous-openapi.yaml
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/workspace:ro" \
+            tufin/oasdiff:v1.39.0 \
+            breaking --fail-on ERR \
+            /workspace/api/target/previous-openapi.yaml \
+            /workspace/api/openapi.yaml
