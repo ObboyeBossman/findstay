@@ -290,8 +290,8 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
           title: 'Photo uploaded',
           message: `${webpFile.name} (${formatBytes(webpFile.size)}) is ready.`,
         });
-      } catch (err) {
-        rejectPhoto(err instanceof Error ? err.message : 'Photo upload failed. Please retry.');
+      } catch {
+        rejectPhoto('We could not upload this photo. Please try again.');
       } finally {
         setUploads((prev) => prev.filter((u) => u.id !== uploadKey));
       }
