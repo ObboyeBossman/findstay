@@ -27,6 +27,54 @@ export type FileValidationResult =
   | { valid: true }
   | { valid: false; reason: string };
 
+export async function validatePropertyPhotoDimensions(file: File): Promise<FileValidationResult> {
+  let width = 0;
+  let height = 0;
+
+  try {
+    if (typeof createImageBitmap === 'function') {
+      const bitmap = await createImageBitmap(file);
+      width = bitmap.width;
+      height = bitmap.height;
+      bitmap.close();
+    } else {
+      const dimensions = await readImageDimensions(file);
+      width = dimensions.width;
+      height = dimensions.height;
+    }
+  } catch {
+    return {
+      valid: false,
+      reason: `Unable to read the dimensions of "${file.name}". Please choose a valid JPEG, PNG, or WebP image.`,
+    };
+  }
+
+  if (Math.max(width, height) < 1920) {
+    return {
+      valid: false,
+      reason: `"${file.name}" may look blurry when enlarged. Please choose a clearer photo. (This image is ${width}×${height}; FindStay needs a photo with at least 1920 pixels on its longer side.)`,
+    };
+  }
+
+  return { valid: true };
+}
+
+function readImageDimensions(file: File): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve({ width: image.naturalWidth, height: image.naturalHeight });
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Unable to read image dimensions.'));
+    };
+    image.src = objectUrl;
+  });
+}
+
 /**
  * Early client-side check matching the API and PostgreSQL rules (`S1-09-T6`, `NFR-17`):
  * rejects empty files, files larger than 5 MB, path-traversal names, and disallowed MIME types.

@@ -13,7 +13,7 @@ export async function convertImageToWebp(
   file: File,
   options: WebpConversionOptions = {},
 ): Promise<File> {
-  const maxDimension = options.maxDimension ?? 1600;
+  const maxDimension = options.maxDimension ?? 1920;
   const quality = options.quality ?? 0.82;
 
   // If already a compact WebP, keep original bytes to avoid re-encoding artifacts.
