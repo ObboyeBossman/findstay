@@ -1,50 +1,96 @@
 ---
 name: git-file-checkpoint
-description: Explicit-only Git workflow that commits and pushes each changed file before another file is edited. Do not use for ordinary local development or routine commits.
+description: STRICT always-on Git workflow for FindStay. Mandatory on every code/file request with no exceptions: checks existing Git identity before asking, always switches to and works on the dev branch, syncs with origin/dev before editing, commits and pushes directly to origin dev, reconciles remote updates automatically, and ONLY pushes to main when explicitly requested by the user.
 ---
 
-# Git File Checkpoint
+# Git File Checkpoint (Strict Always-On Rule)
 
-The root `AGENTS.md` remains authoritative. This skill changes checkpoint mechanics only; it does not authorize architecture changes, unrelated files, deployment, history rewriting, or production work.
+The root `AGENTS.md` remains authoritative. This workflow is **strictly mandatory on
+every code- or file-changing request with zero exceptions**. Never wait for the user
+to ask you to pull, commit, reconcile, or push to `dev`. A task is **not complete**
+until its commit has been pushed to `origin dev` and verified.
 
-Use this skill only after the user explicitly invokes `$git-file-checkpoint`, asks to enable per-file checkpoints, or requests that every file change be committed and pushed separately. It establishes a strict remote-backup workflow for the current task. A local commit is not a checkpoint until its push succeeds.
+**Production safety rule:** `main` is the production release branch (CI runs on both
+`dev` and `main`, while hosted production services such as Cloudflare Workers Builds
+and Render deploy from `main`). **NEVER** commit or push to `main` unless the user
+explicitly asks you to push/merge to `main` (or invokes `deploy-live`), and keep all
+Flyway migrations (`api/src/main/resources/db/migration/`) additive and
+backward-compatible with `main`.
 
-## Activate safely
+## 1. Identity, Branch Switch & Pre-Flight Sync (Mandatory Before Any Edit)
 
-Before editing:
+Before editing any file on a new request, you **MUST** run these steps in order:
 
-1. Inspect status, the current branch, upstream state, remotes, and unpushed commits without exposing credential-bearing URLs.
-2. Require a clean working tree. If pre-existing changes exist, stop and ask whether to preserve them outside this workflow or checkpoint each path separately. Never include them silently.
-3. Use the existing `dev` branch. This mode commits directly to `dev` by design. Never push directly to `main`, `staging`, or any other protected or release branch unless the user explicitly names and authorizes it. Moving work from `dev` into `staging` or `main` happens only via PR or when the user explicitly asks.
-4. Confirm that the branch tracks its remote and is neither ahead nor diverged. Do not pull, merge, rebase, create a branch, or rewrite history without direction.
-5. Perform a non-mutating authentication check. If it fails, request credentials through the platform's secure mechanism and do not begin edits.
-6. Ensure the commit identity (`git config user.name` and `git config user.email`) is set to `ObboyeBossman` and `obboyebossman@gmail.com` before committing.
-7. State the active branch and that strict file-checkpoint mode is enabled.
+1. **Check Git identity FIRST:** inspect `git config user.name` and
+   `git config user.email`.
+   - If both are already set (for example, `ObboyeBossman` or whichever teammate's
+     local environment is running), **MUST proceed immediately with that existing
+     identity** - never prompt for it and never override it.
+   - Only if `user.name` or `user.email` is **unset** (such as in a fresh cloud or
+     remote container), stop and ask the user for their GitHub username and email,
+     configure them (`git config user.name ...` and `git config user.email ...`), and
+     then proceed.
+2. **Switch to `dev` (mandatory):** check the current branch (`git branch --show-current`).
+   - If not on `dev`, immediately switch to `dev` (`git checkout dev`, or
+     `git checkout -b dev origin/dev` if `dev` exists only on remote, or
+     `git checkout -b dev` from `main` if `dev` does not yet exist).
+   - **NEVER** create ad-hoc feature branches, PR branches, or worktrees.
+3. **Sync with `origin/dev`:** run `git fetch origin dev main` and check whether
+   `origin/dev` is ahead of `HEAD`.
+   - If `origin/dev` is ahead, immediately run `git pull --rebase origin dev` before
+     making any edits.
+   - Never silently discard pre-existing local changes; preserve or reconcile them
+     cleanly.
+4. **Authentication check:** if Git cannot reach `origin`, stop and request credentials
+   through the platform's secure mechanism before editing.
 
-## Mandatory per-file cycle
+## 2. Strict Checkpoint, Reconcile & Push Cycle (`dev`)
 
-For exactly one logical path at a time (a rename's old and new paths count together):
+1. Work directly on `dev` and stage ONLY explicit file paths (`git add <file> ...`) -
+   **NEVER** use `git add .`, `git add -A`, or `git commit -a`.
+2. Before committing, verify safety and cleanliness:
+   - Never stage `.env` files, credentials, secrets, or generated `dist/` / `target/`
+     build output.
+   - Scan staged diffs for accidental tokens (`ghp_`, `github_pat_`) before pushing.
+   - Run the relevant FindStay validation commands before committing:
+     - `web/` changes: `npm run typecheck && npm run build` (runs `lint:theme` first).
+     - `showcase/` changes: `npm run build:showcase`.
+     - `api/` changes: `(cd api && mvn -B test)`.
+   - Never edit an already-applied Flyway migration under
+     `api/src/main/resources/db/migration/`; always add a new versioned,
+     backward-compatible migration when schema changes are required.
+3. Commit with a clear **Conventional Commit** message (e.g. `feat(web): ...`,
+   `fix(api): ...`, `chore: ...`).
+4. **Push and auto-reconcile to `origin dev` in real time:** push directly to
+   `origin dev` (`git push -u origin dev`).
+   - If the push is rejected because `origin/dev` moved ahead while you were working,
+     immediately run `git pull --rebase origin dev`, reconcile any conflicts cleanly
+     without dropping teammate work, re-verify typecheck/build/tests if a conflict was
+     resolved, and push again (`git push origin dev`).
+5. **No unpushed work left behind:** never end a code-editing turn with uncommitted
+   edits or unpushed commits on `dev` unless blocked by a failing build/test or missing
+   credentials (in which case state the exact blocker).
 
-1. Verify the working tree is clean and the branch has no unpushed commits.
-2. Name the one path to change, then edit only that path.
-3. Do not run formatters, generators, installs, builds, or tests that may modify other files.
-4. Inspect status and the diff. Stop if any other path changed.
-5. Stage only the intended path with an explicit pathspec; never use `git add .`, `git add -A`, or `git commit -a`.
-6. Review the staged file list and diff for secrets, generated artifacts, and unrelated edits. Run `git diff --cached --check`.
-7. Commit with a precise Conventional Commit message.
-8. Push that commit immediately to the selected upstream branch.
-9. Verify the branch is no longer ahead and the tree is clean. Report the commit ID before touching another file.
+## 3. Promoting `dev` to `main` (ONLY on Explicit User Request)
 
-There is no next-file step until the push and verification succeed.
+Only when the user explicitly requests pushing/merging to `main` (or invokes
+`deploy-live`):
 
-## Credential and safety boundaries
+1. Ensure `dev` is clean, verified, and pushed to `origin dev`.
+2. Fetch `origin main` (`git fetch origin main`), switch to `main`
+   (`git checkout main`), and sync (`git pull --rebase origin main`).
+3. Merge `dev` into `main` (`git merge dev`), resolve any conflicts cleanly, and
+   re-verify the build/tests.
+4. Push to `origin main` (`git push origin main`).
+5. Immediately switch back to `dev` (`git checkout dev`) so all subsequent work stays
+   on `dev`.
 
-- Never print, log, inspect, embed, or persist tokens in files inside the repository (including gitignored ones), output, remote URLs, configuration, or commit messages.
-- Never stage `.env` files, credentials, secrets, build output (`dist/`), or unrelated user work.
-- Never force-push, rewrite history, or resolve divergence automatically.
-- If a hook, authentication check, or push fails, stop all project edits and resolve only that failure before retrying the same push.
-- If a command unexpectedly changes another file, stop before staging and ask how to proceed.
+## 4. Hard Safety Boundaries
 
-## Completion
-
-The mode ends when the task is complete or the user explicitly disables it. Confirm the branch and remote, the last pushed commit, that no commits remain unpushed, and any work deliberately left unfinished. Do not merge or delete branches without a separate explicit request.
+- **NEVER** push directly to `main` without an explicit user request.
+- **NEVER** print, log, inspect, embed, or persist tokens in files inside the repository
+  (including gitignored files), output, remote URLs, git config, or commit messages.
+- **NEVER** force-push or rewrite history that is already on `origin/dev` or
+  `origin/main`.
+- Always verify the relevant FindStay build/test checks pass with zero errors before
+  pushing code changes.

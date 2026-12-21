@@ -1,0 +1,6 @@
+interface:
+  display_name: "Deploy Live"
+  short_description: "On-demand production release: verify dev, merge to main, push live, return to dev"
+  default_prompt: "Use $deploy-live to verify FindStay on dev, merge dev into main, push origin main, and switch back to dev."
+policy:
+  allow_implicit_invocation: false

@@ -47,7 +47,56 @@ npm run sync:project           # authenticated Trello board refresh; deliberate,
 
 Do not edit generated `dist/` output or commit secrets. When configuration changes, update the appropriate checked-in `.env.example` without values. Keep a change focused; update requirements, decision, or evidence documents only when the behaviour or delivery record changes.
 
-## Git workflow & identity
+## Git & Branching Rules (Strict & Mandatory - No Exceptions)
 
-- Work directly on `main` (or short-lived branches merged back to `main`) while the project is pre-launch and not yet hosted/live; re-enable branch protection and PR-only merges before production deployment.
-- Ensure the local Git commit identity is set to `ObboyeBossman` (`obboyebossman@gmail.com`) before committing.
+- **ALL day-to-day agent work MUST be done on the `dev` branch.**
+- **NEVER** commit or push directly to `main` unless the user **explicitly requests**
+  pushing/merging to `main` (for example: "go live", "deploy", "push to main", or
+  "merge dev to main").
+- **NEVER** create ad-hoc feature branches, PR branches, or worktrees. No exceptions.
+- **STRICT ALWAYS-ON `git-file-checkpoint` RULE:** Every agent MUST execute this
+  workflow automatically on **every single code/file request** without waiting for the
+  user to say "pull", "commit", "reconcile", or "push":
+  1. **Check Git identity FIRST (before asking):** run `git config user.name` and
+     `git config user.email`.
+     - If already configured (e.g. `ObboyeBossman` or the active teammate's local
+       setup), **MUST use that existing identity immediately** - never prompt for it
+       and never override it.
+     - Only if `user.name` or `user.email` is **unset** (for example in a fresh cloud
+       or remote environment), stop and ask the user for their GitHub username and
+       email, configure it locally, and then proceed.
+  2. **Switch to `dev` & sync BEFORE editing (mandatory):**
+     - Ensure the active branch is `dev` (`git checkout dev`, or
+       `git checkout -b dev origin/dev` if `dev` exists only on remote, or
+       `git checkout -b dev` from `main` if `dev` does not yet exist).
+     - Run `git fetch origin dev main`; if `origin/dev` is ahead, immediately run
+       `git pull --rebase origin dev` before touching any file.
+  3. **Validate, commit & push directly to `origin dev` (mandatory):** run the relevant
+     checks (`npm run typecheck && npm run build` for `web/`, `(cd api && mvn -B test)`
+     for `api/`, `npm run build:showcase` for `showcase/`), stage files explicitly
+     (`git add <file> ...` - NEVER `git add .` or `git add -A`), scan the staged diff
+     for secrets (`ghp_`, `github_pat_`), use **Conventional Commits** (e.g.
+     `feat(web): ...`, `fix(api): ...`, `chore: ...`), and push directly to
+     `origin dev`. A task is **NOT complete** while edited files remain uncommitted or
+     unpushed to `origin dev`.
+  4. **Auto-reconcile on push (mandatory):** if `origin/dev` moved ahead while you were
+     working, immediately run `git pull --rebase origin dev`, resolve any conflicts
+     cleanly without losing teammate changes, re-verify the build/tests, and push to
+     `origin dev`. NEVER leave the repository diverged or unpushed.
+  5. **Promoting `dev` to `main` (ONLY on explicit user request):** use the on-demand
+     `deploy-live` skill when the user explicitly asks to go live / deploy / push to
+     `main` - verify checks on `dev`, switch to `main`, `git pull --rebase origin main`,
+     `git merge dev`, push `origin main`, and immediately switch back to `dev`.
+
+## Release & Git Skills
+
+Repository skills live in `.agents/skills/`:
+
+| Skill | Path | Activation |
+|---|---|---|
+| `git-file-checkpoint` | `.agents/skills/git-file-checkpoint/SKILL.md` | Always-on (every code/file request, works on `dev`) |
+| `deploy-live` | `.agents/skills/deploy-live/SKILL.md` | On-demand ONLY (when user asks to "go live", "deploy", or "push to main") |
+
+- `deploy-live` is **STRICTLY ON-DEMAND**: activate it **only** when the user
+  explicitly requests going live or deploying. **NEVER** trigger it automatically and
+  **NEVER** ask the user whether to go live after regular `dev` work.
