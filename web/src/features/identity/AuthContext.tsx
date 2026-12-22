@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { ApiClientError, apiFetch, setUnauthorizedHandler } from '../../lib/api';
@@ -126,7 +127,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (err instanceof ApiClientError && err.status === 403) {
             clearStoredSessionContext();
             setSessionContext(null);
-            setContextError(err.message || 'Your account does not have access to FindStay.');
+            setContextError(
+              getSafeErrorMessage(err, 'Your account does not have access to FindStay.'),
+            );
           } else {
             setContextError('Unable to verify your permissions right now. Please try again.');
           }

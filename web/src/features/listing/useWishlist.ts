@@ -2,6 +2,7 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { openSignInPrompt } from '../../components/SignInPromptModal';
 import { useToast } from '../../components/ui';
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import { invalidateCache, readCache, writeCache } from '../../lib/resourceCache';
 import { useAuth } from '../identity/AuthContext';
 import { addWishlistItem, fetchWishlist, removeWishlistItem } from './api';
@@ -105,7 +106,7 @@ async function loadWishlistForUser(
         items: snapshot.items,
         loading: false,
         loaded: true,
-        error: err instanceof Error ? err.message : 'Unable to load saved stays.',
+        error: getSafeErrorMessage(err, 'Unable to load saved stays.'),
       });
     } finally {
       if (inFlightPromise?.userId === userId) {
@@ -228,8 +229,7 @@ export function useWishlist() {
         showToast({
           variant: 'error',
           title: nextSaved ? 'Could not save stay' : 'Could not remove stay',
-          message:
-            err instanceof Error ? err.message : 'Please check your connection and try again.',
+          message: getSafeErrorMessage(err, 'Please check your connection and try again.'),
         });
       }
     },

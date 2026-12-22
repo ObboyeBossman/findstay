@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import {
   ChevronLeft,
@@ -112,7 +113,7 @@ export const AdminAuditLogPage: React.FC = () => {
         writeCache(auditCacheKey, data);
         setPage(data);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unable to load activity log.');
+        setError(getSafeErrorMessage(err, 'Unable to load activity log.'));
       } finally {
         setLoading(false);
       }

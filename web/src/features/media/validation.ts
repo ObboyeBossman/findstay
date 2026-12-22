@@ -132,6 +132,7 @@ export async function deletePhotoWithAuth(options: {
   assetId: string;
   photos: readonly ManagedPhotoItem[] | (() => readonly ManagedPhotoItem[]);
   deleteOnServer: (token: string, assetId: string) => Promise<void>;
+  formatError?: (error: unknown) => string;
 }): Promise<
   | { ok: true; nextPhotos: ManagedPhotoItem[] }
   | { ok: false; title: string; message: string }
@@ -155,8 +156,8 @@ export async function deletePhotoWithAuth(options: {
     const message =
       status === 401
         ? 'Your session has expired. Please sign in again before deleting photos.'
-        : err instanceof Error && err.message.trim()
-          ? err.message
+        : options.formatError
+          ? options.formatError(err)
           : 'Unable to remove photo.';
     return {
       ok: false,

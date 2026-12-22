@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useId, useRef, useState } from 'react';
 import { ExternalLink, FileText, Lock, RefreshCw, Upload } from '../../components/icons';
 import { InlineError, useToast } from '../../components/ui';
@@ -92,7 +93,7 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
         message: 'Stored privately with expiring access links.',
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Document upload failed. Please retry.');
+      setError(getSafeErrorMessage(err, 'Document upload failed. Please retry.'));
     } finally {
       setUploadingName(null);
       setProgress(0);
@@ -116,7 +117,7 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
       const signed = await fetchPrivateSignedUrl(token, uploadedAsset.assetId);
       setPreviewDoc(signed);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to generate temporary document link.');
+      setError(getSafeErrorMessage(err, 'Unable to generate temporary document link.'));
     } finally {
       setLoadingPreview(false);
     }

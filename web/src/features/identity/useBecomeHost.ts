@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../../components/ui';
@@ -41,10 +42,10 @@ export function useBecomeHost(targetPath = '/owner') {
       showToast({
         variant: 'error',
         title: 'Could not activate owner workspace',
-        message:
-          err instanceof Error
-            ? err.message
-            : 'Unable to activate owner workspace right now. Please try again.',
+        message: getSafeErrorMessage(
+          err,
+          'Unable to activate owner workspace right now. Please try again.',
+        ),
       });
     } finally {
       setBecomingHost(false);

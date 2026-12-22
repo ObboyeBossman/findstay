@@ -109,4 +109,14 @@ class PlatformHealthApiTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.status").value("DOWN"));
     }
+
+    @Test
+    void healthDetailsDoNotExposeImplementationInformation() throws Exception {
+        given(healthEndpoint.health()).willReturn(
+                Health.up().withDetail("database", "PostgreSQL 16").withDetail("path", "/var/lib/postgresql").build());
+        mockMvc.perform(get("/api/v1/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.details").doesNotExist());
+    }
 }

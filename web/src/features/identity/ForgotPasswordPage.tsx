@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useEffect, useRef, useState } from 'react';
 import { At, ChevronLeft, Eye, EyeOff, KeyRound, Loader, LockKey } from '../../components/icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -27,6 +28,7 @@ export const ForgotPasswordPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [resending, setResending] = useState(false);
   const { panelDirection, panelExiting, isTransitioning, transitionTo } = useAuthPanelTransition();
   const [cooldown, setCooldown] = useState(() => (initialCodeSent ? COOLDOWN_SECONDS : 0));
   const [errors, setErrors] = useState<{
@@ -60,17 +62,26 @@ export const ForgotPasswordPage: React.FC = () => {
       return;
     }
     setEmail(trimmed);
+    if (!supabase) {
+      setErrors({ email: 'Password recovery is temporarily unavailable. Please try again later.' });
+      return;
+    }
+
     setSubmitting(true);
     try {
-      if (supabase) {
-        const { error } = await supabase.auth.resetPasswordForEmail(trimmed);
-        if (error) {
-          setErrors({ email: error.message });
-          return;
-        }
+      const { error } = await supabase.auth.resetPasswordForEmail(trimmed);
+      if (error) {
+        setErrors({
+          email: getSafeErrorMessage(error, 'Could not send a reset code. Please try again.'),
+        });
+        return;
       }
       setCooldown(COOLDOWN_SECONDS);
       transitionTo('forward', () => setStage(2));
+    } catch (error) {
+      setErrors({
+        email: getSafeErrorMessage(error, 'Could not send a reset code. Please try again.'),
+      });
     } finally {
       setSubmitting(false);
     }
@@ -79,20 +90,39 @@ export const ForgotPasswordPage: React.FC = () => {
   const handleVerifyCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (otp.length !== 6 || submitting) return;
+    if (!supabase || !email) {
+      showToast({
+        variant: 'error',
+        title: 'Could not verify code',
+        message: !supabase
+          ? 'Password recovery is temporarily unavailable. Please try again later.'
+          : 'We could not find the email address for this code. Please start again.',
+      });
+      return;
+    }
+
     setSubmitting(true);
     try {
-      if (supabase && email) {
-        const { error } = await supabase.auth.verifyOtp({
-          email,
-          token: otp,
-          type: 'recovery',
+      const { error } = await supabase.auth.verifyOtp({
+        email,
+        token: otp,
+        type: 'recovery',
+      });
+      if (error) {
+        showToast({
+          variant: 'error',
+          title: 'Invalid code',
+          message: getSafeErrorMessage(error, 'That code could not be verified. Check it and try again.'),
         });
-        if (error) {
-          showToast({ variant: 'error', title: 'Invalid code', message: error.message });
-          return;
-        }
+        return;
       }
       transitionTo('forward', () => setStage(3));
+    } catch (error) {
+      showToast({
+        variant: 'error',
+        title: 'Could not verify code',
+        message: getSafeErrorMessage(error, 'We could not verify your code right now. Please try again.'),
+      });
     } finally {
       setSubmitting(false);
     }
@@ -111,29 +141,66 @@ export const ForgotPasswordPage: React.FC = () => {
       setErrors({ confirmPassword: 'Passwords do not match.' });
       return;
     }
+    if (!supabase) {
+      setErrors({ password: 'Password recovery is temporarily unavailable. Please try again later.' });
+      return;
+    }
+
     setSubmitting(true);
     try {
-      if (supabase) {
-        const { error } = await supabase.auth.updateUser({ password });
-        if (error) {
-          setErrors({ password: error.message });
-          return;
-        }
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) {
+        setErrors({
+          password: getSafeErrorMessage(error, 'Could not update your password. Please try again.'),
+        });
+        return;
       }
       showToast({ variant: 'success', title: 'Password updated', message: 'You can now sign in.' });
       navigate('/auth/sign-in', { replace: true });
+    } catch (error) {
+      setErrors({
+        password: getSafeErrorMessage(error, 'Could not update your password. Please try again.'),
+      });
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleResend = async () => {
-    if (cooldown > 0 || !email) return;
-    if (supabase) {
-      await supabase.auth.resetPasswordForEmail(email);
+    if (cooldown > 0 || resending) return;
+    if (!supabase || !email) {
+      showToast({
+        variant: 'error',
+        title: 'Could not resend reset code',
+        message: !supabase
+          ? 'Password recovery is temporarily unavailable. Please try again later.'
+          : 'We could not find the email address for this code. Please start again.',
+      });
+      return;
     }
-    showToast({ variant: 'success', title: 'Reset code sent' });
-    setCooldown(COOLDOWN_SECONDS);
+
+    setResending(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email);
+      if (error) {
+        showToast({
+          variant: 'error',
+          title: 'Could not resend reset code',
+          message: getSafeErrorMessage(error, 'Could not resend the reset code. Please try again.'),
+        });
+        return;
+      }
+      showToast({ variant: 'success', title: 'Reset code sent' });
+      setCooldown(COOLDOWN_SECONDS);
+    } catch (error) {
+      showToast({
+        variant: 'error',
+        title: 'Could not resend reset code',
+        message: getSafeErrorMessage(error, 'Could not resend the reset code. Please try again.'),
+      });
+    } finally {
+      setResending(false);
+    }
   };
 
   const heading =
@@ -258,10 +325,10 @@ export const ForgotPasswordPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleResend}
-                disabled={cooldown > 0}
+                disabled={cooldown > 0 || resending}
                 className="font-semibold text-earth hover:underline disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {cooldown > 0 ? `Resend (${cooldown}s)` : 'Resend'}
+                {cooldown > 0 ? `Resend (${cooldown}s)` : resending ? 'Sending...' : 'Resend'}
               </button>
             </p>
 

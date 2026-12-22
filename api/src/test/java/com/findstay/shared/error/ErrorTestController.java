@@ -48,6 +48,11 @@ class ErrorTestController {
         throw new IllegalStateException("secret internal detail");
     }
 
+    @GetMapping("/internal-app-error")
+    void internalAppError() {
+        throw new AppException(ErrorCode.INTERNAL_ERROR, "OWNER role is not seeded");
+    }
+
     @PostMapping("/validate")
     void validate(@Valid @RequestBody Payload payload) {
     }

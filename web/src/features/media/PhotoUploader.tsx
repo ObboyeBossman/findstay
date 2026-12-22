@@ -13,6 +13,7 @@ import {
 } from '../../components/icons';
 import { InlineError, useToast } from '../../components/ui';
 import { sanitizeUploadFilename } from '../../lib/api';
+import { getSafeErrorMessage, UserFacingError } from '../../lib/errorMessages';
 import { useAuth } from '../identity';
 import {
   confirmMediaUpload,
@@ -165,7 +166,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
       try {
         resolvedOwnerId = await onEnsureOwnerId();
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unable to prepare photo upload.');
+        setError(getSafeErrorMessage(err, 'Unable to prepare photo upload.'));
         return;
       }
     }
@@ -210,7 +211,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
         const webpFile = await convertImageToWebp(rawFile);
         const postCheck = validateMediaFile(webpFile, 'PROPERTY_PHOTO');
         if (!postCheck.valid) {
-          throw new Error(postCheck.reason);
+          throw new UserFacingError(postCheck.reason);
         }
 
         setUploads((prev) =>
@@ -279,7 +280,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
           message: `${webpFile.name} (${formatBytes(webpFile.size)}) is ready.`,
         });
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Photo upload failed. Please retry.');
+        setError(getSafeErrorMessage(err, 'Photo upload failed. Please retry.'));
       } finally {
         setUploads((prev) => prev.filter((u) => u.id !== uploadKey));
       }
@@ -309,6 +310,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
         assetId,
         photos: () => photosRef.current,
         deleteOnServer: deleteOwnerMedia,
+        formatError: (err) => getSafeErrorMessage(err, 'Unable to remove photo.'),
       });
 
       if (!result.ok) {
@@ -336,10 +338,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
         closeGallery();
       }
     } catch (err) {
-      const message =
-        err instanceof Error && err.message.trim()
-          ? err.message
-          : 'Unable to update photos after deletion.';
+      const message = getSafeErrorMessage(err, 'Unable to update photos after deletion.');
       setError(message);
       showToast({
         variant: 'error',

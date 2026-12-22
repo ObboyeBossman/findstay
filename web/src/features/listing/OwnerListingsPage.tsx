@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import ownerBeaverHouseUrl from '../../assets/owner-beaver-house.png';
@@ -197,7 +198,7 @@ export const OwnerListingsPage: React.FC = () => {
           verificationStatus: nextVerification,
         });
       } catch (err) {
-        setLoadError(err instanceof Error ? err.message : 'Unable to load your properties.');
+        setLoadError(getSafeErrorMessage(err, 'Unable to load your properties.'));
       } finally {
         setLoading(false);
       }

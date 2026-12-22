@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import {
   AlertTriangle,
@@ -169,7 +170,7 @@ export const AdminReviewsPage: React.FC = () => {
           return items.length > 0 ? { kind: items[0].kind, id: items[0].id } : null;
         });
       } catch (err) {
-        setQueueError(err instanceof Error ? err.message : 'Unable to load review queue.');
+        setQueueError(getSafeErrorMessage(err, 'Unable to load review queue.'));
       } finally {
         setLoadingQueue(false);
       }
@@ -197,7 +198,7 @@ export const AdminReviewsPage: React.FC = () => {
       setRejectedDocTypes([]);
       setModerationReason('');
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to load submission details.');
+      setActionError(getSafeErrorMessage(err, 'Unable to load submission details.'));
     } finally {
       setLoadingDetail(false);
     }
@@ -224,7 +225,7 @@ export const AdminReviewsPage: React.FC = () => {
       showToast({
         variant: 'error',
         title: 'Unable to open document',
-        message: err instanceof Error ? err.message : 'Could not issue expiring download URL.',
+        message: getSafeErrorMessage(err, 'Could not issue expiring download URL.'),
       });
     } finally {
       setOpeningAssetId(null);
@@ -268,7 +269,7 @@ export const AdminReviewsPage: React.FC = () => {
       invalidateCache('admin:audit:');
       await loadQueue(true);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to submit review decision.');
+      setActionError(getSafeErrorMessage(err, 'Unable to submit review decision.'));
     } finally {
       setSubmitting(false);
     }
@@ -306,7 +307,7 @@ export const AdminReviewsPage: React.FC = () => {
       invalidateCache('admin:audit:');
       await loadQueue(true);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to moderate listing.');
+      setActionError(getSafeErrorMessage(err, 'Unable to moderate listing.'));
     } finally {
       setSubmitting(false);
     }

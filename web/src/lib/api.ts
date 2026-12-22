@@ -107,6 +107,9 @@ export async function apiFetch<T>(
       if (body.code) code = body.code;
       if (body.message) message = body.message;
       if (Array.isArray(body.details)) details = body.details;
+      if (response.status >= 500 || code === 'INTERNAL_ERROR') {
+        message = 'An unexpected error occurred';
+      }
       if (details.length > 0 && message === 'Validation failed') {
         const summary = details
           .map((d) => (d.field ? `${d.field}: ${d.message}` : d.message))

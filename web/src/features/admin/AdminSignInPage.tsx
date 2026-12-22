@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { BrandMark } from '../../components/BrandMark';
 import { ArrowLeft, Eye, EyeOff, Lock, ShieldCheck } from '../../components/icons';
 import { InlineError } from '../../components/ui';
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../identity/AuthContext';
 import { canAccessAdminPortal } from '../identity/permissions';
@@ -65,21 +66,21 @@ export const AdminSignInPage: React.FC = () => {
       });
 
       if (signInError || !data.session?.access_token) {
-        setError(signInError?.message || 'Invalid email or password.');
+        setError(
+          signInError
+            ? getSafeErrorMessage(signInError, 'Invalid email or password. Please try again.')
+            : 'Invalid email or password. Please try again.',
+        );
         return;
       }
 
       const ctx = await refreshSessionContext(data.session.access_token);
       if (!canAccessAdminPortal(ctx)) {
-        setError('This account does not have administrator access (403). Use a FindStay Admin account.');
+        setError('This account does not have administrator access. Use a FindStay Admin account.');
         return;
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to sign in right now. Please try again.',
-      );
+      setError(getSafeErrorMessage(err, 'Unable to sign in right now. Please try again.'));
     } finally {
       setSubmitting(false);
     }

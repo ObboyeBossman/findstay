@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
@@ -67,9 +68,7 @@ export const InviteAcceptancePage: React.FC = () => {
         setNotFound(true);
       } else {
         setErrorMessage(
-          err instanceof ApiClientError
-            ? err.message
-            : 'Unable to load this invitation right now. Please try again.',
+          getSafeErrorMessage(err, 'Unable to load this invitation right now. Please try again.'),
         );
       }
     } finally {
@@ -114,9 +113,7 @@ export const InviteAcceptancePage: React.FC = () => {
       navigate('/owner', { replace: true });
     } catch (err) {
       const msg =
-        err instanceof ApiClientError
-          ? err.message
-          : 'Could not accept this invitation. Please try again.';
+        getSafeErrorMessage(err, 'Could not accept this invitation. Please try again.');
       showToast({ variant: 'error', title: 'Could not accept', message: msg });
       await loadPreview();
     } finally {

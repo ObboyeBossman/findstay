@@ -1,3 +1,4 @@
+import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { Flag, Save, Settings } from '../../components/icons';
 import { AdminListSkeleton } from '../../components/PortalShimmers';
@@ -86,7 +87,7 @@ export const AdminSettingsPage: React.FC = () => {
         }
         setDraftValues(initialDrafts);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unable to load platform settings.');
+        setError(getSafeErrorMessage(err, 'Unable to load platform settings.'));
       } finally {
         setLoading(false);
       }
@@ -125,7 +126,7 @@ export const AdminSettingsPage: React.FC = () => {
         message: `${updated.key} updated to "${updated.value}" and recorded in the audit log.`,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to update setting.');
+      setError(getSafeErrorMessage(err, 'Unable to update setting.'));
     } finally {
       setSavingKey(null);
     }
