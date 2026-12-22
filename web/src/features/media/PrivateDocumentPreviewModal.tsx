@@ -30,6 +30,7 @@ export const PrivateDocumentPreviewModal: React.FC<PrivateDocumentPreviewModalPr
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfFallback, setPdfFallback] = useState(false);
+  const [openingNewTab, setOpeningNewTab] = useState(false);
   const closeTimerRef = useRef<number | null>(null);
 
   const resolvedUrl = doc ? (resolveMediaUrl(doc.downloadUrl) ?? doc.downloadUrl) : null;
@@ -113,6 +114,68 @@ export const PrivateDocumentPreviewModal: React.FC<PrivateDocumentPreviewModalPr
       }
     };
   }, [doc, isPdf, resolvedUrl]);
+
+  const handleOpenInNewTab = useCallback(async () => {
+    if (!resolvedUrl || openingNewTab) return;
+    setOpeningNewTab(true);
+    // Open synchronously in the click gesture so popup blockers allow the tab.
+    const popup = window.open('', '_blank');
+    if (popup) {
+      popup.opener = null;
+    }
+    try {
+      if (isPdf && pdfBlobUrl) {
+        if (popup) {
+          popup.location.href = pdfBlobUrl;
+        } else {
+          window.open(pdfBlobUrl, '_blank', 'noopener,noreferrer');
+        }
+        return;
+      }
+
+      const response = await fetch(resolvedUrl);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+
+      if (isImage) {
+        const safeTitle = title
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+        const viewerHtml = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeTitle} — FindStay</title><style>html,body{display:flex;align-items:center;justify-content:center;background:canvas;color:canvastext}img{object-fit:contain}</style></head><body><img src="${objectUrl}" alt="${safeTitle}" /></body></html>`;
+        const htmlUrl = URL.createObjectURL(new Blob([viewerHtml], { type: 'text/html' }));
+        if (popup) {
+          popup.location.href = htmlUrl;
+        } else {
+          window.open(htmlUrl, '_blank', 'noopener,noreferrer');
+        }
+        window.setTimeout(() => {
+          URL.revokeObjectURL(htmlUrl);
+          URL.revokeObjectURL(objectUrl);
+        }, 60_000);
+        return;
+      }
+
+      if (popup) {
+        popup.location.href = objectUrl;
+      } else {
+        window.open(objectUrl, '_blank', 'noopener,noreferrer');
+      }
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    } catch {
+      if (popup) {
+        popup.location.href = resolvedUrl;
+      } else {
+        window.open(resolvedUrl, '_blank', 'noopener,noreferrer');
+      }
+    } finally {
+      setOpeningNewTab(false);
+    }
+  }, [isImage, isPdf, openingNewTab, pdfBlobUrl, resolvedUrl, title]);
 
   if (!doc || !resolvedUrl || typeof window === 'undefined') {
     return null;
@@ -201,29 +264,29 @@ export const PrivateDocumentPreviewModal: React.FC<PrivateDocumentPreviewModalPr
                     ? 'Open this PDF document in a new tab to inspect it.'
                     : 'Open this document in a new tab to view it.'}
               </p>
-              <a
-                href={resolvedUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-olive px-5 py-2 text-body-2 font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover"
+              <button
+                type="button"
+                disabled={openingNewTab}
+                onClick={() => void handleOpenInNewTab()}
+                className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-olive px-5 py-2 text-body-2 font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-60"
               >
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                <span>Open in new tab</span>
-              </a>
+                <span>{openingNewTab ? 'Opening…' : 'Open in new tab'}</span>
+              </button>
             </div>
           )}
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
-          <a
-            href={resolvedUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-medium text-earth shadow-sm transition-colors hover:bg-surface-hover"
+          <button
+            type="button"
+            disabled={openingNewTab}
+            onClick={() => void handleOpenInNewTab()}
+            className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-body-2 font-medium text-earth shadow-sm transition-colors hover:bg-surface-hover disabled:opacity-60"
           >
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            <span>Open in new tab</span>
-          </a>
+            <span>{openingNewTab ? 'Opening…' : 'Open in new tab'}</span>
+          </button>
 
           <button
             type="button"
