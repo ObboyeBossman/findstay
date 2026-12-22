@@ -8,6 +8,7 @@ import {
   reorderPhotos,
   setCoverPhoto,
   validateMediaFile,
+  validatePropertyPhotoResolution,
 } from '../src/features/media/validation.ts';
 
 test('validateMediaFile enforces 5 MB limit and MIME rules per ownerType', () => {
@@ -174,4 +175,19 @@ test('deletePhotoWithAuth uses latest photo snapshot for concurrent deletions', 
     assert.equal(resB.nextPhotos[0].isCover, true);
     assert.equal(resB.nextPhotos[0].position, 0);
   }
+});
+
+test('validatePropertyPhotoResolution enforces 1080p minimum for both landscape and portrait', () => {
+  assert.deepEqual(validatePropertyPhotoResolution(1920, 1080, 'landscape.jpg'), { valid: true });
+  assert.deepEqual(validatePropertyPhotoResolution(1080, 1920, 'portrait.jpg'), { valid: true });
+  assert.deepEqual(validatePropertyPhotoResolution(3840, 2160, '4k.jpg'), { valid: true });
+
+  const lowRes = validatePropertyPhotoResolution(1280, 720, 'small.jpg');
+  assert.equal(lowRes.valid, false);
+  if (!lowRes.valid) {
+    assert.match(lowRes.reason, /1280×720/);
+  }
+
+  const skinnyBanner = validatePropertyPhotoResolution(1920, 400, 'banner.jpg');
+  assert.equal(skinnyBanner.valid, false);
 });

@@ -32,6 +32,7 @@ import {
   reorderPhotos,
   setCoverPhoto,
   validateMediaFile,
+  validatePropertyPhotoDimensions,
 } from './validation';
 import { convertImageToWebp } from './webp';
 
@@ -143,19 +144,28 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
   const remainingSlots = Math.max(0, maxPhotos - photos.length);
   const isAtLimit = remainingSlots === 0;
 
+  const rejectPhoto = (message: string) => {
+    setError(message);
+    showToast({
+      variant: 'error',
+      title: 'Photo not added',
+      message,
+    });
+  };
+
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0 || disabled) return;
     setError(null);
 
     const token = session?.access_token;
     if (!token) {
-      setError('Please sign in again before uploading photos.');
+      rejectPhoto('Please sign in again before uploading photos.');
       return;
     }
 
     const selected = Array.from(fileList);
     if (selected.length > remainingSlots) {
-      setError(
+      rejectPhoto(
         `You can upload at most ${maxPhotos} photos per property (${remainingSlots} slot${remainingSlots === 1 ? '' : 's'} remaining).`,
       );
       return;
@@ -166,12 +176,12 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
       try {
         resolvedOwnerId = await onEnsureOwnerId();
       } catch (err) {
-        setError(getSafeErrorMessage(err, 'Unable to prepare photo upload.'));
+        rejectPhoto(getSafeErrorMessage(err, 'Unable to prepare photo upload.'));
         return;
       }
     }
     if (!resolvedOwnerId) {
-      setError('Save your property details first before uploading photos.');
+      rejectPhoto('Save your property details first before uploading photos.');
       return;
     }
 
@@ -179,25 +189,31 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
 
     for (const rawFile of selected) {
       if (!rawFile || !rawFile.name.trim()) {
-        setError('Please select a valid image file.');
+        rejectPhoto('Please select a valid image file.');
         continue;
       }
       if (rawFile.name.includes('..') || rawFile.name.includes('/') || rawFile.name.includes('\\')) {
-        setError('File name must not contain path separators.');
+        rejectPhoto('File name must not contain path separators.');
         continue;
       }
       if (rawFile.size <= 0) {
-        setError('This file is empty. Please choose another image.');
+        rejectPhoto('This file is empty. Please choose another image.');
         continue;
       }
       if (rawFile.size > MAX_RAW_PHOTO_BYTES) {
-        setError(
+        rejectPhoto(
           `"${rawFile.name}" is ${formatBytes(rawFile.size)}, which is too large to process (max 25 MB).`,
         );
         continue;
       }
       if (!isCandidateImageFile(rawFile)) {
-        setError(`Unsupported file type for "${rawFile.name}". Please choose an image file.`);
+        rejectPhoto(`Unsupported file type for "${rawFile.name}". Please choose an image file.`);
+        continue;
+      }
+
+      const dimensionCheck = await validatePropertyPhotoDimensions(rawFile);
+      if (!dimensionCheck.valid) {
+        rejectPhoto(dimensionCheck.reason);
         continue;
       }
 
@@ -280,7 +296,7 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
           message: `${webpFile.name} (${formatBytes(webpFile.size)}) is ready.`,
         });
       } catch (err) {
-        setError(getSafeErrorMessage(err, 'Photo upload failed. Please retry.'));
+        rejectPhoto(getSafeErrorMessage(err, 'Photo upload failed. Please retry.'));
       } finally {
         setUploads((prev) => prev.filter((u) => u.id !== uploadKey));
       }

@@ -28,6 +28,7 @@ import {
   useAuthPanelTransition,
 } from './AuthShell';
 import { startGoogleOAuth, useGoogleOAuthAvailability } from './googleOAuth';
+import { PasswordRequirements } from './PasswordRequirements';
 import { canAccessAdminPortal, canAccessOwnerPortal } from './permissions';
 import { TurnstileWidget } from './TurnstileWidget';
 
@@ -757,6 +758,26 @@ export const AuthFlowPage: React.FC<Props> = () => {
             !canAccessAdminPortal(ctx)
           ) {
             ctx = await becomeOwner(accessToken);
+          }
+          if (
+            isOwnerAccount &&
+            canAccessOwnerPortal(ctx) &&
+            (trimmedName || normalizedPhone)
+          ) {
+            await apiFetch('/owner/org', {
+              method: 'PATCH',
+              accessToken,
+              body: JSON.stringify({
+                ...(trimmedName
+                  ? {
+                      name: trimmedName.slice(0, 120),
+                      displayName: trimmedName.slice(0, 80),
+                    }
+                  : {}),
+                ...(normalizedPhone ? { contactPhone: normalizedPhone } : {}),
+              }),
+            });
+            ctx = await refreshSessionContext(accessToken);
           }
           homeRoute =
             isOwnerAccount && canAccessOwnerPortal(ctx)
@@ -1587,6 +1608,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         aria-invalid={fieldErrors.password ? 'true' : undefined}
+                        aria-describedby="signup-password-requirements"
                         className={authInputClass({
                           hasError: Boolean(fieldErrors.password),
                           hasTrailing: true,
@@ -1594,6 +1616,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                       />
                     </AuthInputRow>
                     <InlineError id="signup-password-error" message={fieldErrors.password} />
+                    <PasswordRequirements id="signup-password-requirements" checks={passwordChecks} />
 
                     <div className="mt-3">
                       <AuthInputRow icon={<Lock className="h-5 w-5 text-status-info-fg" weight="fill" />}>

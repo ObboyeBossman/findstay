@@ -27,6 +27,70 @@ export type FileValidationResult =
   | { valid: true }
   | { valid: false; reason: string };
 
+export const MIN_PHOTO_LONG_EDGE_PX = 1920;
+export const MIN_PHOTO_SHORT_EDGE_PX = 1080;
+
+/**
+ * Enforces a minimum 1080p resolution for property photos in either landscape (≥1920×1080)
+ * or portrait (≥1080×1920) orientation.
+ */
+export function validatePropertyPhotoResolution(
+  width: number,
+  height: number,
+  filename: string,
+): FileValidationResult {
+  const longEdge = Math.max(width, height);
+  const shortEdge = Math.min(width, height);
+  if (longEdge < MIN_PHOTO_LONG_EDGE_PX || shortEdge < MIN_PHOTO_SHORT_EDGE_PX) {
+    return {
+      valid: false,
+      reason: `"${filename}" is ${width}×${height} and may look blurry when enlarged. Please upload a photo that is at least 1920×1080 (landscape) or 1080×1920 (portrait).`,
+    };
+  }
+  return { valid: true };
+}
+
+export async function validatePropertyPhotoDimensions(file: File): Promise<FileValidationResult> {
+  let width = 0;
+  let height = 0;
+
+  try {
+    if (typeof createImageBitmap === 'function') {
+      const bitmap = await createImageBitmap(file);
+      width = bitmap.width;
+      height = bitmap.height;
+      bitmap.close();
+    } else {
+      const dimensions = await readImageDimensions(file);
+      width = dimensions.width;
+      height = dimensions.height;
+    }
+  } catch {
+    return {
+      valid: false,
+      reason: `Unable to read the dimensions of "${file.name}". Please choose a valid JPEG, PNG, or WebP image.`,
+    };
+  }
+
+  return validatePropertyPhotoResolution(width, height, file.name);
+}
+
+function readImageDimensions(file: File): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve({ width: image.naturalWidth, height: image.naturalHeight });
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Unable to read image dimensions.'));
+    };
+    image.src = objectUrl;
+  });
+}
+
 /**
  * Early client-side check matching the API and PostgreSQL rules (`S1-09-T6`, `NFR-17`):
  * rejects empty files, files larger than 5 MB, path-traversal names, and disallowed MIME types.

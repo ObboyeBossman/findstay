@@ -23,6 +23,8 @@ export {
   setCoverPhoto,
   TARGET_3G_WEBP_MAX_BYTES,
   validateMediaFile,
+  validatePropertyPhotoDimensions,
+  validatePropertyPhotoResolution,
 } from './validation';
 export { convertImageToWebp } from './webp';
 export type {

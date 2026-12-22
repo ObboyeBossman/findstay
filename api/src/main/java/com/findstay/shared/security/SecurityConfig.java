@@ -77,7 +77,7 @@ public class SecurityConfig {
                             .requestMatchers(HttpMethod.PUT, "/api/v1/media/local/**").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/paystack/**").permitAll();
                     if (apiDocsEnabled) {
-                        auth.requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
+                        auth.requestMatchers("/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
                                 .permitAll();
                     }
                     auth.anyRequest().authenticated();
