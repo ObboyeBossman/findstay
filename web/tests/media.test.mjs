@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  deletePhotoWithAuth,
   formatBytes,
   isSignedUrlExpired,
   MAX_UPLOAD_BYTES,
@@ -70,4 +71,107 @@ test('reorderPhotos and setCoverPhoto update positions and cover cleanly', () =>
   assert.deepEqual(withCover.map((p) => p.isCover), [false, false, true]);
   assert.equal(formatBytes(2048), '2 KB');
   assert.equal(formatBytes(5 * 1024 * 1024), '5.0 MB');
+});
+
+test('deletePhotoWithAuth blocks deletion when access token is missing or expired', async () => {
+  const photos = [
+    { assetId: 'a', documentId: 'd1', publicUrl: '/a', storageKey: 'k1', sizeBytes: 1000, isCover: true, position: 0 },
+    { assetId: 'b', documentId: 'd2', publicUrl: '/b', storageKey: 'k2', sizeBytes: 2000, isCover: false, position: 1 },
+  ];
+
+  // Missing token: server delete must not be called
+  let serverCalls = 0;
+  const missingResult = await deletePhotoWithAuth({
+    token: undefined,
+    assetId: 'a',
+    photos,
+    deleteOnServer: async () => {
+      serverCalls += 1;
+    },
+  });
+  assert.equal(serverCalls, 0);
+  assert.equal(missingResult.ok, false);
+  if (!missingResult.ok) {
+    assert.match(missingResult.message, /sign in again/i);
+  }
+
+  // Blank token: server delete must not be called
+  const blankResult = await deletePhotoWithAuth({
+    token: '   ',
+    assetId: 'a',
+    photos,
+    deleteOnServer: async () => {
+      serverCalls += 1;
+    },
+  });
+  assert.equal(serverCalls, 0);
+  assert.equal(blankResult.ok, false);
+
+  // Expired token (401): error returned and photo not removed
+  const expiredErr = Object.assign(new Error('Unauthorized'), { status: 401 });
+  const expiredResult = await deletePhotoWithAuth({
+    token: 'expired-jwt',
+    assetId: 'a',
+    photos,
+    deleteOnServer: async () => {
+      throw expiredErr;
+    },
+  });
+  assert.equal(expiredResult.ok, false);
+  if (!expiredResult.ok) {
+    assert.match(expiredResult.message, /session has expired/i);
+  }
+
+  // Server confirmation: removes photo, re-indexes, and promotes next cover
+  const okResult = await deletePhotoWithAuth({
+    token: 'valid-jwt',
+    assetId: 'a',
+    photos,
+    deleteOnServer: async () => {},
+  });
+  assert.equal(okResult.ok, true);
+  if (okResult.ok) {
+    assert.deepEqual(okResult.nextPhotos.map((p) => p.assetId), ['b']);
+    assert.equal(okResult.nextPhotos[0].position, 0);
+    assert.equal(okResult.nextPhotos[0].isCover, true);
+  }
+});
+
+test('deletePhotoWithAuth uses latest photo snapshot for concurrent deletions', async () => {
+  let latestPhotos = [
+    { assetId: 'a', documentId: 'd1', publicUrl: '/a', storageKey: 'k1', sizeBytes: 1000, isCover: true, position: 0 },
+    { assetId: 'b', documentId: 'd2', publicUrl: '/b', storageKey: 'k2', sizeBytes: 2000, isCover: false, position: 1 },
+    { assetId: 'c', documentId: 'd3', publicUrl: '/c', storageKey: 'k3', sizeBytes: 3000, isCover: false, position: 2 },
+  ];
+
+  let resolveB;
+  const deleteA = deletePhotoWithAuth({
+    token: 'valid-jwt',
+    assetId: 'a',
+    photos: () => latestPhotos,
+    deleteOnServer: async () => {},
+  });
+  const deleteB = deletePhotoWithAuth({
+    token: 'valid-jwt',
+    assetId: 'b',
+    photos: () => latestPhotos,
+    deleteOnServer: () => new Promise((resolve) => {
+      resolveB = resolve;
+    }),
+  });
+
+  const resA = await deleteA;
+  assert.equal(resA.ok, true);
+  if (resA.ok) {
+    latestPhotos = resA.nextPhotos;
+  }
+
+  resolveB();
+  const resB = await deleteB;
+  assert.equal(resB.ok, true);
+  if (resB.ok) {
+    assert.deepEqual(resB.nextPhotos.map((p) => p.assetId), ['c']);
+    assert.equal(resB.nextPhotos[0].isCover, true);
+    assert.equal(resB.nextPhotos[0].position, 0);
+  }
 });

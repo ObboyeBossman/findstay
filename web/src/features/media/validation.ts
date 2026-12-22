@@ -113,3 +113,63 @@ export function setCoverPhoto(
     isCover: item.assetId === assetId,
   }));
 }
+
+export function removePhotoFromList(
+  items: readonly ManagedPhotoItem[],
+  assetId: string,
+): ManagedPhotoItem[] {
+  const filtered = items
+    .filter((p) => p.assetId !== assetId)
+    .map((p, idx) => ({ ...p, position: idx }));
+  if (filtered.length > 0 && !filtered.some((p) => p.isCover)) {
+    filtered[0] = { ...filtered[0], isCover: true };
+  }
+  return filtered;
+}
+
+export async function deletePhotoWithAuth(options: {
+  token: string | null | undefined;
+  assetId: string;
+  photos: readonly ManagedPhotoItem[] | (() => readonly ManagedPhotoItem[]);
+  deleteOnServer: (token: string, assetId: string) => Promise<void>;
+}): Promise<
+  | { ok: true; nextPhotos: ManagedPhotoItem[] }
+  | { ok: false; title: string; message: string }
+> {
+  const token = options.token?.trim();
+  if (!token) {
+    return {
+      ok: false,
+      title: 'Authentication required',
+      message: 'Please sign in again before deleting photos.',
+    };
+  }
+
+  try {
+    await options.deleteOnServer(token, options.assetId);
+  } catch (err) {
+    const status =
+      typeof err === 'object' && err !== null && 'status' in err
+        ? (err as { status?: unknown }).status
+        : undefined;
+    const message =
+      status === 401
+        ? 'Your session has expired. Please sign in again before deleting photos.'
+        : err instanceof Error && err.message.trim()
+          ? err.message
+          : 'Unable to remove photo.';
+    return {
+      ok: false,
+      title: 'Could not delete photo',
+      message,
+    };
+  }
+
+  const latestPhotos =
+    typeof options.photos === 'function' ? options.photos() : options.photos;
+
+  return {
+    ok: true,
+    nextPhotos: removePhotoFromList(latestPhotos, options.assetId),
+  };
+}

@@ -25,6 +25,7 @@ import {
 } from './api';
 import type { ManagedPhotoItem } from './types';
 import {
+  deletePhotoWithAuth,
   formatBytes,
   MAX_PROPERTY_PHOTOS,
   reorderPhotos,
@@ -89,7 +90,10 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
   const [closingGallery, setClosingGallery] = useState(false);
   const [enlargedAssetId, setEnlargedAssetId] = useState<string | null>(null);
   const [brokenAssetIds, setBrokenAssetIds] = useState<Record<string, boolean>>({});
+  const [deletingAssetIds, setDeletingAssetIds] = useState<Record<string, boolean>>({});
   const closeTimerRef = useRef<number | null>(null);
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
 
   const openGallery = useCallback(() => {
     if (closeTimerRef.current !== null) {
@@ -295,30 +299,61 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
   };
 
   const handleRemove = async (assetId: string) => {
-    const token = session?.access_token;
-    if (token) {
-      try {
-        await deleteOwnerMedia(token, assetId);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unable to remove photo.');
+    if (disabled || deletingAssetIds[assetId]) return;
+    setError(null);
+    setDeletingAssetIds((prev) => ({ ...prev, [assetId]: true }));
+
+    try {
+      const result = await deletePhotoWithAuth({
+        token: session?.access_token,
+        assetId,
+        photos: () => photosRef.current,
+        deleteOnServer: deleteOwnerMedia,
+      });
+
+      if (!result.ok) {
+        setError(result.message);
+        showToast({
+          variant: 'error',
+          title: result.title,
+          message: result.message,
+        });
         return;
       }
+
+      const previousPhotos = photosRef.current;
+      const filtered = result.nextPhotos;
+      photosRef.current = filtered;
+
+      await onChange(filtered);
+
+      if (enlargedAssetId === assetId) {
+        const removedIdx = previousPhotos.findIndex((p) => p.assetId === assetId);
+        const nextFallback = filtered[Math.min(Math.max(removedIdx, 0), filtered.length - 1)] ?? null;
+        setEnlargedAssetId(nextFallback?.assetId ?? null);
+      }
+      if (filtered.length === 0 && galleryOpen) {
+        closeGallery();
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : 'Unable to update photos after deletion.';
+      setError(message);
+      showToast({
+        variant: 'error',
+        title: 'Could not update photos',
+        message,
+      });
+    } finally {
+      setDeletingAssetIds((prev) => {
+        if (!prev[assetId]) return prev;
+        const next = { ...prev };
+        delete next[assetId];
+        return next;
+      });
     }
-    const filtered = photos
-      .filter((p) => p.assetId !== assetId)
-      .map((p, idx) => ({ ...p, position: idx }));
-    if (filtered.length > 0 && !filtered.some((p) => p.isCover)) {
-      filtered[0] = { ...filtered[0], isCover: true };
-    }
-    if (enlargedAssetId === assetId) {
-      const removedIdx = photos.findIndex((p) => p.assetId === assetId);
-      const nextFallback = filtered[Math.min(removedIdx, filtered.length - 1)] ?? null;
-      setEnlargedAssetId(nextFallback?.assetId ?? null);
-    }
-    if (filtered.length === 0 && galleryOpen) {
-      closeGallery();
-    }
-    onChange(filtered);
   };
 
   const enlargedIndex = enlargedAssetId
@@ -510,9 +545,10 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
                   </button>
                   <button
                     type="button"
+                    disabled={disabled || Boolean(deletingAssetIds[photo.assetId])}
                     onClick={() => void handleRemove(photo.assetId)}
                     aria-label={`Remove photo ${index + 1}`}
-                    className="rounded-lg border border-border-subtle p-1 text-status-error-fg hover:bg-surface-hover"
+                    className="rounded-lg border border-border-subtle p-1 text-status-error-fg hover:bg-surface-hover disabled:opacity-40"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -636,13 +672,15 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
 
                   <button
                     type="button"
+                    disabled={disabled || Boolean(deletingAssetIds[enlargedPhoto.assetId])}
                     onClick={() => void handleRemove(enlargedPhoto.assetId)}
-                    className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-status-error-border bg-status-error-bg px-4 py-2 text-body-2 font-medium text-status-error-fg transition-colors hover:bg-surface-hover"
+                    className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-status-error-border bg-status-error-bg px-4 py-2 text-body-2 font-medium text-status-error-fg transition-colors hover:bg-surface-hover disabled:opacity-50"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    <span>Delete photo</span>
+                    <span>{deletingAssetIds[enlargedPhoto.assetId] ? 'Deleting…' : 'Delete photo'}</span>
                   </button>
                 </div>
+                {error ? <InlineError id={`${errorId}-enlarged`} message={error} /> : null}
               </div>
             ) : (
               <>
@@ -748,9 +786,10 @@ export const PhotoUploader: React.FC<PhotoUploaderProps> = ({
                           </button>
                           <button
                             type="button"
+                            disabled={disabled || Boolean(deletingAssetIds[photo.assetId])}
                             onClick={() => void handleRemove(photo.assetId)}
                             aria-label={`Delete photo ${index + 1}`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle text-status-error-fg transition-colors hover:border-status-error-border hover:bg-status-error-bg"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle text-status-error-fg transition-colors hover:border-status-error-border hover:bg-status-error-bg disabled:opacity-40"
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </button>
