@@ -19,6 +19,20 @@ export function getCurrentGhanaMonth(now: Date = new Date()): string {
   return `${year}-${month}`;
 }
 
+/** Returns the current Ghana (`Africa/Accra`) `YYYY-MM-DD` string. */
+export function getCurrentGhanaDate(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Accra',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const year = parts.find((p) => p.type === 'year')?.value ?? String(now.getUTCFullYear());
+  const month = parts.find((p) => p.type === 'month')?.value ?? '01';
+  const day = parts.find((p) => p.type === 'day')?.value ?? '01';
+  return `${year}-${month}-${day}`;
+}
+
 /** Shifts a `YYYY-MM` string by `deltaMonths` (e.g. `-1` or `+1`). */
 export function shiftMonth(month: string, deltaMonths: number): string {
   const match = MONTH_PATTERN.exec(month);

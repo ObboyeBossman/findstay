@@ -68,6 +68,7 @@ class AvailabilityModuleIntegrationTest extends AbstractIntegrationTest {
     private UUID orgBId;
     private UUID guestId;
     private UUID propertyAId;
+    private UUID propertyAEmptyId;
     private UUID unitA1Id;
     private UUID unitA2Id;
 
@@ -80,6 +81,7 @@ class AvailabilityModuleIntegrationTest extends AbstractIntegrationTest {
         orgBId = UUID.randomUUID();
         guestId = UUID.randomUUID();
         propertyAId = UUID.randomUUID();
+        propertyAEmptyId = UUID.randomUUID();
         unitA1Id = UUID.randomUUID();
         unitA2Id = UUID.randomUUID();
 
@@ -96,6 +98,25 @@ class AvailabilityModuleIntegrationTest extends AbstractIntegrationTest {
 
         seedPropertyAndUnit(propertyAId, orgAId, unitA1Id, "Ocean Deluxe Room", 45000L);
         seedUnitOnly(propertyAId, unitA2Id, "Garden Studio", 32000L);
+        seedPropertyWithoutUnits(propertyAEmptyId, orgAId, "Garden Annex", "Takoradi");
+    }
+
+    @Test
+    @Req("FR-18")
+    void ownerFixtureSupportsMultiplePropertiesAndAPropertyWithoutUnits() throws Exception {
+        mockMvc.perform(get("/api/v1/owner/properties")
+                        .with(jwt().jwt(j -> j.subject(ownerAId.toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        mockMvc.perform(get("/api/v1/owner/properties/{propertyId}", propertyAEmptyId)
+                        .with(jwt().jwt(j -> j.subject(ownerAId.toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.units.length()").value(0));
+
+        mockMvc.perform(get("/api/v1/owner/properties/{propertyId}", propertyAEmptyId)
+                        .with(jwt().jwt(j -> j.subject(ownerBId.toString()))))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -410,6 +431,17 @@ class AvailabilityModuleIntegrationTest extends AbstractIntegrationTest {
                 VALUES (?, ?, ?, 'STAFF', false, now())
                 """,
                 UUID.randomUUID(), orgId, staffUserId
+        );
+    }
+
+    private void seedPropertyWithoutUnits(UUID propertyId, UUID orgId, String name, String town) {
+        jdbc.update(
+                """
+                INSERT INTO listing.property
+                    (id, organization_id, name, accommodation_type_id, town, status, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 'ACTIVE', now(), now())
+                """,
+                propertyId, orgId, name, SUITE_TYPE_ID, town
         );
     }
 

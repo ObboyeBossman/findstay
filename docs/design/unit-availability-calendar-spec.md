@@ -7,7 +7,9 @@
 ---
 
 ## 1. Layout & Controls
-- **Property & Unit Picker:** Top selector lets owners and authorised property staff choose a property and one of its units (`GET /api/v1/owner/properties` → `GET /api/v1/owner/properties/:id`). When opened from `/owner/listings/:propertyId/calendar`, that property is pre-selected automatically.
+- **Property & Unit Picker:** Top selector lets owners and authorised property staff choose a property and one of its units (`GET /api/v1/owner/properties` → `GET /api/v1/owner/properties/:id`). When opened from `/owner/listings/:propertyId/calendar`, that property is pre-selected automatically. The selectors and an **Add property** action remain visible even when the selected property has no units.
+- **Month Summary:** Show open-night, blocked-night, and selected-night counts above the grid, plus a clear selection action while dates are selected.
+- **Today & Block Feedback:** The Ghana current date is visibly marked, and clicking a blocked date highlights that block and keeps its quick **Unblock** action available.
 - **Month Navigation:** `< Previous Month`, current month label in Ghana time (`Africa/Accra`, `YYYY-MM`), and `Next Month >`, plus a `Today` jump button.
 - **Legend (accessible, never colour-alone — `NFR-07`):**
   - **Available:** neutral card tile with open dot/label.

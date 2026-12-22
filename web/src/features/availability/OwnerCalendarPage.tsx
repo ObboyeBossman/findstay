@@ -12,7 +12,6 @@ import {
   Trash2,
 } from '../../components/icons';
 import { OwnerOverviewAside } from '../../components/OwnerOverviewAside';
-import { usePortalRightPanel } from '../../components/portalPanelStore';
 import { OwnerCalendarSkeleton, ShimmerBox } from '../../components/PortalShimmers';
 import { useRouteLoadingGate } from '../../components/routeLoaderStore';
 import { InlineError, useToast } from '../../components/ui';
@@ -34,6 +33,7 @@ import {
   addDays,
   buildMondayFirstGrid,
   formatMonthHeading,
+  getCurrentGhanaDate,
   getCurrentGhanaMonth,
   isDateInSelection,
   shiftMonth,
@@ -100,7 +100,6 @@ export const OwnerCalendarPage: React.FC = () => {
   const [formError, setFormError] = useState<string | null>(null);
 
   const canWrite = hasPermission('availability.write');
-  const { rightPanelOpen } = usePortalRightPanel();
 
   useRouteLoadingGate(loadingProps);
 
@@ -251,6 +250,14 @@ export const OwnerCalendarPage: React.FC = () => {
     [units, selectedUnitId],
   );
 
+  const calendarSummary = useMemo(() => {
+    const openNights = calendar?.days.filter((day) => day.state === 'AVAILABLE').length ?? 0;
+    const blockedNights = calendar?.days.filter((day) => day.state === 'OWNER_BLOCKED').length ?? 0;
+    const selectedValidation = validateBlockDateRange(startDate, endDate);
+    const selectedNights = selectedValidation.valid ? selectedValidation.nights : 0;
+    return { openNights, blockedNights, selectedNights };
+  }, [calendar, startDate, endDate]);
+
   const handleDayClick = (isoDate: string, state: string, blockId: string | null) => {
     setFormError(null);
     if (state === 'OWNER_BLOCKED' && blockId) {
@@ -346,8 +353,7 @@ export const OwnerCalendarPage: React.FC = () => {
     }
   };
 
-  const showSetupEmpty =
-    !loadingProps && (properties.length === 0 || (units.length === 0 && !loadingUnits));
+  const showSetupEmpty = !loadingProps && properties.length === 0;
   const unitEditPath = selectedPropertyId
     ? `/owner/listings/${selectedPropertyId}/edit`
     : '/owner/listings';
@@ -422,12 +428,21 @@ export const OwnerCalendarPage: React.FC = () => {
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="font-ui text-heading-5 font-medium text-earth">Calendar</h1>
-            <Link
-              to="/owner/listings"
-              className="inline-flex items-center rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-surface-hover"
-            >
-              Properties
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/owner/listings"
+                className="inline-flex min-h-touch items-center rounded-full border border-border-subtle bg-surface-card px-3.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:bg-surface-hover"
+              >
+                Properties
+              </Link>
+              <Link
+                to="/owner/listings/new"
+                className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-status-info-fg px-3.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Add property
+              </Link>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:grid-cols-2 sm:gap-4 sm:rounded-3xl sm:p-5">
@@ -479,6 +494,22 @@ export const OwnerCalendarPage: React.FC = () => {
               </select>
             </div>
           </div>
+
+          {!loadingUnits && units.length === 0 && selectedPropertyId ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-surface-card p-3.5 shadow-sm sm:p-5">
+              <div>
+                <p className="text-body-2 font-semibold text-earth">Add rooms to open this calendar</p>
+                <p className="mt-1 text-caption text-earth/65">You can switch properties or add rooms before blocking dates.</p>
+              </div>
+              <Link
+                to={`/owner/listings/${selectedPropertyId}/edit#section-units`}
+                className="inline-flex min-h-touch items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3.5 text-caption font-semibold text-earth hover:bg-surface-hover"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Add rooms
+              </Link>
+            </div>
+          ) : null}
 
           <div className="flex flex-col items-start gap-6 lg:flex-row lg:gap-0">
             {/* Monthly Calendar Grid */}
@@ -539,6 +570,38 @@ export const OwnerCalendarPage: React.FC = () => {
                 </span>
               </div>
 
+              <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl border border-border-subtle bg-canvas p-2.5 text-center sm:mt-4 sm:gap-3 sm:p-3">
+                <div>
+                  <p className="text-nano font-bold uppercase tracking-wide text-earth/60">Open nights</p>
+                  <p className="mt-1 text-body-2 font-bold text-status-success-fg">{calendarSummary.openNights}</p>
+                </div>
+                <div>
+                  <p className="text-nano font-bold uppercase tracking-wide text-earth/60">Blocked nights</p>
+                  <p className="mt-1 text-body-2 font-bold text-status-warning-fg">{calendarSummary.blockedNights}</p>
+                </div>
+                <div>
+                  <p className="text-nano font-bold uppercase tracking-wide text-earth/60">Selected nights</p>
+                  <p className="mt-1 text-body-2 font-bold text-olive">{calendarSummary.selectedNights}</p>
+                </div>
+              </div>
+
+              {startDate || endDate ? (
+                <div className="mt-2 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStartDate('');
+                      setEndDate('');
+                      setHighlightedBlockId(null);
+                      setFormError(null);
+                    }}
+                    className="inline-flex min-h-touch items-center rounded-full border border-border-subtle bg-surface-card px-3.5 text-caption font-semibold text-earth hover:bg-surface-hover"
+                  >
+                    Clear selection
+                  </button>
+                </div>
+              ) : null}
+
               {loadingCalendar ? (
                 <div className="mt-3 grid grid-cols-7 gap-1 sm:mt-4 sm:gap-2" aria-busy="true" aria-label="Loading month grid">
                   {Array.from({ length: 28 }, (_, idx) => (
@@ -564,12 +627,16 @@ export const OwnerCalendarPage: React.FC = () => {
                       const dayNumber = Number(cell.date.slice(8, 10));
                       const isBlocked = cell.state === 'OWNER_BLOCKED';
                       const isSelected = !isBlocked && isDateInSelection(cell.date, startDate, endDate);
+                      const isToday = cell.date === getCurrentGhanaDate();
                       const isHighlighted = Boolean(
                         cell.blockId && cell.blockId === highlightedBlockId,
                       );
 
                       let tileStyle =
                         'border-border-subtle bg-canvas text-earth hover:bg-surface-hover';
+                      if (isToday) {
+                        tileStyle += ' ring-1 ring-olive ring-offset-1 ring-offset-canvas';
+                      }
                       if (isBlocked) {
                         tileStyle = isHighlighted
                           ? 'border-terracotta-dark bg-status-warning-bg text-status-warning-fg ring-2 ring-terracotta-dark'
@@ -583,7 +650,7 @@ export const OwnerCalendarPage: React.FC = () => {
                           key={cell.date}
                           type="button"
                           onClick={() => handleDayClick(cell.date, cell.state, cell.blockId)}
-                          aria-label={`${cell.date} ${isBlocked ? 'Owner Blocked' : 'Available'}`}
+                          aria-label={`${cell.date}${isToday ? ' Today' : ''} ${isBlocked ? 'Owner Blocked' : 'Available'}`}
                           className={`flex min-h-touch flex-col items-center justify-center rounded-lg border p-1 text-center transition-colors sm:rounded-xl sm:p-1.5 ${tileStyle}`}
                         >
                           <span className="text-caption font-bold leading-none sm:text-body-2">{dayNumber}</span>
@@ -608,14 +675,7 @@ export const OwnerCalendarPage: React.FC = () => {
             </section>
 
             {/* Right Column: Block Form + Active Blocks */}
-            <div
-              aria-hidden={!rightPanelOpen}
-              className={`fs-right-panel-shell shrink-0 overflow-hidden ${
-                rightPanelOpen
-                  ? 'w-full opacity-100 lg:ml-8 lg:w-64 lg:translate-x-0'
-                  : 'pointer-events-none hidden lg:ml-0 lg:block lg:w-0 lg:translate-x-4 lg:opacity-0'
-              }`}
-            >
+            <div className="fs-right-panel-shell w-full shrink-0 overflow-visible lg:ml-8 lg:w-64">
               <aside className="w-full space-y-4 lg:w-64 lg:space-y-5">
               {canWrite ? (
                 <form
@@ -694,7 +754,13 @@ export const OwnerCalendarPage: React.FC = () => {
                     className="mt-5 inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-full bg-status-info-fg px-4 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90 disabled:opacity-50"
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>{savingBlock ? 'Blocking…' : 'Block Dates'}</span>
+                    <span>
+                      {savingBlock
+                        ? 'Blocking…'
+                        : calendarSummary.selectedNights > 0
+                          ? `Block ${calendarSummary.selectedNights} night${calendarSummary.selectedNights === 1 ? '' : 's'}`
+                          : 'Block Dates'}
+                    </span>
                   </button>
                 </form>
               ) : null}
