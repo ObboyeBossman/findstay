@@ -1,5 +1,6 @@
 package com.findstay.verification.internal;
 
+import com.findstay.verification.api.NiaCheckOutcome;
 import com.findstay.verification.api.VerificationCaseStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -34,6 +35,19 @@ class VerificationCase {
 
     @Column(name = "decided_at")
     private Instant decidedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "nia_check_outcome", length = 32)
+    private NiaCheckOutcome niaCheckOutcome;
+
+    @Column(name = "nia_check_provider", length = 32)
+    private String niaCheckProvider;
+
+    @Column(name = "nia_check_reference", length = 128)
+    private String niaCheckReference;
+
+    @Column(name = "nia_checked_at")
+    private Instant niaCheckedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -90,6 +104,30 @@ class VerificationCase {
 
     Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    NiaCheckOutcome getNiaCheckOutcome() {
+        return niaCheckOutcome;
+    }
+
+    String getNiaCheckProvider() {
+        return niaCheckProvider;
+    }
+
+    String getNiaCheckReference() {
+        return niaCheckReference;
+    }
+
+    Instant getNiaCheckedAt() {
+        return niaCheckedAt;
+    }
+
+    void recordNiaCheck(NiaCheckOutcome outcome, String provider, String reference, Instant checkedAt) {
+        this.niaCheckOutcome = outcome;
+        this.niaCheckProvider = provider;
+        this.niaCheckReference = reference;
+        this.niaCheckedAt = checkedAt;
+        this.updatedAt = checkedAt;
     }
 
     void resubmit(byte[] updatedEncryptedCard, Instant now) {

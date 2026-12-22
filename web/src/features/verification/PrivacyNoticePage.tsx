@@ -181,8 +181,10 @@ export const PrivacyNoticePage: React.FC = () => {
               IP address).
             </li>
             <li>
-              <strong>Property Owners:</strong> Ghana Card PIN (AES-256 encrypted at rest and always
-              masked in responses), ownership proof, and Ghana Tourism Authority (GTA) licence stored
+              <strong>Property Owners:</strong> Ghana Card PIN (AES-256 encrypted at rest, always
+              masked in responses, and—when live NIA verification is enabled—checked via an
+              authorised National Identification Authority (NIA) verification partner solely to
+              confirm identity), ownership proof, and Ghana Tourism Authority (GTA) licence stored
               in private Cloudflare R2 storage accessed only via 5-minute authorised signed URLs.
             </li>
           </ul>
@@ -196,7 +198,9 @@ export const PrivacyNoticePage: React.FC = () => {
             FindStay never sells, rents, or trades your personal data. Public property listings never
             expose personal owner emails, phone numbers, or government ID numbers. Private
             verification documents are strictly limited to the owning account holder and authorised
-            FindStay compliance reviewers.
+            FindStay compliance reviewers; when automated Ghana Card KYC is active, only the
+            minimum required identifier is transmitted over TLS to our contracted NIA verification
+            provider without logging raw ID numbers.
           </p>
         </section>
 

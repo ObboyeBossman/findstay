@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -190,6 +191,17 @@ class IdentityAdminService implements IdentityAdminApi {
         return admins.stream()
                 .map(a -> toView(a, profilesById.get(a.getId())))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<String> findDisplayName(UUID userId) {
+        if (userId == null) {
+            return Optional.empty();
+        }
+        return profileRepository.findById(userId)
+                .map(UserProfile::getFullName)
+                .filter(name -> name != null && !name.isBlank());
     }
 
     private static AdminUserView toView(UserAccount account, UserProfile profile) {

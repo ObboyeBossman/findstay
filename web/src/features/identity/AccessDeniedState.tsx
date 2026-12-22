@@ -48,7 +48,14 @@ export const AccessDeniedState: React.FC<AccessDeniedStateProps> = ({
         ? 'Go to Owner Portal'
         : 'Back to Guest Home';
 
-  const heading = areaName ? `Access denied to ${areaName}` : 'Access denied';
+  const isTransient = Boolean(onRetry);
+  const heading = isTransient
+    ? areaName
+      ? `Couldn't load ${areaName}`
+      : "Couldn't verify your session"
+    : areaName
+      ? `Access denied to ${areaName}`
+      : 'Access denied';
   const explanation =
     reason ??
     (areaName
@@ -59,13 +66,25 @@ export const AccessDeniedState: React.FC<AccessDeniedStateProps> = ({
     <section
       role="alert"
       aria-labelledby="access-denied-heading"
-      className="mx-auto flex w-full max-w-2xl flex-col items-center rounded-2xl border border-status-error-border bg-surface-card px-5 py-10 text-center shadow-sm sm:px-8"
+      className={`mx-auto flex w-full max-w-2xl flex-col items-center rounded-2xl border bg-surface-card px-5 py-10 text-center shadow-sm sm:px-8 ${
+        isTransient ? 'border-border-subtle' : 'border-status-error-border'
+      }`}
     >
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-status-error-border bg-status-error-bg text-status-error-fg">
+      <div
+        className={`mb-4 flex h-14 w-14 items-center justify-center rounded-full border ${
+          isTransient
+            ? 'border-status-warning-border bg-status-warning-bg text-status-warning-fg'
+            : 'border-status-error-border bg-status-error-bg text-status-error-fg'
+        }`}
+      >
         <ShieldAlert className="h-7 w-7" aria-hidden="true" />
       </div>
 
-      <StatusBadge variant="error" label="403 · Access Denied" />
+      {isTransient ? (
+        <StatusBadge variant="warning" label="Temporarily unavailable" />
+      ) : (
+        <StatusBadge variant="error" label="403 · Access Denied" />
+      )}
 
       <h1
         id="access-denied-heading"
