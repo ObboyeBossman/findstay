@@ -1,6 +1,7 @@
 package com.findstay.identity.api;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -20,4 +21,6 @@ public interface IdentityAdminApi {
     AdminUserView restoreUser(UUID userId, UUID adminUserId);
 
     List<AdminUserView> listActiveAdmins();
+
+    Optional<String> findDisplayName(UUID userId);
 }

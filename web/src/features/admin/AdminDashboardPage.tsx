@@ -98,10 +98,8 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <div className="w-full min-w-0 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-display text-heading-5 font-bold text-earth sm:text-heading-4">
-          Dashboard
-        </h1>
+      <div className="flex items-center justify-end gap-2">
+        <h1 className="sr-only">Dashboard</h1>
 
         <button
           type="button"

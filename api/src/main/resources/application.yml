@@ -55,6 +55,12 @@ findstay:
     secret-key: ${PAYSTACK_SECRET_KEY:}
     webhook-secret: ${PAYSTACK_WEBHOOK_SECRET:}
     payout-scheduler-enabled: ${PAYOUT_SCHEDULER_ENABLED:false}
+  verification:
+    ghana-card:
+      provider: ${GHANA_CARD_VERIFY_PROVIDER:noop}
+      api-url: ${GHANA_CARD_VERIFY_API_URL:}
+      api-key: ${GHANA_CARD_VERIFY_API_KEY:}
+      app-id: ${GHANA_CARD_VERIFY_APP_ID:}
 
 management:
   endpoints:

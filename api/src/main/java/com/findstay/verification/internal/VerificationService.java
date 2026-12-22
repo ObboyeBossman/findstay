@@ -1,5 +1,6 @@
 package com.findstay.verification.internal;
 
+import com.findstay.identity.api.IdentityAdminApi;
 import com.findstay.media.api.MediaAssetSummary;
 import com.findstay.media.api.MediaOwnerType;
 import com.findstay.media.api.MediaServiceApi;
@@ -13,6 +14,7 @@ import com.findstay.organization.api.OrganizationSummary;
 import com.findstay.shared.error.ApiError;
 import com.findstay.shared.error.AppException;
 import com.findstay.shared.id.IdGenerator;
+import com.findstay.verification.api.NiaCheckOutcome;
 import com.findstay.verification.api.ReviewDecisionType;
 import com.findstay.verification.api.ReviewDecisionView;
 import com.findstay.verification.api.ReviewEntityKind;
@@ -28,6 +30,7 @@ import com.findstay.verification.internal.VerificationDtos.ResubmitVerificationR
 import com.findstay.verification.internal.VerificationDtos.SubmitVerificationRequest;
 import com.findstay.verification.internal.VerificationDtos.SubmittedDocumentInput;
 import com.findstay.verification.internal.VerificationDtos.VerificationPresignResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,6 +58,8 @@ class VerificationService implements VerificationReviewApi {
     private final VerificationDocumentRepository documentRepository;
     private final ReviewDecisionRepository decisionRepository;
     private final GhanaCardCryptoService cryptoService;
+    private final GhanaCardVerificationClient ghanaCardVerificationClient;
+    private final ObjectProvider<IdentityAdminApi> identityAdminApi;
     private final MediaServiceApi mediaService;
     private final OrganizationAccessApi organizationAccess;
     private final NotificationSender notificationSender;
@@ -66,6 +71,8 @@ class VerificationService implements VerificationReviewApi {
             VerificationDocumentRepository documentRepository,
             ReviewDecisionRepository decisionRepository,
             GhanaCardCryptoService cryptoService,
+            GhanaCardVerificationClient ghanaCardVerificationClient,
+            ObjectProvider<IdentityAdminApi> identityAdminApi,
             MediaServiceApi mediaService,
             OrganizationAccessApi organizationAccess,
             NotificationSender notificationSender,
@@ -76,6 +83,8 @@ class VerificationService implements VerificationReviewApi {
         this.documentRepository = documentRepository;
         this.decisionRepository = decisionRepository;
         this.cryptoService = cryptoService;
+        this.ghanaCardVerificationClient = ghanaCardVerificationClient;
+        this.identityAdminApi = identityAdminApi;
         this.mediaService = mediaService;
         this.organizationAccess = organizationAccess;
         this.notificationSender = notificationSender;
@@ -140,6 +149,7 @@ class VerificationService implements VerificationReviewApi {
                 encryptedCard,
                 now
         );
+        runNiaVerification(request.ghanaCardNumber(), actorUserId, verificationCase, now);
         caseRepository.saveAndFlush(verificationCase);
 
         for (VerificationDocumentType type : REQUIRED_DOCUMENT_TYPES) {
@@ -228,6 +238,10 @@ class VerificationService implements VerificationReviewApi {
             documentRepository.save(doc);
         }
         verificationCase.resubmit(updatedEncryptedCard, now);
+        String cardForNiaCheck = (request.ghanaCardNumber() != null && !request.ghanaCardNumber().isBlank())
+                ? request.ghanaCardNumber()
+                : cryptoService.decrypt(verificationCase.getGhanaCardNumberEncrypted());
+        runNiaVerification(cardForNiaCheck, actorUserId, verificationCase, now);
         caseRepository.saveAndFlush(verificationCase);
 
         organizationAccess.updateVerificationStatus(organizationId, VerificationCaseStatus.PENDING.name());
@@ -568,8 +582,38 @@ class VerificationService implements VerificationReviewApi {
                 verificationCase.getSubmittedAt(),
                 verificationCase.getDecidedAt(),
                 docViews,
-                decisionViews
+                decisionViews,
+                verificationCase.getNiaCheckOutcome(),
+                verificationCase.getNiaCheckProvider(),
+                verificationCase.getNiaCheckedAt()
         );
+    }
+
+    private void runNiaVerification(
+            String rawGhanaCardNumber,
+            UUID actorUserId,
+            VerificationCase verificationCase,
+            Instant now
+    ) {
+        String normalized = rawGhanaCardNumber == null
+                ? ""
+                : rawGhanaCardNumber.trim().toUpperCase(java.util.Locale.ROOT);
+        IdentityAdminApi identityApi = identityAdminApi.getIfAvailable();
+        String expectedFullName = (identityApi != null && actorUserId != null)
+                ? identityApi.findDisplayName(actorUserId).orElse(null)
+                : null;
+        GhanaCardVerificationClient.GhanaCardVerificationResult result;
+        try {
+            result = ghanaCardVerificationClient.verify(normalized, expectedFullName);
+        } catch (RuntimeException ex) {
+            result = new GhanaCardVerificationClient.GhanaCardVerificationResult(
+                    NiaCheckOutcome.PROVIDER_UNAVAILABLE,
+                    "unknown",
+                    null,
+                    "Automated NIA verification failed; manual admin review required."
+            );
+        }
+        verificationCase.recordNiaCheck(result.outcome(), result.provider(), result.referenceId(), now);
     }
 
     private VerificationDocumentView toDocumentView(VerificationDocument doc) {

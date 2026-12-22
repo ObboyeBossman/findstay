@@ -17,6 +17,13 @@ export type VerificationDocumentStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export type ReviewDecisionType = 'APPROVE' | 'REQUEST_CORRECTIONS' | 'REJECT';
 
+export type NiaCheckOutcome =
+  | 'VERIFIED'
+  | 'MISMATCH'
+  | 'INCONCLUSIVE'
+  | 'PROVIDER_DISABLED'
+  | 'PROVIDER_UNAVAILABLE';
+
 export type VerificationDocumentView = {
   id: string;
   documentType: VerificationDocumentType;
@@ -47,6 +54,9 @@ export type VerificationCaseView = {
   decidedAt: string | null;
   documents: VerificationDocumentView[];
   decisions: ReviewDecisionView[];
+  niaCheckOutcome?: NiaCheckOutcome | null;
+  niaCheckProvider?: string | null;
+  niaCheckedAt?: string | null;
 };
 
 export type OwnerVerificationStatusResponse = {

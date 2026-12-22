@@ -1,5 +1,6 @@
 import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   BadgeCheck,
@@ -32,6 +33,7 @@ import {
   submitOwnerVerification,
 } from './api';
 import type {
+  NiaCheckOutcome,
   OwnerVerificationStatusResponse,
   SubmittedDocumentInput,
   VerificationCaseStatus,
@@ -95,6 +97,21 @@ function statusDisplayLabel(status: string): string {
       return 'Rejected';
     default:
       return 'Not Submitted';
+  }
+}
+
+function niaCheckLabel(outcome: NiaCheckOutcome): string {
+  switch (outcome) {
+    case 'VERIFIED':
+      return 'NIA Verified';
+    case 'MISMATCH':
+      return 'Details Mismatch — Admin Review';
+    case 'INCONCLUSIVE':
+      return 'Inconclusive — Admin Review';
+    case 'PROVIDER_DISABLED':
+      return 'Manual Admin Review';
+    case 'PROVIDER_UNAVAILABLE':
+      return 'Queued for Manual Review';
   }
 }
 
@@ -601,6 +618,37 @@ export const OwnerVerificationPage: React.FC = () => {
             );
           })}
 
+          {/* NIA Identity Check (when recorded on case) */}
+          {currentCase?.niaCheckOutcome ? (
+            <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
+              <div className="sm:col-span-4">
+                <span className="block text-caption font-semibold text-earth">
+                  NIA Identity Check
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-caption text-earth/80 sm:col-span-8">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-micro font-semibold ${
+                    currentCase.niaCheckOutcome === 'VERIFIED'
+                      ? 'bg-status-success-bg text-status-success-fg'
+                      : currentCase.niaCheckOutcome === 'MISMATCH'
+                        ? 'bg-status-error-bg text-status-error-fg'
+                        : currentCase.niaCheckOutcome === 'PROVIDER_DISABLED'
+                          ? 'bg-status-info-bg text-status-info-fg'
+                          : 'bg-status-warning-bg text-status-warning-fg'
+                  }`}
+                >
+                  {niaCheckLabel(currentCase.niaCheckOutcome)}
+                </span>
+                {currentCase.niaCheckedAt ? (
+                  <span className="text-micro text-earth/55">
+                    Checked {formatAccraTimestamp(currentCase.niaCheckedAt)}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
           {/* Submitted / Decision Metadata (only when a case exists) */}
           {currentCase ? (
             <div className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-12 sm:items-center sm:gap-4">
@@ -646,11 +694,22 @@ export const OwnerVerificationPage: React.FC = () => {
         ) : null}
 
         {isEditable ? (
-          <div className="flex items-center justify-end border-t border-border-subtle/75 pt-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle/75 pt-3.5">
+            <p className="text-micro text-earth/65">
+              By submitting, you consent to encrypted Ghana Card storage and automated NIA
+              identity verification under our{' '}
+              <Link
+                to="/privacy"
+                className="font-semibold text-earth underline underline-offset-2 hover:text-olive"
+              >
+                Privacy Notice
+              </Link>
+              .
+            </p>
             <button
               type="submit"
               disabled={submitting || Boolean(uploadingType)}
-              className="inline-flex items-center justify-center rounded-full bg-olive px-4 py-1.5 text-caption font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-60"
+              className="inline-flex shrink-0 items-center justify-center rounded-full bg-olive px-4 py-1.5 text-caption font-semibold text-ivory shadow-sm transition-colors hover:bg-olive-hover disabled:opacity-60"
             >
               {submitting
                 ? 'Submitting…'
