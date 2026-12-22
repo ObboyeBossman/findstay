@@ -2,11 +2,11 @@ package com.findstay.notification.internal;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -65,45 +65,48 @@ final class NotificationAdapters {
         }
     }
 
-    static class GhanaSmsProviderAdapter implements SmsProviderAdapter {
-        private static final Logger log = LoggerFactory.getLogger(GhanaSmsProviderAdapter.class);
-
-        @Override
-        public String providerName() {
-            return "ghana";
-        }
-
-        @Override
-        public String sendSms(String toPhone, String body) {
-            if (toPhone == null || !toPhone.startsWith("+233")) {
-                throw new IllegalArgumentException("Ghana SMS provider requires a +233 E.164 phone number");
-            }
-            String messageId = "ghana-sms-" + UUID.randomUUID();
-            log.info("SMS dispatched via Ghana SMS adapter [id={}, to={}]", messageId, toPhone);
-            return messageId;
-        }
-    }
-
     @Configuration
     static class NotificationAdapterConfig {
 
-        @Bean
-        @ConditionalOnMissingBean(EmailProviderAdapter.class)
-        EmailProviderAdapter defaultEmailProviderAdapter() {
-            return new LogEmailProviderAdapter();
-        }
+        private static final Logger log = LoggerFactory.getLogger(NotificationAdapterConfig.class);
 
         @Bean
-        @ConditionalOnProperty(name = "findstay.notifications.sms.provider", havingValue = "ghana")
-        @ConditionalOnMissingBean(SmsProviderAdapter.class)
-        SmsProviderAdapter ghanaSmsProviderAdapter() {
-            return new GhanaSmsProviderAdapter();
+        EmailProviderAdapter emailProviderAdapter(
+                @Value("${findstay.notifications.email.provider:log}") String provider,
+                @Value("${findstay.notifications.email.from:}") String from,
+                @Value("${findstay.notifications.email.resend-api-key:}") String apiKey) {
+            return switch (normalise(provider)) {
+                case "resend" -> new ResendEmailProviderAdapter(
+                        ResendEmailProviderAdapter.DEFAULT_ENDPOINT, apiKey, from);
+                case "log", "" -> new LogEmailProviderAdapter();
+                default -> throw new IllegalStateException("Unknown email provider: " + provider);
+            };
         }
 
+        /** A disabled SMS channel needs no credentials, whatever provider is named. */
         @Bean
-        @ConditionalOnMissingBean(SmsProviderAdapter.class)
-        SmsProviderAdapter noopSmsProviderAdapter() {
-            return new NoopSmsProviderAdapter();
+        SmsProviderAdapter smsProviderAdapter(
+                @Value("${findstay.notifications.sms.enabled:false}") boolean enabled,
+                @Value("${findstay.notifications.sms.provider:noop}") String provider,
+                @Value("${findstay.notifications.sms.sender-id:}") String senderId,
+                @Value("${findstay.notifications.sms.arkesel-api-key:}") String apiKey) {
+            if (!enabled) {
+                return new NoopSmsProviderAdapter();
+            }
+            return switch (normalise(provider)) {
+                // "ghana" is the earlier name of this setting.
+                case "arkesel", "ghana" -> new ArkeselSmsProviderAdapter(
+                        ArkeselSmsProviderAdapter.DEFAULT_ENDPOINT, apiKey, senderId);
+                case "noop", "" -> {
+                    log.warn("SMS is enabled but the provider is 'noop': no messages will reach phones");
+                    yield new NoopSmsProviderAdapter();
+                }
+                default -> throw new IllegalStateException("Unknown SMS provider: " + provider);
+            };
+        }
+
+        private static String normalise(String value) {
+            return value.trim().toLowerCase(Locale.ROOT);
         }
     }
 }

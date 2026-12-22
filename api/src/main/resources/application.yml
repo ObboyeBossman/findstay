@@ -46,11 +46,15 @@ findstay:
     presign-download-ttl-seconds: ${R2_PRESIGN_DOWNLOAD_TTL_SECONDS:300}
   notifications:
     email:
-      provider: ${NOTIFICATION_EMAIL_PROVIDER:log}
+      provider: ${NOTIFICATION_EMAIL_PROVIDER:log}  # log | resend
+      from: ${NOTIFICATION_EMAIL_FROM:}
+      resend-api-key: ${RESEND_API_KEY:}
     sms:
       enabled: ${NOTIFICATION_SMS_ENABLED:false}
-      provider: ${NOTIFICATION_SMS_PROVIDER:noop}
-    retry-scheduler-enabled: ${NOTIFICATION_RETRY_SCHEDULER_ENABLED:false}
+      provider: ${NOTIFICATION_SMS_PROVIDER:noop}  # noop | arkesel
+      sender-id: ${NOTIFICATION_SMS_SENDER_ID:}
+      arkesel-api-key: ${ARKESEL_API_KEY:}
+    retry-scheduler-enabled: ${NOTIFICATION_RETRY_SCHEDULER_ENABLED:true}
   paystack:
     secret-key: ${PAYSTACK_SECRET_KEY:}
     webhook-secret: ${PAYSTACK_WEBHOOK_SECRET:}
