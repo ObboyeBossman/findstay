@@ -187,27 +187,59 @@ export const OwnerVerificationSkeleton: React.FC = () => (
 );
 
 /** Layout shimmer matching Notification Inbox (`NotificationsPage`). */
-export const NotificationsSkeleton: React.FC = () => (
-  <div aria-busy="true" aria-label="Loading notifications" className="space-y-3">
-    {[0, 1, 2, 3].map((idx) => (
-      <div
-        key={idx}
-        className="flex flex-col gap-3 rounded-3xl border border-border-subtle bg-surface-card p-5 shadow-sm sm:flex-row sm:items-start sm:justify-between sm:p-6"
-      >
-        <div className="w-full space-y-2">
-          <div className="flex items-center gap-2">
-            <ShimmerBox className="h-5 w-16 rounded-full" />
-            <ShimmerBox className="h-3.5 w-28 rounded-full" />
+export const NotificationsSkeleton: React.FC<{ inPortalShell?: boolean }> = ({
+  inPortalShell = true,
+}) => {
+  const list = (
+    <div aria-busy="true" aria-label="Loading notifications" className="space-y-4">
+      {[0, 1, 2, 3].map((idx) => (
+        <div
+          key={idx}
+          className="flex flex-col gap-3 rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md sm:flex-row sm:items-start sm:justify-between sm:p-7"
+        >
+          <div className="w-full space-y-2">
+            <div className="flex items-center gap-2">
+              <ShimmerBox className="h-5 w-16 rounded-full" />
+              <ShimmerBox className="h-3.5 w-28 rounded-full" />
+            </div>
+            <ShimmerBox className="h-5 w-56 rounded-full" />
+            <ShimmerBox className="h-4 w-full max-w-md rounded-full" />
+            <ShimmerBox className="h-3.5 w-32 rounded-full" />
           </div>
-          <ShimmerBox className="h-5 w-56 rounded-full" />
-          <ShimmerBox className="h-4 w-full max-w-md rounded-full" />
-          <ShimmerBox className="h-3.5 w-32 rounded-full" />
+          <ShimmerBox className="h-10 w-28 shrink-0 rounded-full" />
         </div>
-        <ShimmerBox className="h-9 w-28 shrink-0 rounded-full" />
+      ))}
+    </div>
+  );
+
+  if (inPortalShell) {
+    return list;
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="overflow-hidden rounded-3xl border border-border-subtle bg-surface-card shadow-md">
+        <div className="grid grid-cols-1 lg:grid-cols-12">
+          <aside className="bg-ivory/50 p-4 sm:p-5 lg:col-span-3">
+            <div className="flex items-center justify-between gap-2 px-3 pb-3">
+              <ShimmerBox className="h-5 w-28 rounded-full" />
+              <ShimmerBox className="h-5 w-16 rounded-full" />
+            </div>
+            <div className="flex flex-wrap gap-1 lg:flex-col">
+              {[0, 1, 2, 3].map((idx) => (
+                <ShimmerBox key={idx} className="h-9 w-24 rounded-xl lg:w-full" />
+              ))}
+            </div>
+            <div className="mt-4 pt-2">
+              <ShimmerBox className="h-10 w-full rounded-xl" />
+            </div>
+          </aside>
+          <div className="p-5 sm:p-6 lg:col-span-9">{list}</div>
+        </div>
       </div>
-    ))}
-  </div>
-);
+    </div>
+  );
+};
 
 /** Layout shimmer matching Admin KPI dashboard & audit feed. */
 export const AdminDashboardSkeleton: React.FC = () => (
@@ -251,16 +283,90 @@ export const AdminListSkeleton: React.FC<{ rows?: number }> = ({ rows = 4 }) => 
   </div>
 );
 
-/** Layout shimmer matching Stay card rows (`GuestHomePage` & `AllStaysPage`). */
-export const StayGridSkeleton: React.FC<{ cards?: number }> = ({ cards = 8 }) => (
-  <div aria-busy="true" aria-label="Loading stays" className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-    {Array.from({ length: cards }, (_, idx) => (
-      <div key={idx} className="space-y-2.5">
-        <ShimmerBox className="aspect-portrait w-full rounded-2xl" />
-        <ShimmerBox className="h-4 w-36 rounded-full" />
-        <ShimmerBox className="h-3.5 w-24 rounded-full" />
-        <ShimmerBox className="h-3.5 w-20 rounded-full" />
+const StayCardSkeleton: React.FC = () => (
+  <div className="rounded-3xl border border-border-subtle bg-surface-card p-2 shadow-sm">
+    <ShimmerBox className="aspect-square w-full rounded-2xl" />
+    <div className="px-1 pb-0.5 pt-2">
+      <div className="flex items-baseline justify-between gap-1.5">
+        <ShimmerBox className="h-3.5 w-28 rounded-full" />
+        <ShimmerBox className="h-3.5 w-14 shrink-0 rounded-full" />
       </div>
+      <ShimmerBox className="mt-1.5 h-3 w-4/5 rounded-full" />
+      <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-border-subtle/70 pt-1.5">
+        <ShimmerBox className="h-3 w-12 rounded-full" />
+        <ShimmerBox className="h-3 w-10 rounded-full" />
+        <ShimmerBox className="h-3 w-10 rounded-full" />
+      </div>
+    </div>
+  </div>
+);
+
+/** Layout shimmer matching Stay card grid (`AllStaysPage`). */
+export const StayGridSkeleton: React.FC<{ cards?: number }> = ({ cards = 10 }) => (
+  <div
+    aria-busy="true"
+    aria-label="Loading stays"
+    className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+  >
+    {Array.from({ length: cards }, (_, idx) => (
+      <StayCardSkeleton key={idx} />
     ))}
+  </div>
+);
+
+/** Layout shimmer matching place-grouped horizontal stay rows (`GuestHomePage`). */
+export const HomePlaceRowsSkeleton: React.FC<{ rows?: number; cardsPerRow?: number }> = ({
+  rows = 2,
+  cardsPerRow = 5,
+}) => (
+  <div aria-busy="true" aria-label="Loading stays" className="space-y-8">
+    {Array.from({ length: rows }, (_, rowIdx) => (
+      <section key={rowIdx} className="space-y-3">
+        <div className="flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <ShimmerBox className="hidden h-8 w-8 rounded-full sm:block" />
+            <ShimmerBox className="h-6 w-40 rounded-full sm:w-48" />
+            <ShimmerBox className="hidden h-8 w-8 rounded-full sm:block" />
+          </div>
+          <ShimmerBox className="h-7 w-20 rounded-full sm:h-8" />
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {Array.from({ length: cardsPerRow }, (_, cardIdx) => (
+            <StayCardSkeleton key={cardIdx} />
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
+);
+
+/** Layout shimmer matching `PropertyDetailPage` (gallery + 2-column details & booking card). */
+export const PropertyDetailSkeleton: React.FC = () => (
+  <div aria-busy="true" aria-label="Loading property details" className="mx-auto max-w-6xl space-y-6 py-4">
+    <ShimmerBox className="h-72 w-full rounded-3xl sm:h-96" />
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:items-start">
+      <div className="space-y-5 lg:col-span-2">
+        <div className="space-y-4 rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md">
+          <ShimmerBox className="h-7 w-64 rounded-full" />
+          <ShimmerBox className="h-4 w-48 rounded-full" />
+          <div className="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-3">
+            <ShimmerBox className="h-14 rounded-2xl" />
+            <ShimmerBox className="h-14 rounded-2xl" />
+            <ShimmerBox className="h-14 rounded-2xl" />
+          </div>
+        </div>
+        <div className="space-y-3 rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md">
+          <ShimmerBox className="h-5 w-40 rounded-full" />
+          <ShimmerBox className="h-4 w-full rounded-full" />
+          <ShimmerBox className="h-4 w-5/6 rounded-full" />
+        </div>
+      </div>
+      <div className="space-y-4 rounded-3xl border border-border-subtle bg-surface-card p-6 shadow-md">
+        <ShimmerBox className="h-7 w-36 rounded-full" />
+        <ShimmerBox className="h-11 w-full rounded-2xl" />
+        <ShimmerBox className="h-11 w-full rounded-2xl" />
+        <ShimmerBox className="h-12 w-full rounded-full" />
+      </div>
+    </div>
   </div>
 );

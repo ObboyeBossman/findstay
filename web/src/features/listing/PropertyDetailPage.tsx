@@ -36,7 +36,8 @@ import {
   Zap,
 } from '../../components/icons';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { EmptyState, InlineError, SkeletonList, useToast } from '../../components/ui';
+import { PropertyDetailSkeleton } from '../../components/PortalShimmers';
+import { EmptyState, InlineError, useToast } from '../../components/ui';
 import { invalidateCache } from '../../lib/resourceCache';
 import { useWishlist } from './useWishlist';
 import { useAuth } from '../identity';
@@ -422,11 +423,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
   };
 
   if (loading) {
-    return (
-      <div className="mx-auto max-w-6xl space-y-6 py-4">
-        <SkeletonList count={4} />
-      </div>
-    );
+    return <PropertyDetailSkeleton />;
   }
 
   if (error || !property) {

@@ -7,7 +7,7 @@ import {
   X,
 } from '../components/icons';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { StayGridSkeleton } from '../components/PortalShimmers';
+import { HomePlaceRowsSkeleton } from '../components/PortalShimmers';
 import { useRouteLoadingGate } from '../components/routeLoaderStore';
 import { StayCard } from '../components/StayCard';
 import { InlineError } from '../components/ui';
@@ -220,7 +220,7 @@ export const GuestHomePage: React.FC = () => {
 
             {/* Airbnb-Style Place Rows with Compact "Business Day" Style Cards (5 per row on desktop) */}
             {loading ? (
-              <StayGridSkeleton cards={8} />
+              <HomePlaceRowsSkeleton rows={2} cardsPerRow={5} />
             ) : filteredListings.length === 0 ? (
               <div className="mx-auto flex max-w-sm flex-col items-center px-4 py-8 text-center">
                 <Building2 className="mb-2 h-6 w-6 text-earth/70" aria-hidden="true" />

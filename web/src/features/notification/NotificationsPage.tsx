@@ -277,7 +277,7 @@ export const NotificationsPage: React.FC = () => {
   );
 
   if (loading) {
-    return <NotificationsSkeleton />;
+    return <NotificationsSkeleton inPortalShell={inPortalShell} />;
   }
 
   if (error) {

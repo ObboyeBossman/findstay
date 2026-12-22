@@ -177,7 +177,7 @@ export const AllStaysPage: React.FC = () => {
         {error ? <InlineError id="all-stays-error" message={error} /> : null}
 
         {loading ? (
-          <StayGridSkeleton cards={8} />
+          <StayGridSkeleton cards={10} />
         ) : filtered.length === 0 ? (
           <div className="mx-auto flex max-w-sm flex-col items-center px-4 py-8 text-center">
             <Building2 className="mb-2 h-6 w-6 text-earth/70" aria-hidden="true" />
