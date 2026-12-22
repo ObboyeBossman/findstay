@@ -90,28 +90,20 @@ const BUDGET_PRESETS: ReadonlyArray<{ label: string; hint: string; maxPesewas: n
 ];
 
 const RECENT_SEARCHES_KEY = 'findstay_recent_searches';
-const DEFAULT_RECENT_SEARCHES = [
-  'Anaji Boutique',
-  'Oceanfront Takoradi',
-  'Chapel Hill',
-  'Airport Ridge Villa',
-  'Cantonments Accra',
-  'Student hostel Kumasi',
-] as const;
 
 function readRecentSearches(): string[] {
-  if (typeof window === 'undefined') return [...DEFAULT_RECENT_SEARCHES];
+  if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(RECENT_SEARCHES_KEY);
-    if (!raw) return [...DEFAULT_RECENT_SEARCHES];
+    if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
+    if (Array.isArray(parsed)) {
       return parsed.filter((v): v is string => typeof v === 'string' && v.trim().length > 0).slice(0, 6);
     }
   } catch {
     // Ignore storage errors
   }
-  return [...DEFAULT_RECENT_SEARCHES];
+  return [];
 }
 
 function recordRecentSearch(term: string): string[] {
@@ -675,26 +667,32 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                       <h3 className="font-display text-subtitle font-semibold text-earth">
                         Recent searches
                       </h3>
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        {recentSearches.map((term) => (
-                          <button
-                            key={term}
-                            type="button"
-                            onClick={() => {
-                              setWhereInput(term);
-                              searchInputRef.current?.focus();
-                            }}
-                            className="flex items-center gap-4 rounded-2xl bg-surface-muted/75 p-2.5 text-left transition-colors hover:bg-surface-hover"
-                          >
-                            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-hover text-earth">
-                              <Clock className="h-5 w-5" aria-hidden="true" />
-                            </span>
-                            <span className="min-w-0 flex-1 truncate text-body-2 font-medium text-earth">
-                              {term}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
+                      {recentSearches.length === 0 ? (
+                        <p className="rounded-2xl bg-surface-muted/60 px-4 py-5 text-center text-caption text-earth/65">
+                          No recent searches yet. Press Enter after typing a search to save it here.
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          {recentSearches.map((term) => (
+                            <button
+                              key={term}
+                              type="button"
+                              onClick={() => {
+                                setWhereInput(term);
+                                searchInputRef.current?.focus();
+                              }}
+                              className="flex items-center gap-4 rounded-2xl bg-surface-muted/75 p-2.5 text-left transition-colors hover:bg-surface-hover"
+                            >
+                              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-hover text-earth">
+                                <Clock className="h-5 w-5" aria-hidden="true" />
+                              </span>
+                              <span className="min-w-0 flex-1 truncate text-body-2 font-medium text-earth">
+                                {term}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <div className="space-y-3.5 border-t border-border-subtle pt-5">
