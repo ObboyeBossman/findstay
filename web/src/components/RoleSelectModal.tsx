@@ -265,7 +265,7 @@ export const RoleSelectModal: React.FC<RoleSelectModalProps> = ({
           type="button"
           onClick={() => scheduleTransition(onClose)}
           aria-label="Close dialog"
-          className="absolute right-3.5 top-3.5 inline-flex h-7 w-7 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-earth/75 transition-colors hover:border-border-subtle hover:bg-surface-hover hover:text-earth"
+          className="absolute right-3.5 top-3.5 inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-earth/45 bg-surface-card text-earth transition-colors hover:border-earth hover:bg-surface-hover hover:text-earth"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -295,7 +295,7 @@ export const RoleSelectModal: React.FC<RoleSelectModalProps> = ({
                 onClick={() => setSelectedRole(id)}
                 className={`group relative flex flex-row items-center gap-3 rounded-2xl border p-3.5 text-left transition-all sm:flex-col sm:items-center sm:gap-0 sm:p-4 sm:text-center ${
                   isSelected
-                    ? 'border-status-info-border bg-status-info-border text-earth shadow-md'
+                    ? 'border-status-info-border bg-status-info-border text-on-brand shadow-md'
                     : 'border-border-subtle bg-surface-card text-earth shadow-sm hover:border-status-info-border/80 hover:shadow-md'
                 }`}
               >
@@ -304,8 +304,8 @@ export const RoleSelectModal: React.FC<RoleSelectModalProps> = ({
                   aria-hidden="true"
                   className={`order-last inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors sm:order-none sm:absolute sm:right-3 sm:top-3 ${
                     isSelected
-                      ? 'border-border-subtle bg-earth text-on-brand'
-                      : 'border-border-subtle bg-surface-card'
+                      ? 'border-earth bg-earth text-on-brand'
+                      : 'border-earth/45 bg-surface-card'
                   }`}
                 >
                   {isSelected ? <Check className="h-3 w-3" /> : null}
@@ -316,12 +316,16 @@ export const RoleSelectModal: React.FC<RoleSelectModalProps> = ({
                 </div>
 
                 <div className="min-w-0 flex-1 sm:w-full">
-                  <h3 className="font-sans text-body-2 font-semibold text-earth sm:mt-2.5 sm:text-label">
+                  <h3
+                    className={`font-sans text-body-2 font-semibold sm:mt-2.5 sm:text-label ${
+                      isSelected ? 'text-on-brand' : 'text-earth'
+                    }`}
+                  >
                     {title}
                   </h3>
                   <p
                     className={`mt-1 line-clamp-2 text-caption leading-snug sm:mt-1.5 sm:line-clamp-none ${
-                      isSelected ? 'text-earth/85' : 'text-earth/65'
+                      isSelected ? 'text-on-brand' : 'text-earth/65'
                     }`}
                   >
                     {description}
