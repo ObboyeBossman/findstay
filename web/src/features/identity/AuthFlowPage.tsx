@@ -1,16 +1,16 @@
 import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  At,
   CheckCircle2,
   ChevronLeft,
-  DeviceMobile,
   Eye,
   EyeOff,
   Loader,
-  LockKey,
+  Lock,
+  Mail,
   MailCheck,
-  UserCircle,
+  Phone,
+  User,
   X,
 } from '../../components/icons';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -904,7 +904,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
         {step === 'no-account' ? (
           <div className="mt-6 space-y-3.5 text-left">
             <div className="flex items-center justify-center gap-2 rounded-full border border-status-info-border/45 bg-status-info-bg/45 px-4 py-3 text-body-2">
-              <At className="h-5 w-5 shrink-0 text-status-info-fg" weight="duotone" aria-hidden="true" />
+              <Mail className="h-5 w-5 shrink-0 text-status-info-fg" weight="fill" aria-hidden="true" />
               <span className="truncate font-medium text-earth">{email}</span>
             </div>
 
@@ -1025,7 +1025,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                 }}
                 className="inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-full border border-status-success-border/45 bg-status-success-bg/55 px-6 py-3 text-body-2 font-medium text-earth shadow-sm transition-all hover:border-status-success-border hover:bg-status-success-bg disabled:opacity-60"
               >
-                <At className="h-5 w-5 text-status-success-fg" weight="duotone" aria-hidden="true" />
+                <Mail className="h-5 w-5 text-status-success-fg" weight="fill" aria-hidden="true" />
                 <span>Use another account</span>
               </button>
 
@@ -1058,7 +1058,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                   <label htmlFor="auth-email" className="sr-only">
                     Email address
                   </label>
-                  <AuthInputRow icon={<At className="h-5 w-5 text-status-info-fg" weight="duotone" />}>
+                  <AuthInputRow icon={<Mail className="h-5 w-5 text-status-info-fg" weight="fill" />}>
                     <input
                       id="auth-email"
                       type="email"
@@ -1080,7 +1080,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                   <label htmlFor="auth-phone" className="sr-only">
                     Phone number
                   </label>
-                  <AuthInputRow icon={<DeviceMobile className="h-5 w-5 text-status-success-fg" weight="duotone" />}>
+                  <AuthInputRow icon={<Phone className="h-5 w-5 text-status-success-fg" weight="fill" />}>
                     <input
                       id="auth-phone"
                       type="tel"
@@ -1152,18 +1152,18 @@ export const AuthFlowPage: React.FC<Props> = () => {
               >
                 {entryMethod === 'email' ? (
                   <>
-                    <DeviceMobile
+                    <Phone
                       className="h-5 w-5 text-status-success-fg"
-                      weight="duotone"
+                      weight="fill"
                       aria-hidden="true"
                     />
                     <span>Phone</span>
                   </>
                 ) : (
                   <>
-                    <At
+                    <Mail
                       className="h-5 w-5 text-status-info-fg"
-                      weight="duotone"
+                      weight="fill"
                       aria-hidden="true"
                     />
                     <span>Email</span>
@@ -1181,7 +1181,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                 <label htmlFor="auth-email-edit" className="sr-only">
                   Email address
                 </label>
-                <AuthInputRow icon={<At className="h-5 w-5 text-status-info-fg" weight="duotone" />}>
+                <AuthInputRow icon={<Mail className="h-5 w-5 text-status-info-fg" weight="fill" />}>
                   <input
                     id="auth-email-edit"
                     type="email"
@@ -1213,7 +1213,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                 Password
               </label>
               <AuthInputRow
-                icon={<LockKey className="h-5 w-5 text-status-info-fg" weight="duotone" />}
+                icon={<Lock className="h-5 w-5 text-status-info-fg" weight="fill" />}
                 trailing={
                   <button
                     type="button"
@@ -1222,9 +1222,9 @@ export const AuthFlowPage: React.FC<Props> = () => {
                     className="absolute right-1.5 top-1/2 inline-flex min-h-touch min-w-touch -translate-y-1/2 items-center justify-center rounded-lg text-earth/55 hover:text-status-info-fg"
                   >
                     {showPassword ? (
-                      <EyeOff className="h-5 w-5" weight="regular" />
+                      <EyeOff className="h-5 w-5" weight="fill" />
                     ) : (
-                      <Eye className="h-5 w-5" weight="regular" />
+                      <Eye className="h-5 w-5" weight="fill" />
                     )}
                   </button>
                 }
@@ -1479,7 +1479,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                     <label htmlFor="signup-email" className="sr-only">
                       Email address
                     </label>
-                    <AuthInputRow icon={<At className="h-5 w-5 text-status-info-fg" weight="duotone" />}>
+                    <AuthInputRow icon={<Mail className="h-5 w-5 text-status-info-fg" weight="fill" />}>
                       <input
                         id="signup-email"
                         type="email"
@@ -1506,7 +1506,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                     <label htmlFor="signup-full-name" className="sr-only">
                       Full name
                     </label>
-                    <AuthInputRow icon={<UserCircle className="h-5 w-5 text-status-info-fg" weight="duotone" />}>
+                    <AuthInputRow icon={<User className="h-5 w-5 text-status-info-fg" weight="fill" />}>
                       <input
                         id="signup-full-name"
                         type="text"
@@ -1527,7 +1527,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                     <label htmlFor="signup-phone" className="sr-only">
                       Phone number (optional)
                     </label>
-                    <AuthInputRow icon={<DeviceMobile className="h-5 w-5 text-status-success-fg" weight="duotone" />}>
+                    <AuthInputRow icon={<Phone className="h-5 w-5 text-status-success-fg" weight="fill" />}>
                       <input
                         id="signup-phone"
                         type="tel"
@@ -1560,7 +1560,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                 <div className="space-y-3.5">
                   <div>
                     <AuthInputRow
-                      icon={<LockKey className="h-5 w-5 text-status-info-fg" weight="duotone" />}
+                      icon={<Lock className="h-5 w-5 text-status-info-fg" weight="fill" />}
                       trailing={
                         <button
                           type="button"
@@ -1569,9 +1569,9 @@ export const AuthFlowPage: React.FC<Props> = () => {
                           className="absolute right-1.5 top-1/2 inline-flex min-h-touch min-w-touch -translate-y-1/2 items-center justify-center rounded-lg text-earth/55 hover:text-status-info-fg"
                         >
                           {showPassword ? (
-                            <EyeOff className="h-5 w-5" weight="regular" />
+                            <EyeOff className="h-5 w-5" weight="fill" />
                           ) : (
-                            <Eye className="h-5 w-5" weight="regular" />
+                            <Eye className="h-5 w-5" weight="fill" />
                           )}
                         </button>
                       }
@@ -1596,7 +1596,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                     <InlineError id="signup-password-error" message={fieldErrors.password} />
 
                     <div className="mt-3">
-                      <AuthInputRow icon={<LockKey className="h-5 w-5 text-status-info-fg" weight="duotone" />}>
+                      <AuthInputRow icon={<Lock className="h-5 w-5 text-status-info-fg" weight="fill" />}>
                         <input
                           id="signup-confirm-password"
                           type={showPassword ? 'text' : 'password'}
