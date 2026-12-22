@@ -1236,10 +1236,10 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `relative flex flex-col items-center justify-center gap-0.5 whitespace-nowrap px-2 py-1 text-nano font-medium transition-colors ${
+                    `relative flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-3 py-1 text-nano transition-colors ${
                       isActive
-                        ? 'font-semibold text-earth'
-                        : 'text-earth/65 hover:text-earth'
+                        ? 'bg-status-info-bg font-semibold text-earth'
+                        : 'font-medium text-earth/65 hover:text-earth'
                     }`
                   }
                 >

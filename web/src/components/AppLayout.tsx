@@ -22,6 +22,20 @@ import { SignInPromptModal } from './SignInPromptModal';
  * - Sticky topbar without a bottom divider so scrolled content passes cleanly underneath.
  * - On `/` & `/stays`: renders the prototype-aligned left vertical navigation column beneath the brand mark.
  */
+function mobileNavItemClass(active: boolean): string {
+  return `flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-3 py-1 text-nano transition-colors ${
+    active
+      ? 'bg-status-info-bg font-semibold text-earth'
+      : 'font-medium text-earth/65 hover:text-earth'
+  }`;
+}
+
+function mobileNavIconClass(active: boolean): string {
+  return `h-4 w-4 shrink-0 transition-colors ${
+    active ? 'text-status-info-fg' : 'text-earth/65'
+  }`;
+}
+
 export const AppLayout: React.FC = () => {
   const {
     session,
@@ -73,6 +87,7 @@ export const AppLayout: React.FC = () => {
         >
           <button
             type="button"
+            aria-current={isExploreView ? 'page' : undefined}
             onClick={() => {
               if (isExploreView) {
                 scrollPageToTop();
@@ -80,48 +95,44 @@ export const AppLayout: React.FC = () => {
                 navigate('/');
               }
             }}
-            className={`flex flex-col items-center justify-center gap-0.5 whitespace-nowrap px-2 py-1 text-nano font-medium transition-colors ${
-              isExploreView ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
-            }`}
+            className={mobileNavItemClass(isExploreView)}
           >
-            <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <Search className={mobileNavIconClass(isExploreView)} weight="bold" aria-hidden="true" />
             <span>Explore</span>
           </button>
 
           <NavLink
             to="/wishlists"
-            className={`flex flex-col items-center justify-center gap-0.5 whitespace-nowrap px-2 py-1 text-nano font-medium transition-colors ${
-              isSavedView ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
-            }`}
+            className={mobileNavItemClass(isSavedView)}
           >
-            <Heart className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <Heart className={mobileNavIconClass(isSavedView)} weight="bold" aria-hidden="true" />
             <span>Saved</span>
           </NavLink>
 
           {!session || portalSwitch ? (
             <NavLink
               to={portalSwitch ? portalSwitch.to : '/auth/sign-up?role=owner'}
-              className={({ isActive }) =>
-                `flex flex-col items-center justify-center gap-0.5 whitespace-nowrap px-2 py-1 text-nano font-medium transition-colors ${
-                  isActive ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
-                }`
-              }
+              className={({ isActive }) => mobileNavItemClass(isActive)}
             >
-              <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{portalSwitch ? portalSwitch.mobileLabel : 'List'}</span>
+              {({ isActive }) => (
+                <>
+                  <Building2 className={mobileNavIconClass(isActive)} weight="bold" aria-hidden="true" />
+                  <span>{portalSwitch ? portalSwitch.mobileLabel : 'List'}</span>
+                </>
+              )}
             </NavLink>
           ) : null}
 
           <NavLink
             to={session ? '/profile' : '/auth/sign-in'}
-            className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 whitespace-nowrap px-2 py-1 text-nano font-medium transition-colors ${
-                isActive ? 'text-terracotta-dark' : 'text-earth/65 hover:text-earth'
-              }`
-            }
+            className={({ isActive }) => mobileNavItemClass(isActive)}
           >
-            <UserCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{session ? 'Profile' : 'Log in'}</span>
+            {({ isActive }) => (
+              <>
+                <UserCircle className={mobileNavIconClass(isActive)} weight="bold" aria-hidden="true" />
+                <span>{session ? 'Profile' : 'Log in'}</span>
+              </>
+            )}
           </NavLink>
         </nav>
       </div>

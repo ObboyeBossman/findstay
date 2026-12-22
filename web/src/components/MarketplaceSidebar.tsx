@@ -35,7 +35,7 @@ interface SidebarNavRow {
  * - Primary nav groups (`Accommodation`, `Account`)
  * - Footer-pinned session action (`Log in or sign up` / `Log out`)
  */
-export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface = 'warm' }) => {
+export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface: _surface = 'warm' }) => {
   const { session, hasPermission, signOut } = useAuth();
   const { savedIds } = useWishlist();
   const { sidebarOpen } = useMarketplaceSidebar();
@@ -46,10 +46,7 @@ export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface 
   const canViewNotifications = hasPermission('notification.read');
   const wishlistCount = Object.keys(savedIds).length;
 
-  const activePillClass =
-    surface === 'warm'
-      ? 'bg-surface-card font-semibold text-earth shadow-sm'
-      : 'bg-surface-muted font-semibold text-earth';
+  const activePillClass = 'bg-surface-card font-semibold text-earth shadow-sm';
 
   const sections: Array<{ id: string; label: string; items: SidebarNavRow[] }> = [
     {
