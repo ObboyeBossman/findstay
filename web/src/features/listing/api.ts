@@ -25,6 +25,59 @@ export interface PublicPropertyQuery {
   maxPesewas?: number;
 }
 
+export interface SearchPage<T> {
+  items: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  sort: string;
+}
+
+export interface PublicSearchResult extends PublicListingProjection {
+  distanceKm: number | null;
+  ratingAvg: number | null;
+  reviewCount: number | null;
+}
+
+export interface PublicSearchQuery {
+  q?: string;
+  town?: string;
+  area?: string;
+  type?: string;
+  minPesewas?: number;
+  maxPesewas?: number;
+  campus?: string;
+  latitude?: number;
+  longitude?: number;
+  maxDistanceKm?: number;
+  sort?: 'price_asc' | 'price_desc' | 'distance' | 'rating' | 'newest';
+  page?: number;
+  size?: number;
+}
+
+export function searchPublicProperties(
+  query: PublicSearchQuery = {},
+): Promise<SearchPage<PublicSearchResult>> {
+  const params = new URLSearchParams();
+  if (query.q) params.set('q', query.q);
+  if (query.town) params.set('town', query.town);
+  if (query.area) params.set('area', query.area);
+  if (query.type && query.type !== 'ALL') params.set('type', query.type);
+  if (typeof query.minPesewas === 'number') params.set('minPesewas', String(query.minPesewas));
+  if (typeof query.maxPesewas === 'number') params.set('maxPesewas', String(query.maxPesewas));
+  if (query.campus) params.set('campus', query.campus);
+  if (typeof query.latitude === 'number') params.set('latitude', String(query.latitude));
+  if (typeof query.longitude === 'number') params.set('longitude', String(query.longitude));
+  if (typeof query.maxDistanceKm === 'number') {
+    params.set('maxDistanceKm', String(query.maxDistanceKm));
+  }
+  if (query.sort) params.set('sort', query.sort);
+  if (typeof query.page === 'number') params.set('page', String(query.page));
+  if (typeof query.size === 'number') params.set('size', String(query.size));
+  return apiFetch<SearchPage<PublicSearchResult>>(`/search?${params.toString()}`);
+}
+
 export function fetchPublicProperties(
   query: PublicPropertyQuery = {},
 ): Promise<PublicListingProjection[]> {

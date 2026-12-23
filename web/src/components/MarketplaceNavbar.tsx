@@ -35,13 +35,14 @@ import {
 import { useAuth } from '../features/identity/AuthContext';
 import { useBecomeHost } from '../features/identity/useBecomeHost';
 import { scrollPageToTop } from '../lib/scroll';
-import { fetchPublicProperties } from '../features/listing/api';
+import { fetchPublicProperties, searchPublicProperties } from '../features/listing/api';
 import {
   filterPublicListings,
   shortAccommodationTypeLabel,
 } from '../features/listing/filters';
 import { formatGhsPesewas } from '../features/listing/pricing';
 import type { PublicListingProjection } from '../features/listing/types';
+import type { PublicSearchResult } from '../features/listing/api';
 import { useWishlist } from '../features/listing/useWishlist';
 import { BrandMark } from './BrandMark';
 import { useToast } from './ui';
@@ -154,6 +155,13 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
   const [recentSearches, setRecentSearches] = useState<string[]>(() => readRecentSearches());
   const [publicListings, setPublicListings] = useState<PublicListingProjection[]>([]);
   const [listingsLoading, setListingsLoading] = useState(false);
+  const [searchResults, setSearchResults] = useState<PublicSearchResult[]>([]);
+  const [searchTotalElements, setSearchTotalElements] = useState(0);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchSort, setSearchSort] = useState<
+    'price_asc' | 'price_desc' | 'newest' | 'rating'
+  >('price_asc');
   const { savedIds } = useWishlist();
 
   const headerRef = useRef<HTMLElement | null>(null);
@@ -233,13 +241,61 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
   const activeMaxRaw = searchParams.get('max');
   const activeMax = activeMaxRaw ? Number(activeMaxRaw) : null;
   const savedOnly = searchParams.get('saved') === '1';
-
   const activeFilterCount =
     (activeType !== 'ALL' ? 1 : 0) +
     (activeCity ? 1 : 0) +
     (activeMax !== null ? 1 : 0) +
     (savedOnly ? 1 : 0);
   const hasAnyFilter = activeFilterCount > 0;
+
+  useEffect(() => {
+    const query = whereInput.trim();
+    if (!isSearchOpen || !query) {
+      setSearchResults([]);
+      setSearchTotalElements(0);
+      setSearchLoading(false);
+      setSearchError(null);
+      return;
+    }
+
+    setSearchResults([]);
+    setSearchTotalElements(0);
+    setSearchLoading(true);
+    setSearchError(null);
+    let active = true;
+    const timeoutId = window.setTimeout(() => {
+      searchPublicProperties({
+        q: query,
+        town: activeCity || undefined,
+        type: activeType,
+        maxPesewas: activeMax ?? undefined,
+        sort: searchSort,
+        page: 0,
+        size: 100,
+      })
+        .then((result) => {
+          if (active) {
+            setSearchResults(result.items);
+            setSearchTotalElements(result.totalElements);
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setSearchResults([]);
+            setSearchTotalElements(0);
+            setSearchError('Search is temporarily unavailable. Please try again.');
+          }
+        })
+        .finally(() => {
+          if (active) setSearchLoading(false);
+        });
+    }, 250);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [isSearchOpen, whereInput, activeCity, activeType, activeMax, searchSort]);
 
   // Entities matching the active filter criteria (shared by Filter preview & Search popover scope)
   const filterScopedListings = useMemo(
@@ -254,13 +310,17 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
     [publicListings, activeType, activeCity, activeMax, savedOnly, savedIds],
   );
 
-  // Live results matching BOTH active filter criteria AND typed search query inside Search popover
+  // Search terms are queried through the API; display-only filters still apply to this result page.
   const searchPopoverResults = useMemo(
     () =>
-      filterPublicListings(filterScopedListings, {
-        query: whereInput,
+      filterPublicListings(searchResults, {
+        type: activeType,
+        city: activeCity,
+        maxPesewas: activeMax,
+        savedOnly,
+        savedIds,
       }),
-    [filterScopedListings, whereInput],
+    [searchResults, activeType, activeCity, activeMax, savedOnly, savedIds],
   );
 
   const updateFilterCriteria = (updates: {
@@ -345,10 +405,13 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
       setRecentSearches(recordRecentSearch(clean));
     }
     const next = new URLSearchParams(isExploreView ? searchParams : undefined);
+    next.delete('page');
     if (clean) {
       next.set('q', clean);
+      next.set('sort', searchSort);
     } else {
       next.delete('q');
+      next.delete('sort');
     }
     const qs = next.toString();
     closeAllOverlays();
@@ -549,12 +612,32 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                           Results for &ldquo;{whereInput.trim()}&rdquo;
                         </h3>
                         <p className="text-caption text-earth/60">
-                          {listingsLoading
+                          {searchLoading
                             ? 'Searching verified stays...'
-                            : `${searchPopoverResults.length} stay${searchPopoverResults.length === 1 ? '' : 's'} found${
+                            : `${savedOnly ? searchPopoverResults.length : searchTotalElements} stay${
+                                (savedOnly ? searchPopoverResults.length : searchTotalElements) === 1 ? '' : 's'
+                              } found${
                                 hasAnyFilter ? ' within active filters' : ''
                               }`}
                         </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label htmlFor="search-results-sort" className="text-caption text-earth/65">
+                          Sort
+                        </label>
+                        <select
+                          id="search-results-sort"
+                          value={searchSort}
+                          onChange={(event) => setSearchSort(event.target.value as typeof searchSort)}
+                          className="min-h-touch rounded-xl border border-border-subtle bg-surface-card px-3 text-caption text-earth"
+                        >
+                          <option value="price_asc">Price: low to high</option>
+                          <option value="price_desc">Price: high to low</option>
+                          <option value="newest">Newest</option>
+                          {searchResults.some((stay) => stay.ratingAvg !== null) ? (
+                            <option value="rating">Top rated</option>
+                          ) : null}
+                        </select>
                       </div>
                       {searchPopoverResults.length > 0 ? (
                         <button
@@ -567,7 +650,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                       ) : null}
                     </div>
 
-                    {listingsLoading ? (
+                    {searchLoading ? (
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         {Array.from({ length: 4 }, (_, idx) => (
                           <div
@@ -576,6 +659,10 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                           />
                         ))}
                       </div>
+                    ) : searchError ? (
+                      <p className="rounded-2xl border border-status-error-border bg-status-error-bg px-4 py-5 text-center text-caption text-status-error-fg">
+                        {searchError}
+                      </p>
                     ) : searchPopoverResults.length === 0 ? (
                       <div className="rounded-2xl border border-dashed border-border-subtle bg-surface-muted/40 px-6 py-10 text-center">
                         <p className="font-display text-body-1 font-semibold text-earth">

@@ -71,6 +71,7 @@ public class SecurityConfig {
                             .requestMatchers(HttpMethod.POST, "/api/v1/auth/lookup").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/invitations/*").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/catalog/reference").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/v1/search").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/properties/**").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/privacy-notice").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/media/local/**").permitAll()

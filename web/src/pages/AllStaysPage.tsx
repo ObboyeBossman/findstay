@@ -10,6 +10,7 @@ import { readCache, writeCache } from '../lib/resourceCache';
 import {
   fetchPublicProperties,
   filterPublicListings,
+  searchPublicProperties,
   shortAccommodationTypeLabel,
   type PublicListingProjection,
 } from '../features/listing';
@@ -40,35 +41,6 @@ export const AllStaysPage: React.FC = () => {
 
   useRouteLoadingGate(loading);
 
-  useEffect(() => {
-    const cached = readCache<PublicListingProjection[]>(publicAllKey);
-    if (cached) {
-      setListings(cached);
-      setLoading(false);
-      return;
-    }
-
-    let active = true;
-    setLoading(true);
-    setError(null);
-    fetchPublicProperties()
-      .then((items) => {
-        if (active) {
-          writeCache(publicAllKey, items);
-          setListings(items);
-        }
-      })
-      .catch(() => {
-        if (active) setError('Unable to load accommodations right now. Please try again.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const routePlace = normalizePlaceParam(place);
   const queryCity = (searchParams.get('city') ?? '').trim();
   const selectedPlace = routePlace || queryCity;
@@ -77,6 +49,50 @@ export const AllStaysPage: React.FC = () => {
   const maxPesewas = rawMax ? Number(rawMax) : null;
   const savedOnly = searchParams.get('saved') === '1';
   const searchQuery = (searchParams.get('q') ?? '').trim();
+
+  useEffect(() => {
+    if (!searchQuery) {
+      const cached = readCache<PublicListingProjection[]>(publicAllKey);
+      if (cached) {
+        setListings(cached);
+        setLoading(false);
+        return;
+      }
+    }
+
+    let active = true;
+    setLoading(true);
+    setError(null);
+
+    const request = searchQuery
+      ? searchPublicProperties({
+          q: searchQuery,
+          town: selectedPlace || undefined,
+          type: selectedType,
+          maxPesewas: maxPesewas ?? undefined,
+          page: 0,
+          size: 100,
+        }).then((result) => result.items)
+      : fetchPublicProperties().then((items) => {
+          writeCache(publicAllKey, items);
+          return items;
+        });
+
+    request
+      .then((items) => {
+        if (active) setListings(items);
+      })
+      .catch(() => {
+        if (active) setError('Unable to load accommodations right now. Please try again.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [searchQuery, selectedPlace, selectedType, maxPesewas, publicAllKey]);
 
   const filtered = useMemo(
     () =>

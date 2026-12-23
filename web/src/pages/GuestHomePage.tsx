@@ -19,6 +19,7 @@ import {
   fetchPublicProperties,
   filterPublicListings,
   formatGhsPesewas,
+  searchPublicProperties,
   shortAccommodationTypeLabel,
   type PublicListingProjection,
 } from '../features/listing';
@@ -45,7 +46,17 @@ export const GuestHomePage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const rawInitMax = searchParams.get('max');
-  const initCacheKey = `public:listings:${rawInitMax ? Number(rawInitMax) : 'all'}`;
+  const initialQuery = (searchParams.get('q') ?? '').trim();
+  const initialCity = (searchParams.get('city') ?? '').trim();
+  const initialType = searchParams.get('type') ?? 'ALL';
+  const initialSort = searchParams.get('sort') ?? 'price_asc';
+  const initialPageValue = Number(searchParams.get('page') ?? '0');
+  const initialSearchPage = Number.isInteger(initialPageValue) && initialPageValue >= 0
+    ? initialPageValue
+    : 0;
+  const initCacheKey = initialQuery
+    ? `public:search:${initialQuery}:${initialCity}:${initialType}:${initialSort}:${initialSearchPage}:${rawInitMax ? Number(rawInitMax) : 'all'}`
+    : `public:listings:${rawInitMax ? Number(rawInitMax) : 'all'}`;
   const initialPublicCached = readCache<PublicListingProjection[]>(initCacheKey);
 
   const [listings, setListings] = useState<PublicListingProjection[]>(
@@ -53,6 +64,8 @@ export const GuestHomePage: React.FC = () => {
   );
   const [loading, setLoading] = useState(!initialPublicCached);
   const [error, setError] = useState<string | null>(null);
+  const [searchTotalElements, setSearchTotalElements] = useState(0);
+  const [searchTotalPages, setSearchTotalPages] = useState(0);
 
   const [rowOffsets, setRowOffsets] = useState<Record<string, number>>({});
 
@@ -65,15 +78,23 @@ export const GuestHomePage: React.FC = () => {
   const searchQuery = (searchParams.get('q') ?? '').trim();
   const selectedCity = (searchParams.get('city') ?? '').trim();
   const selectedType = searchParams.get('type') ?? 'ALL';
+  const rawPage = Number(searchParams.get('page') ?? '0');
+  const searchPage = Number.isInteger(rawPage) && rawPage >= 0 ? rawPage : 0;
+  const requestedSort = searchParams.get('sort') ?? 'price_asc';
+  const selectedSort = ['price_asc', 'price_desc', 'distance', 'rating', 'newest'].includes(requestedSort)
+    ? (requestedSort as 'price_asc' | 'price_desc' | 'distance' | 'rating' | 'newest')
+    : 'price_asc';
   const rawMax = searchParams.get('max');
   const maxBudgetPesewas = rawMax ? Number(rawMax) : null;
   const savedOnly = searchParams.get('saved') === '1';
 
-  const publicCacheKey = `public:listings:${maxBudgetPesewas ?? 'all'}`;
+  const publicCacheKey = searchQuery
+    ? `public:search:${searchQuery}:${selectedCity}:${selectedType}:${selectedSort}:${searchPage}:${maxBudgetPesewas ?? 'all'}`
+    : `public:listings:${maxBudgetPesewas ?? 'all'}`;
   useRouteLoadingGate(loading);
 
   useEffect(() => {
-    const cached = readCache<PublicListingProjection[]>(publicCacheKey);
+    const cached = searchQuery ? null : readCache<PublicListingProjection[]>(publicCacheKey);
     if (cached) {
       setListings(cached);
       setError(null);
@@ -85,15 +106,32 @@ export const GuestHomePage: React.FC = () => {
     setLoading(true);
     setError(null);
 
-    fetchPublicProperties({
-      maxPesewas: maxBudgetPesewas ?? undefined,
-    })
-      .then((items) => {
-        if (active) {
+    const request = searchQuery
+      ? searchPublicProperties({
+          q: searchQuery,
+          town: selectedCity || undefined,
+          type: selectedType,
+          maxPesewas: maxBudgetPesewas ?? undefined,
+          sort: selectedSort,
+          size: 20,
+          page: searchPage,
+        }).then((result) => {
+          if (!active) return;
+          setListings(result.items);
+          setSearchTotalElements(result.totalElements);
+          setSearchTotalPages(result.totalPages);
+        })
+      : fetchPublicProperties({
+          maxPesewas: maxBudgetPesewas ?? undefined,
+        }).then((items) => {
+          if (!active) return;
           writeCache(publicCacheKey, items);
           setListings(items);
-        }
-      })
+          setSearchTotalElements(0);
+          setSearchTotalPages(0);
+        });
+
+    request
       .catch(() => {
         if (active) setError('Unable to load verified stays right now. Please try again.');
       })
@@ -104,7 +142,15 @@ export const GuestHomePage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [maxBudgetPesewas, publicCacheKey]);
+  }, [
+    maxBudgetPesewas,
+    publicCacheKey,
+    searchQuery,
+    searchPage,
+    selectedCity,
+    selectedSort,
+    selectedType,
+  ]);
 
   const filteredListings = useMemo(
     () =>
@@ -128,6 +174,13 @@ export const GuestHomePage: React.FC = () => {
 
   const clearAllFilters = () => {
     setSearchParams({});
+  };
+
+  const setSearchPage = (page: number) => {
+    const next = new URLSearchParams(searchParams);
+    if (page <= 0) next.delete('page');
+    else next.set('page', String(page));
+    setSearchParams(next);
   };
 
   const placeRows = useMemo(() => {
@@ -339,6 +392,35 @@ export const GuestHomePage: React.FC = () => {
                 })}
               </div>
             )}
+
+            {searchQuery && searchTotalPages > 1 ? (
+              <nav
+                aria-label="Search results pages"
+                className="flex flex-wrap items-center justify-center gap-3"
+              >
+                <button
+                  type="button"
+                  disabled={searchPage === 0 || loading}
+                  onClick={() => setSearchPage(searchPage - 1)}
+                  className="inline-flex min-h-touch items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-4 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  Previous
+                </button>
+                <span className="text-caption text-earth/70">
+                  Page {searchPage + 1} of {searchTotalPages} · {searchTotalElements} stays
+                </span>
+                <button
+                  type="button"
+                  disabled={searchPage + 1 >= searchTotalPages || loading}
+                  onClick={() => setSearchPage(searchPage + 1)}
+                  className="inline-flex min-h-touch items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-4 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </nav>
+            ) : null}
 
             {/* Curated Destinations (same warm stone-cream mobile UI section) */}
             <div
