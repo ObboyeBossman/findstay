@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -165,6 +166,16 @@ class MediaService implements MediaServiceApi {
 
         MediaDocument document = documentRepository.findFirstByMediaAssetId(assetId).orElse(null);
         return toSummary(asset, document);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<byte[]> readPrivateDocument(UUID organizationId, UUID assetId) {
+        MediaAsset asset = requireOwnedAsset(organizationId, assetId);
+        if (asset.getStatus() != MediaAssetStatus.READY || asset.getBucket() != MediaBucket.PRIVATE_DOCS) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(urlSigner.readPrivateObject(asset.getStorageKey()));
     }
 
     @Override

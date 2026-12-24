@@ -1,5 +1,6 @@
 package com.findstay.verification.internal;
 
+import com.findstay.verification.api.DocumentCheckOutcome;
 import com.findstay.verification.api.NiaCheckOutcome;
 import com.findstay.verification.api.VerificationCaseStatus;
 import jakarta.persistence.Column;
@@ -48,6 +49,26 @@ class VerificationCase {
 
     @Column(name = "nia_checked_at")
     private Instant niaCheckedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "document_check_outcome", length = 32)
+    private DocumentCheckOutcome documentCheckOutcome;
+
+    @Column(name = "document_check_provider", length = 32)
+    private String documentCheckProvider;
+
+    DocumentCheckOutcome getDocumentCheckOutcome() {
+        return documentCheckOutcome;
+    }
+
+    String getDocumentCheckProvider() {
+        return documentCheckProvider;
+    }
+
+    void recordDocumentCheck(DocumentCheckOutcome outcome, String provider) {
+        this.documentCheckOutcome = outcome;
+        this.documentCheckProvider = provider;
+    }
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

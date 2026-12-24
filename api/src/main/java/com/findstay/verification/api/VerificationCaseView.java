@@ -19,6 +19,8 @@ public record VerificationCaseView(
         List<ReviewDecisionView> decisions,
         NiaCheckOutcome niaCheckOutcome,
         String niaCheckProvider,
-        Instant niaCheckedAt
+        Instant niaCheckedAt,
+        DocumentCheckOutcome documentCheckOutcome,
+        String documentCheckProvider
 ) {
 }
