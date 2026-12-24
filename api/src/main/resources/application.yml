@@ -15,6 +15,9 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    # Sprints reserve separate version ranges (no-conflict contract C2), so a lower
+    # number can arrive after a higher one has already been applied.
+    out-of-order: true
   security:
     oauth2:
       resourceserver:
