@@ -4,22 +4,20 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
-  X,
 } from '../components/icons';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { StayGridSkeleton } from '../components/PortalShimmers';
 import { useRouteLoadingGate } from '../components/routeLoaderStore';
+import { StayFilterChips } from '../components/StayFilterChips';
 import { StayCard } from '../components/StayCard';
 import { InlineError } from '../components/ui';
 import { useAuth, useBecomeHost } from '../features/identity';
 import { useWishlist } from '../features/listing/useWishlist';
-import { readCache, writeCache } from '../lib/resourceCache';
 import { scrollPageToTop } from '../lib/scroll';
 import {
-  fetchPublicProperties,
   filterPublicListings,
-  formatGhsPesewas,
-  shortAccommodationTypeLabel,
+  serverFilterKey,
+  useStayListings,
   type PublicListingProjection,
 } from '../features/listing';
 
@@ -44,16 +42,7 @@ export const GuestHomePage: React.FC = () => {
   const { hash } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const rawInitMax = searchParams.get('max');
-  const initCacheKey = `public:listings:${rawInitMax ? Number(rawInitMax) : 'all'}`;
-  const initialPublicCached = readCache<PublicListingProjection[]>(initCacheKey);
-
-  const [listings, setListings] = useState<PublicListingProjection[]>(
-    () => initialPublicCached ?? [],
-  );
-  const [loading, setLoading] = useState(!initialPublicCached);
-  const [error, setError] = useState<string | null>(null);
-
+  const { listings, loading, error } = useStayListings(searchParams);
   const [rowOffsets, setRowOffsets] = useState<Record<string, number>>({});
 
   useEffect(() => {
@@ -65,64 +54,27 @@ export const GuestHomePage: React.FC = () => {
   const searchQuery = (searchParams.get('q') ?? '').trim();
   const selectedCity = (searchParams.get('city') ?? '').trim();
   const selectedType = searchParams.get('type') ?? 'ALL';
-  const rawMax = searchParams.get('max');
-  const maxBudgetPesewas = rawMax ? Number(rawMax) : null;
   const savedOnly = searchParams.get('saved') === '1';
 
-  const publicCacheKey = `public:listings:${maxBudgetPesewas ?? 'all'}`;
+  const filterKey = serverFilterKey(searchParams);
   useRouteLoadingGate(loading);
-
-  useEffect(() => {
-    const cached = readCache<PublicListingProjection[]>(publicCacheKey);
-    if (cached) {
-      setListings(cached);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-
-    let active = true;
-    setLoading(true);
-    setError(null);
-
-    fetchPublicProperties({
-      maxPesewas: maxBudgetPesewas ?? undefined,
-    })
-      .then((items) => {
-        if (active) {
-          writeCache(publicCacheKey, items);
-          setListings(items);
-        }
-      })
-      .catch(() => {
-        if (active) setError('Unable to load verified stays right now. Please try again.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [maxBudgetPesewas, publicCacheKey]);
 
   const filteredListings = useMemo(
     () =>
       filterPublicListings(listings, {
         type: selectedType,
         city: selectedCity,
-        maxPesewas: maxBudgetPesewas,
         savedOnly,
         savedIds,
         query: searchQuery,
       }),
-    [listings, selectedType, selectedCity, maxBudgetPesewas, savedOnly, savedIds, searchQuery],
+    [listings, selectedType, selectedCity, savedOnly, savedIds, searchQuery],
   );
 
   const hasActiveFilters =
     selectedType !== 'ALL' ||
     Boolean(selectedCity) ||
-    maxBudgetPesewas !== null ||
+    Boolean(filterKey) ||
     savedOnly ||
     Boolean(searchQuery);
 
@@ -155,7 +107,7 @@ export const GuestHomePage: React.FC = () => {
 
   useEffect(() => {
     setRowOffsets({});
-  }, [selectedType, selectedCity, maxBudgetPesewas, savedOnly, searchQuery]);
+  }, [selectedType, selectedCity, filterKey, savedOnly, searchQuery]);
 
   const stepPlaceRow = (place: string, direction: -1 | 1, totalItems: number) => {
     setRowOffsets((prev) => {
@@ -178,43 +130,7 @@ export const GuestHomePage: React.FC = () => {
     >
       <div className="w-full space-y-8 pb-24 pt-5 sm:pb-16">
             {/* Active filter indicator (only shown when filters are selected) */}
-            {hasActiveFilters ? (
-              <div className="flex flex-wrap items-center gap-2.5">
-                {savedOnly ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-olive bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm">
-                    <span>Saved</span>
-                  </span>
-                ) : null}
-                {selectedType !== 'ALL' ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-olive bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm">
-                    <span>{shortAccommodationTypeLabel(selectedType)}</span>
-                  </span>
-                ) : null}
-                {selectedCity ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-olive bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm">
-                    <span>{selectedCity}</span>
-                  </span>
-                ) : null}
-                {searchQuery ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-olive bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm">
-                    <span>{searchQuery}</span>
-                  </span>
-                ) : null}
-                {maxBudgetPesewas !== null ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-olive bg-olive px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm">
-                    <span>Up to {formatGhsPesewas(maxBudgetPesewas)}</span>
-                  </span>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={clearAllFilters}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3.5 py-1.5 text-caption font-semibold text-earth shadow-sm transition-colors hover:border-border-subtle hover:bg-olive hover:text-on-brand"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Clear filters</span>
-                </button>
-              </div>
-            ) : null}
+            <StayFilterChips params={searchParams} onChange={setSearchParams} />
 
             {error ? <InlineError id="guest-home-error" message={error} /> : null}
 
