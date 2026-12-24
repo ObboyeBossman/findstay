@@ -52,6 +52,8 @@ import {
   submitOwnerProperty,
 } from './api';
 import { shortAccommodationTypeLabel } from './filters';
+import { StayLocationMap } from './StayLocationMap';
+import { useUnitAvailability } from './useUnitAvailability';
 import { formatGhsPesewas, getPropertyStatusMeta } from './pricing';
 import { clearLocalPropertyDraft } from './propertySetupDraft';
 import type {
@@ -138,6 +140,12 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
   const [checkIn, setCheckIn] = useState(defaults.checkIn);
   const [checkOut, setCheckOut] = useState(defaults.checkOut);
   const [guests, setGuests] = useState(2);
+
+  const availability = useUnitAvailability(
+    ownerMode ? null : (property?.propertyId ?? null),
+    checkIn,
+    checkOut,
+  );
 
   const canWrite = hasPermission('listing.write');
   const canSubmit = hasPermission('listing.submit');
@@ -353,6 +361,11 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
   const nights = nightsBetween(checkIn, checkOut);
   const nightlyPesewas = selectedUnit?.nightlyRatePesewas ?? property?.fromPricePesewas ?? 0;
   const totalPesewas = nights > 0 ? nightlyPesewas * nights : 0;
+
+  const selectedFree =
+    availability.status === 'ready' && selectedUnit
+      ? availability.available[selectedUnit.id] === true
+      : false;
 
   // Guests can share any stay; owners only once the listing is publicly visible.
   const canShareStay = !ownerMode || ownerDetail?.status === 'ACTIVE';
@@ -853,6 +866,13 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                             <BedDouble className="h-3.5 w-3.5" aria-hidden="true" />
                             {unit.quantity} {unit.quantity === 1 ? 'unit' : 'units'}
                           </span>
+                          {availability.status === 'ready' ? (
+                            <span className="font-semibold text-earth">
+                              {availability.available[unit.id]
+                                ? 'Available for your dates'
+                                : 'Not available for your dates'}
+                            </span>
+                          ) : null}
                         </div>
                       </div>
                       <p className="text-body-2 font-bold text-earth">
@@ -909,6 +929,17 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                 </p>
               </div>
             </div>
+
+            <StayLocationMap
+              key={property.propertyId}
+              name={property.name}
+              town={property.town}
+              address={[property.address, property.areaName, property.town, 'Ghana']
+                .filter(Boolean)
+                .join(', ')}
+              latitude={property.latitude}
+              longitude={property.longitude}
+            />
 
             {property.houseRules ? (
               <div className="space-y-1.5 border-t border-border-subtle pt-4">
@@ -1147,10 +1178,22 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                 </p>
               )}
 
+              {nights > 0 ? (
+                <p role="status" className="text-center text-caption font-semibold text-earth">
+                  {availability.status === 'ready'
+                    ? selectedFree
+                      ? 'This room is available for your dates.'
+                      : 'This room is not available for these dates. Try other dates or another room.'
+                    : availability.status === 'error'
+                      ? availability.message
+                      : 'Checking availability…'}
+                </p>
+              ) : null}
+
               <button
                 type="button"
                 onClick={handleReserveClick}
-                disabled={nights <= 0}
+                disabled={nights <= 0 || !selectedFree}
                 className="flex min-h-touch w-full items-center justify-center gap-2 rounded-xl bg-status-info-fg px-4 py-2.5 text-caption font-semibold text-on-brand shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />

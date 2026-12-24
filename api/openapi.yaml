@@ -1589,6 +1589,27 @@ paths:
                   type: object
         "429": { $ref: "#/components/responses/RateLimited" }
 
+  /api/v1/properties/{propertyId}/availability:
+    get:
+      tags: [listing-public]
+      operationId: getPublicAvailability
+      summary: Which rooms of a published stay are free for the dates (anonymous)
+      security: []
+      x-module: search
+      parameters:
+        - $ref: "#/components/parameters/PropertyId"
+        - { name: checkIn, in: query, required: true, schema: { type: string, format: date } }
+        - { name: checkOut, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Availability per unit; no reason is disclosed.
+          content:
+            application/json:
+              schema:
+                type: object
+        "400": { description: Invalid date range }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /api/v1/properties/{propertyId}:
     get:
       tags: [listing-public]
