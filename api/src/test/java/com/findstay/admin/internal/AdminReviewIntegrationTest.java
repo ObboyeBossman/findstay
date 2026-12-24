@@ -72,7 +72,7 @@ class AdminReviewIntegrationTest extends AbstractIntegrationTest {
     @Test
     @Req("FR-88")
     void endToEndVerificationAndListingReviewEnforcesReasonsAuditLogsAndNotifications() throws Exception {
-        // 1. Owner submits verification case (3 private docs + Ghana Card)
+        // 1. Owner submits verification case (Ghana Card front and back)
         UUID caseId = submitVerificationCase(ownerId);
 
         // Queue shows the pending verification case
@@ -83,12 +83,12 @@ class AdminReviewIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id=='" + caseId + "')].status").value("PENDING"));
 
-        // Admin inspects detail (masked Ghana Card, 3 documents)
+        // Admin inspects detail (masked Ghana Card, 2 documents)
         mockMvc.perform(get("/api/v1/admin/reviews/VERIFICATION/{caseId}", caseId)
                         .with(jwt().jwt(j -> j.subject(adminId.toString()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verificationCase.maskedGhanaCardNumber").value("GHA-******789-5"))
-                .andExpect(jsonPath("$.verificationCase.documents.length()").value(3));
+                .andExpect(jsonPath("$.verificationCase.documents.length()").value(2));
 
         // Rejecting without reason fails with 422 BUSINESS_RULE_VIOLATION
         mockMvc.perform(post("/api/v1/admin/reviews/VERIFICATION/{caseId}/decision", caseId)
