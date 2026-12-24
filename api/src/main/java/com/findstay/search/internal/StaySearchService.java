@@ -3,6 +3,7 @@ package com.findstay.search.internal;
 import com.findstay.availability.api.AvailabilityGate;
 import com.findstay.listing.api.CatalogQuery;
 import com.findstay.listing.api.PublicListingProjection;
+import com.findstay.listing.api.UnitSummaryView;
 import com.findstay.search.api.ListingRatings;
 import com.findstay.shared.error.ApiError;
 import com.findstay.shared.error.AppException;
@@ -12,9 +13,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 /** Runs the active filters over published listings ({@code S2-02}). */
 @Service
@@ -59,6 +63,23 @@ class StaySearchService {
             case "price_desc" -> results.stream().sorted(byPrice.reversed()).toList();
             default -> throw invalid("sort", "Use newest, price_asc or price_desc.");
         };
+    }
+
+    /** Availability of each room of a published stay; 404 when the stay is not public. */
+    @Transactional(readOnly = true)
+    UnitAvailabilityResponse availability(UUID propertyId, LocalDate checkIn, LocalDate checkOut) {
+        if (catalog.findActiveListingByPropertyId(propertyId).isEmpty()) {
+            throw AppException.notFound("Property", propertyId);
+        }
+        validate(new StaySearchCriteria(null, null, null, null, null, null, checkIn, checkOut, null));
+        List<UUID> unitIds = catalog.listUnitsForProperty(propertyId).stream()
+                .map(UnitSummaryView::unitId)
+                .toList();
+        Set<UUID> blocked = availability.findBlockedUnitIds(
+                unitIds, GhanaTime.startOfDay(checkIn), GhanaTime.startOfDay(checkOut));
+        return new UnitAvailabilityResponse(checkIn, checkOut, unitIds.stream()
+                .map(id -> new UnitAvailabilityResponse.Unit(id, !blocked.contains(id)))
+                .toList());
     }
 
     private void validate(StaySearchCriteria c) {

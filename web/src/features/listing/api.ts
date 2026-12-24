@@ -42,6 +42,15 @@ export function searchStays(filterKey: string): Promise<PublicListingProjection[
   return apiFetch<PublicListingProjection[]>(`/properties/search?${toSearchApiQuery(filterKey)}`);
 }
 
+export function fetchUnitAvailability(
+  propertyId: string,
+  checkIn: string,
+  checkOut: string,
+): Promise<{ units: Array<{ unitId: string; available: boolean }> }> {
+  const params = new URLSearchParams({ checkIn, checkOut });
+  return apiFetch(`/properties/${encodeURIComponent(propertyId)}/availability?${params}`);
+}
+
 export function fetchPublicPropertyDetail(
   propertyId: string,
 ): Promise<PublicPropertyDetailResponse> {
