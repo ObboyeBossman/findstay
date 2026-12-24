@@ -215,7 +215,7 @@ class Sprint1AcceptanceWalkthroughIntegrationTest extends AbstractIntegrationTes
         mockMvc.perform(get("/api/v1/catalog/reference"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accommodationTypes.length()").value(7))
-                .andExpect(jsonPath("$.areas.length()").value(12))
+                .andExpect(jsonPath("$.areas.length()").value(42))
                 .andExpect(jsonPath("$.amenities.length()").value(13))
                 .andExpect(jsonPath("$.billingPeriods.length()").value(1))
                 .andExpect(jsonPath("$.billingPeriods[0].code").value("NIGHTLY"));
@@ -518,11 +518,11 @@ class Sprint1AcceptanceWalkthroughIntegrationTest extends AbstractIntegrationTes
         assertThat(jdbc.queryForObject("SELECT count(*) FROM listing.billing_period WHERE is_active", Integer.class))
                 .isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM listing.area WHERE is_active", Integer.class))
-                .isEqualTo(12);
+                .isEqualTo(42); // 12 from V1_18 + 30 from V1_20
         assertThat(jdbc.queryForObject("SELECT count(*) FROM listing.amenity WHERE is_active", Integer.class))
                 .isEqualTo(13);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM notification.notification_template WHERE is_active", Integer.class))
-                .isEqualTo(24);
+                .isGreaterThanOrEqualTo(24); // later sprints add templates
         assertThat(jdbc.queryForObject("SELECT count(*) FROM identity.permission", Integer.class))
                 .isGreaterThanOrEqualTo(20);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM admin.platform_setting", Integer.class))

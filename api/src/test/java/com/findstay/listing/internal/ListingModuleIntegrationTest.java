@@ -102,7 +102,7 @@ class ListingModuleIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/v1/catalog/reference"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accommodationTypes.length()").value(7))
-                .andExpect(jsonPath("$.areas.length()").value(12))
+                .andExpect(jsonPath("$.areas.length()").value(42))
                 .andExpect(jsonPath("$.amenities.length()").value(13))
                 .andExpect(jsonPath("$.amenities[0].code").value("WIFI"))
                 .andExpect(jsonPath("$.billingPeriods.length()").value(1))
@@ -520,7 +520,7 @@ class ListingModuleIntegrationTest extends AbstractIntegrationTest {
 
         // Pick an active public listing from V1_20 seed (or insert one if none)
         UUID activePropertyId = jdbc.queryForObject(
-                "SELECT property_id FROM listing.public_listing WHERE status = 'ACTIVE' LIMIT 1",
+                "SELECT property_id FROM listing.listing WHERE status = 'ACTIVE' LIMIT 1",
                 UUID.class
         );
         assertThat(activePropertyId).isNotNull();

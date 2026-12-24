@@ -26,7 +26,7 @@ class TakoradiReferenceDataMigrationTest extends AbstractIntegrationTest {
                         && Boolean.TRUE.equals(r.get("success"))),
                 "V1_18 must apply successfully: " + history);
 
-        assertEquals(12, jdbc.queryForObject(
+        assertEquals(42, jdbc.queryForObject( // 12 from V1_18 + 30 from V1_20
                 "SELECT count(*) FROM listing.area WHERE is_active", Integer.class));
         assertEquals(13, jdbc.queryForObject(
                 "SELECT count(*) FROM listing.amenity WHERE is_active", Integer.class));
