@@ -1,6 +1,9 @@
 package com.findstay.identity.internal;
 
+import com.findstay.audit.api.AuditRecord;
+import com.findstay.audit.api.AuditRecorder;
 import com.findstay.identity.api.UserRegisteredEvent;
+import com.findstay.identity.internal.IdentityDtos.BecomeOwnerRequest;
 import com.findstay.identity.internal.IdentityDtos.AccountLookupResponse;
 import com.findstay.identity.internal.IdentityDtos.ConsentStateResponse;
 import com.findstay.identity.internal.IdentityDtos.ProfileResponse;
@@ -8,6 +11,7 @@ import com.findstay.identity.internal.IdentityDtos.ProfileUpdateRequest;
 import com.findstay.identity.internal.IdentityDtos.RoleMembershipResponse;
 import com.findstay.identity.internal.IdentityDtos.SessionContextResponse;
 import com.findstay.organization.api.OrganizationAccessApi;
+import com.findstay.organization.api.OrganizationSummary;
 import com.findstay.shared.error.AppException;
 import com.findstay.shared.error.ErrorCode;
 import com.findstay.shared.event.DomainEventPublisher;
@@ -48,6 +52,7 @@ class IdentityProvisioningService {
     private final DomainEventPublisher events;
     private final SupabaseAuthLookupClient supabaseAuthLookup;
     private final OrganizationAccessApi organizationAccess;
+    private final AuditRecorder auditRecorder;
     private final Clock clock;
     private final TransactionTemplate txTemplate;
 
@@ -58,6 +63,7 @@ class IdentityProvisioningService {
             DomainEventPublisher events,
             SupabaseAuthLookupClient supabaseAuthLookup,
             OrganizationAccessApi organizationAccess,
+            AuditRecorder auditRecorder,
             Clock clock,
             PlatformTransactionManager transactionManager) {
         this.accounts = accounts;
@@ -66,6 +72,7 @@ class IdentityProvisioningService {
         this.events = events;
         this.supabaseAuthLookup = supabaseAuthLookup;
         this.organizationAccess = organizationAccess;
+        this.auditRecorder = auditRecorder;
         this.clock = clock;
         this.txTemplate = new TransactionTemplate(transactionManager);
     }
@@ -158,7 +165,7 @@ class IdentityProvisioningService {
     }
 
     @Transactional
-    SessionContextResponse upgradeGuestToOwner(Jwt jwt) {
+    SessionContextResponse upgradeGuestToOwner(Jwt jwt, BecomeOwnerRequest request) {
         UUID userId = parseSubject(jwt);
         UserAccount account = accounts.findById(userId).orElse(null);
         if (account == null) {
@@ -185,11 +192,22 @@ class IdentityProvisioningService {
         final UserAccount resolvedAccount = account;
         UserProfile profile = profiles.findById(userId)
                 .orElseGet(() -> createDefaultProfile(userId, jwt, resolvedAccount.getEmail(), now));
-        organizationAccess.ensureOwnerOrganization(
+        // The body is optional so earlier callers keep working; an existing workspace is never renamed.
+        OrganizationSummary organization = organizationAccess.ensureOwnerOrganization(
                 resolvedAccount.getId(),
                 resolvedAccount.getEmail(),
                 profile.getFullName(),
-                profile.getPhone());
+                request != null ? request.contactPhone() : profile.getPhone(),
+                request != null ? request.organizationName() : null);
+        if (request != null && DEFAULT_ROLE_CODE.equals(currentRoleCode)) {
+            auditRecorder.record(new AuditRecord(
+                    userId,
+                    organization.id(),
+                    "user.became_owner",
+                    "USER",
+                    userId.toString(),
+                    Map.of("hostTermsAccepted", true)));
+        }
 
         return toSessionContext(resolvedAccount, profile);
     }

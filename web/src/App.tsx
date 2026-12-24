@@ -24,6 +24,10 @@ const ProfilePage = lazy(() =>
   import('./features/identity/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 );
 
+const BecomeOwnerPage = lazy(() =>
+  import('./features/identity/BecomeOwnerPage').then((m) => ({ default: m.BecomeOwnerPage })),
+);
+
 const AdminLayout = lazy(() =>
   import('./layouts/AdminLayout').then((m) => ({ default: m.AdminLayout })),
 );
@@ -129,6 +133,7 @@ function isProtectedRoute(pathname: string): boolean {
     pathname === '/admin' ||
     pathname.startsWith('/admin/') ||
     pathname === '/profile' ||
+    pathname === '/become-owner' ||
     pathname === '/notifications'
   );
 }
@@ -187,6 +192,14 @@ export const App: React.FC = () => (
                 element={
                   <RequireAccess areaName="My Profile">
                     <ProfilePage />
+                  </RequireAccess>
+                }
+              />
+              <Route
+                path="/become-owner"
+                element={
+                  <RequireAccess areaName="Owner setup">
+                    <BecomeOwnerPage />
                   </RequireAccess>
                 }
               />

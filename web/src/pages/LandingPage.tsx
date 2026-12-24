@@ -83,7 +83,7 @@ const CollageRings: React.FC<{ count: number; className?: string }> = ({
 
 export const LandingPage: React.FC = () => {
   const { session, canAccessOwnerPortal } = useAuth();
-  const { becomingHost, startHosting } = useBecomeHost('/owner/listings');
+  const { startHosting } = useBecomeHost('/owner/listings');
   const [collageStep, setCollageStep] = useState(0);
   const [collagePaused, setCollagePaused] = useState(false);
 
@@ -172,9 +172,8 @@ export const LandingPage: React.FC = () => {
                 </Link>
                 <button
                   type="button"
-                  disabled={becomingHost}
-                  onClick={() => void startHosting()}
-                  className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-5 py-2 text-caption font-semibold text-earth transition-colors hover:border-border-subtle hover:bg-surface-hover disabled:opacity-60 sm:px-7 sm:py-3 sm:text-body-2"
+                  onClick={() => startHosting()}
+                  className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-5 py-2 text-caption font-semibold text-earth transition-colors hover:border-border-subtle hover:bg-surface-hover sm:px-7 sm:py-3 sm:text-body-2"
                 >
                   <span>{canAccessOwnerPortal ? 'Manage Stays' : 'List Property'}</span>
                 </button>

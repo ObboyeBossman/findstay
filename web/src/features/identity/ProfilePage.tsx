@@ -107,7 +107,6 @@ export const ProfilePage: React.FC = () => {
     role,
     canAccessOwnerPortal,
     canAccessAdminPortal,
-    becomeOwner,
     refreshSessionContext,
   } = useAuth();
   const { showToast } = useToast();
@@ -122,7 +121,6 @@ export const ProfilePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ProfileTab>(() => normalizeTabParam(initialTabParam));
 
   const [saving, setSaving] = useState(false);
-  const [upgradingToOwner, setUpgradingToOwner] = useState(false);
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -359,29 +357,8 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
-  const handleBecomeOwner = async () => {
-    if (!session?.access_token || upgradingToOwner) return;
-    setUpgradingToOwner(true);
-    try {
-      await becomeOwner(session.access_token);
-      showToast({
-        variant: 'success',
-        title: 'Property Owner account activated',
-        message: 'Your company workspace is ready. Complete verification to publish listings.',
-      });
-      navigate('/owner/listings');
-    } catch (err) {
-      showToast({
-        variant: 'error',
-        title: 'Could not activate Owner account',
-        message:
-          err instanceof Error
-            ? err.message
-            : 'Unable to upgrade your account right now. Please try again.',
-      });
-    } finally {
-      setUpgradingToOwner(false);
-    }
+  const handleBecomeOwner = () => {
+    navigate('/become-owner', { state: { next: '/owner/listings', from: '/profile' } });
   };
 
   const handleSendPasswordReset = async () => {
@@ -552,12 +529,10 @@ export const ProfilePage: React.FC = () => {
                 <div className="mt-6 border-t border-border-subtle pt-4">
                   <button
                     type="button"
-                    disabled={upgradingToOwner}
-                    aria-busy={upgradingToOwner}
-                    onClick={() => void handleBecomeOwner()}
-                    className="inline-flex min-h-touch w-full items-center justify-between rounded-xl bg-status-info-fg px-3.5 py-2.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90 disabled:opacity-50"
+                    onClick={handleBecomeOwner}
+                    className="inline-flex min-h-touch w-full items-center justify-between rounded-xl bg-status-info-fg px-3.5 py-2.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90"
                   >
-                    <span>{upgradingToOwner ? 'Activating…' : 'Become an owner'}</span>
+                    <span>Become an owner</span>
                     <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   </button>
                 </div>
@@ -829,13 +804,11 @@ export const ProfilePage: React.FC = () => {
                     <div className="sm:col-span-8">
                       <button
                         type="button"
-                        disabled={upgradingToOwner}
-                        aria-busy={upgradingToOwner}
-                        onClick={() => void handleBecomeOwner()}
+                        onClick={handleBecomeOwner}
                         className="inline-flex items-center gap-1.5 rounded-full bg-status-info-fg px-3.5 py-1.5 text-caption font-semibold text-on-brand shadow-sm transition-colors hover:bg-status-info-fg/90 disabled:opacity-50"
                       >
                         <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{upgradingToOwner ? 'Activating…' : 'Become an owner'}</span>
+                        <span>Become an owner</span>
                       </button>
                     </div>
                   </div>

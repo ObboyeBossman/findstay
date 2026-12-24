@@ -518,8 +518,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
           !canAccessOwnerPortal(ctx) &&
           !canAccessAdminPortal(ctx)
         ) {
-          await becomeOwner(token);
-          homeRoute = '/owner';
+          homeRoute = '/become-owner';
         } else {
           homeRoute = resolveHomeRoute(ctx);
         }

@@ -21,6 +21,13 @@ public interface OrganizationAccessApi {
     OrganizationSummary ensureOwnerOrganization(UUID userId, String email, String fullName, String phone);
 
     /**
+     * As above, naming a newly created company space {@code organizationName}; a blank name falls
+     * back to the default. An existing company space is returned unchanged.
+     */
+    OrganizationSummary ensureOwnerOrganization(
+            UUID userId, String email, String fullName, String phone, String organizationName);
+
+    /**
      * Returns all active organisation memberships and granted property IDs for the given user.
      */
     List<OrgMembership> findMembershipsByUserId(UUID userId);
