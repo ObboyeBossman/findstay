@@ -65,6 +65,7 @@ findstay:
       api-url: ${GHANA_CARD_VERIFY_API_URL:}
       api-key: ${GHANA_CARD_VERIFY_API_KEY:}
       app-id: ${GHANA_CARD_VERIFY_APP_ID:}
+      document-provider: ${GHANA_CARD_DOCUMENT_CHECK_PROVIDER:noop}  # noop | dojah
 
 management:
   endpoints:

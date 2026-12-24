@@ -14,6 +14,7 @@ import com.findstay.organization.api.OrganizationSummary;
 import com.findstay.shared.error.ApiError;
 import com.findstay.shared.error.AppException;
 import com.findstay.shared.id.IdGenerator;
+import com.findstay.verification.api.DocumentCheckOutcome;
 import com.findstay.verification.api.NiaCheckOutcome;
 import com.findstay.verification.api.ReviewDecisionType;
 import com.findstay.verification.api.ReviewDecisionView;
@@ -37,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
@@ -59,6 +61,7 @@ class VerificationService implements VerificationReviewApi {
     private final ReviewDecisionRepository decisionRepository;
     private final GhanaCardCryptoService cryptoService;
     private final GhanaCardVerificationClient ghanaCardVerificationClient;
+    private final GhanaCardDocumentChecker documentChecker;
     private final ObjectProvider<IdentityAdminApi> identityAdminApi;
     private final MediaServiceApi mediaService;
     private final OrganizationAccessApi organizationAccess;
@@ -72,6 +75,7 @@ class VerificationService implements VerificationReviewApi {
             ReviewDecisionRepository decisionRepository,
             GhanaCardCryptoService cryptoService,
             GhanaCardVerificationClient ghanaCardVerificationClient,
+            GhanaCardDocumentChecker documentChecker,
             ObjectProvider<IdentityAdminApi> identityAdminApi,
             MediaServiceApi mediaService,
             OrganizationAccessApi organizationAccess,
@@ -84,6 +88,7 @@ class VerificationService implements VerificationReviewApi {
         this.decisionRepository = decisionRepository;
         this.cryptoService = cryptoService;
         this.ghanaCardVerificationClient = ghanaCardVerificationClient;
+        this.documentChecker = documentChecker;
         this.identityAdminApi = identityAdminApi;
         this.mediaService = mediaService;
         this.organizationAccess = organizationAccess;
@@ -149,6 +154,13 @@ class VerificationService implements VerificationReviewApi {
                 encryptedCard,
                 now
         );
+        runDocumentCheck(
+                organizationId,
+                docsByType.get(VerificationDocumentType.GHANA_CARD_FRONT).assetId(),
+                docsByType.get(VerificationDocumentType.GHANA_CARD_BACK).assetId(),
+                request.ghanaCardNumber(),
+                actorUserId,
+                verificationCase);
         runNiaVerification(request.ghanaCardNumber(), actorUserId, verificationCase, now);
         caseRepository.saveAndFlush(verificationCase);
 
@@ -241,6 +253,13 @@ class VerificationService implements VerificationReviewApi {
         String cardForNiaCheck = (request.ghanaCardNumber() != null && !request.ghanaCardNumber().isBlank())
                 ? request.ghanaCardNumber()
                 : cryptoService.decrypt(verificationCase.getGhanaCardNumberEncrypted());
+        runDocumentCheck(
+                organizationId,
+                currentAssetId(VerificationDocumentType.GHANA_CARD_FRONT, updatesByType, existingByType),
+                currentAssetId(VerificationDocumentType.GHANA_CARD_BACK, updatesByType, existingByType),
+                cardForNiaCheck,
+                actorUserId,
+                verificationCase);
         runNiaVerification(cardForNiaCheck, actorUserId, verificationCase, now);
         caseRepository.saveAndFlush(verificationCase);
 
@@ -585,7 +604,9 @@ class VerificationService implements VerificationReviewApi {
                 decisionViews,
                 verificationCase.getNiaCheckOutcome(),
                 verificationCase.getNiaCheckProvider(),
-                verificationCase.getNiaCheckedAt()
+                verificationCase.getNiaCheckedAt(),
+                verificationCase.getDocumentCheckOutcome(),
+                verificationCase.getDocumentCheckProvider()
         );
     }
 
@@ -614,6 +635,77 @@ class VerificationService implements VerificationReviewApi {
             );
         }
         verificationCase.recordNiaCheck(result.outcome(), result.provider(), result.referenceId(), now);
+    }
+
+    private UUID currentAssetId(
+            VerificationDocumentType type,
+            Map<VerificationDocumentType, SubmittedDocumentInput> updates,
+            Map<VerificationDocumentType, VerificationDocument> existing
+    ) {
+        if (updates.containsKey(type)) {
+            return updates.get(type).assetId();
+        }
+        VerificationDocument doc = existing.get(type);
+        return doc == null ? null : toDocumentView(doc).mediaAssetId();
+    }
+
+    /** Rejects clearly invalid card images; anything uncertain is recorded for manual review. */
+    private void runDocumentCheck(
+            UUID organizationId,
+            UUID frontAssetId,
+            UUID backAssetId,
+            String rawGhanaCardNumber,
+            UUID actorUserId,
+            VerificationCase verificationCase
+    ) {
+        byte[] front = readAndScreen(organizationId, frontAssetId, "front");
+        byte[] back = readAndScreen(organizationId, backAssetId, "back");
+        if (front != null && back != null && Arrays.equals(front, back)) {
+            throw rejectedUpload("The front and back are the same file. Upload a photo of each side of your Ghana Card.");
+        }
+
+        GhanaCardDocumentChecker.Verdict verdict = GhanaCardDocumentChecker.Verdict.INCONCLUSIVE;
+        if (front != null && back != null) {
+            IdentityAdminApi identityApi = identityAdminApi.getIfAvailable();
+            String expectedFullName = (identityApi != null && actorUserId != null)
+                    ? identityApi.findDisplayName(actorUserId).orElse(null)
+                    : null;
+            verdict = documentChecker.check(
+                    front, back, rawGhanaCardNumber.trim().toUpperCase(java.util.Locale.ROOT), expectedFullName);
+        }
+
+        DocumentCheckOutcome outcome = switch (verdict) {
+            case NOT_GHANA_CARD -> throw rejectedUpload(
+                    "We could not recognise a Ghana Card. Upload clear photos of the front and back of your Ghana Card.");
+            case PIN_MISMATCH -> throw rejectedUpload(
+                    "The number on the card does not match the Ghana Card number you entered. "
+                            + "Check the number and upload clear photos of your Ghana Card.");
+            case MATCHED -> DocumentCheckOutcome.MATCHED;
+            case NAME_MISMATCH -> DocumentCheckOutcome.NAME_MISMATCH;
+            case INCONCLUSIVE -> DocumentCheckOutcome.INCONCLUSIVE;
+            case DISABLED -> DocumentCheckOutcome.PROVIDER_DISABLED;
+            case UNAVAILABLE -> DocumentCheckOutcome.PROVIDER_UNAVAILABLE;
+        };
+        verificationCase.recordDocumentCheck(outcome, documentChecker.providerName());
+    }
+
+    /** Returns the file bytes, or {@code null} when storage cannot be read. */
+    private byte[] readAndScreen(UUID organizationId, UUID assetId, String side) {
+        if (assetId == null) {
+            return null;
+        }
+        byte[] bytes = mediaService.readPrivateDocument(organizationId, assetId).orElse(null);
+        if (bytes != null) {
+            GhanaCardImageQuality.problem(bytes).ifPresent(problem -> {
+                throw rejectedUpload("The " + side + " image " + problem
+                        + ". Upload a clear photo of the " + side + " of your Ghana Card.");
+            });
+        }
+        return bytes;
+    }
+
+    private static AppException rejectedUpload(String message) {
+        return AppException.validation(message, List.of(new ApiError.Detail("documents", message)));
     }
 
     private VerificationDocumentView toDocumentView(VerificationDocument doc) {

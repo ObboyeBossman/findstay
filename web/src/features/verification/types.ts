@@ -47,6 +47,13 @@ export type VerificationCaseView = {
   decidedAt: string | null;
   documents: VerificationDocumentView[];
   decisions: ReviewDecisionView[];
+  documentCheckOutcome?:
+    | 'MATCHED'
+    | 'NAME_MISMATCH'
+    | 'INCONCLUSIVE'
+    | 'PROVIDER_DISABLED'
+    | 'PROVIDER_UNAVAILABLE'
+    | null;
 };
 
 export type OwnerVerificationStatusResponse = {

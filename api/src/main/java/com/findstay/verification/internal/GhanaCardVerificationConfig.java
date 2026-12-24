@@ -1,11 +1,13 @@
 package com.findstay.verification.internal;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
+import java.net.URI;
 import java.time.Duration;
 import java.util.Locale;
 
@@ -37,6 +39,27 @@ class GhanaCardVerificationConfig {
             default -> throw new IllegalStateException(
                     "Unsupported GHANA_CARD_VERIFY_PROVIDER: '" + properties.getProvider()
                             + "'. Expected one of: noop, manual, dojah, identitypass.");
+        };
+    }
+
+    @Bean
+    GhanaCardDocumentChecker ghanaCardDocumentChecker(
+            GhanaCardVerificationProperties properties,
+            @Value("${findstay.verification.ghana-card.document-provider:noop}") String documentProvider) {
+        return switch (documentProvider.trim().toLowerCase(Locale.ROOT)) {
+            case "", "noop" -> new GhanaCardDocumentChecker.Disabled();
+            case "dojah" -> {
+                String baseUrl = properties.getApiUrl().isBlank()
+                        ? DojahGhanaCardVerificationClient.DEFAULT_BASE_URL
+                        : properties.getApiUrl().replaceAll("/+$", "");
+                yield new DojahGhanaCardDocumentChecker(
+                        URI.create(baseUrl + "/api/v1/document/analysis"),
+                        properties.getApiKey(),
+                        properties.getAppId());
+            }
+            default -> throw new IllegalStateException(
+                    "Unsupported GHANA_CARD_DOCUMENT_CHECK_PROVIDER: '" + documentProvider
+                            + "'. Expected one of: noop, dojah.");
         };
     }
 
