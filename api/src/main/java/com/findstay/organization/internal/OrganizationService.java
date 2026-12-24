@@ -64,6 +64,17 @@ class OrganizationService implements OrganizationAccessApi, OrgMembershipResolve
             String email,
             String fullName,
             String phone) {
+        return ensureOwnerOrganization(userId, email, fullName, phone, null);
+    }
+
+    @Override
+    @Transactional
+    public OrganizationSummary ensureOwnerOrganization(
+            UUID userId,
+            String email,
+            String fullName,
+            String phone,
+            String organizationName) {
         if (userId == null) {
             throw AppException.unauthenticated("Missing user identifier");
         }
@@ -80,7 +91,9 @@ class OrganizationService implements OrganizationAccessApi, OrgMembershipResolve
         String normalizedEmail = (email == null || email.isBlank())
                 ? "owner-" + userId + "@findstay.local"
                 : email.trim().toLowerCase(Locale.ROOT);
-        String defaultName = resolveDefaultOrgName(fullName, normalizedEmail);
+        String defaultName = organizationName != null && !organizationName.isBlank()
+                ? organizationName.trim()
+                : resolveDefaultOrgName(fullName, normalizedEmail);
         String validPhone = (phone != null && GHANA_E164.matcher(phone.trim()).matches())
                 ? phone.trim()
                 : null;

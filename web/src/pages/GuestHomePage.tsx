@@ -38,7 +38,7 @@ const ROW_STEP = 3;
 
 export const GuestHomePage: React.FC = () => {
   const { session, canAccessOwnerPortal } = useAuth();
-  const { becomingHost, startHosting } = useBecomeHost();
+  const { startHosting } = useBecomeHost();
   const { savedIds, toggleSaved } = useWishlist();
   const navigate = useNavigate();
   const { hash } = useLocation();
@@ -421,8 +421,7 @@ export const GuestHomePage: React.FC = () => {
                     <li>
                       <button
                         type="button"
-                        disabled={becomingHost}
-                        onClick={() => void startHosting()}
+                        onClick={() => startHosting()}
                         className="hover:text-earth hover:underline disabled:opacity-60"
                       >
                         List Your Property
@@ -430,7 +429,11 @@ export const GuestHomePage: React.FC = () => {
                     </li>
                     <li>
                       <Link
-                        to={canAccessOwnerPortal ? '/owner/verification' : '/auth/sign-up?role=owner'}
+                        to={canAccessOwnerPortal
+                            ? '/owner/verification'
+                            : session
+                              ? '/become-owner'
+                              : '/auth/sign-up?role=owner'}
                         className="hover:text-earth hover:underline"
                       >
                         Verified Manager Badges
@@ -438,7 +441,11 @@ export const GuestHomePage: React.FC = () => {
                     </li>
                     <li>
                       <Link
-                        to={canAccessOwnerPortal ? '/owner' : '/auth/sign-up?role=owner'}
+                        to={canAccessOwnerPortal
+                            ? '/owner'
+                            : session
+                              ? '/become-owner'
+                              : '/auth/sign-up?role=owner'}
                         className="hover:text-earth hover:underline"
                       >
                         Owner Portal

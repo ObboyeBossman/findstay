@@ -213,4 +213,38 @@ class IdentityProvisioningIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/v1/me/become-owner"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    @Req("FR-01")
+    void guestOnboardingUsesTheProvidedDetailsAndRejectsUnacceptedTerms() throws Exception {
+        UUID userId = UUID.randomUUID();
+        var token = jwt().jwt(builder -> builder
+                .subject(userId.toString())
+                .claim("email", "onboarding@example.com"));
+
+        mockMvc.perform(post("/api/v1/auth/provision").with(token))
+                .andExpect(jsonPath("$.role").value("GUEST"));
+
+        mockMvc.perform(post("/api/v1/me/become-owner").with(token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "organizationName": "Harbour Stays", "contactPhone": "+233241234567",
+                                  "acceptHostTerms": false }
+                                """))
+                .andExpect(status().is4xxClientError());
+
+        mockMvc.perform(get("/api/v1/me").with(token))
+                .andExpect(jsonPath("$.role").value("GUEST"))
+                .andExpect(jsonPath("$.memberships.length()").value(0));
+
+        mockMvc.perform(post("/api/v1/me/become-owner").with(token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "organizationName": "Harbour Stays", "contactPhone": "+233241234567",
+                                  "acceptHostTerms": true }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("OWNER"))
+                .andExpect(jsonPath("$.memberships[0].organizationName").value("Harbour Stays"));
+    }
 }

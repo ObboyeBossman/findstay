@@ -156,7 +156,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
     'none',
   );
   const [menuOpen, setMenuOpen] = useState(false);
-  const { becomingHost, startHosting } = useBecomeHost();
+  const { startHosting } = useBecomeHost();
   const [whereInput, setWhereInput] = useState(() => searchParams.get('q') ?? '');
   const [searchInputFocused, setSearchInputFocused] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>(() => readRecentSearches());
@@ -1196,13 +1196,12 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                           <button
                             type="button"
                             role="menuitem"
-                            disabled={becomingHost}
-                            onClick={() => void handleBecomeHost()}
-                            className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-surface-hover disabled:opacity-60"
+                            onClick={handleBecomeHost}
+                            className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-surface-hover"
                           >
                             <div className="min-w-0">
                               <p className="text-caption font-bold text-earth">
-                                {becomingHost ? 'Activating…' : 'List your property'}
+                                List your property
                               </p>
                               <p className="text-nano text-earth/65">
                                 List your property &amp; welcome guests.

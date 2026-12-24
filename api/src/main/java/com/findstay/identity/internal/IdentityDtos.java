@@ -1,7 +1,9 @@
 package com.findstay.identity.internal;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import com.findstay.shared.validation.SafeHttpUrl;
@@ -38,6 +40,20 @@ final class IdentityDtos {
             String preferredLanguage,
             @SafeHttpUrl(message = "Avatar must be an http or https URL")
             String avatarUrl
+    ) {
+    }
+
+    /** Owner setup details confirmed before a {@code GUEST} account is upgraded ({@code FR-01}). */
+    record BecomeOwnerRequest(
+            @NotBlank(message = "Business name is required")
+            @Size(max = 100, message = "Business name must be at most 100 characters")
+            @SafeText(message = "Business name cannot contain < or > characters or control characters")
+            String organizationName,
+            @NotNull(message = "Contact phone is required")
+            @Pattern(regexp = "^\\+233\\d{9}$", message = "Phone must be a Ghana E.164 number (+233XXXXXXXXX)")
+            String contactPhone,
+            @AssertTrue(message = "You must accept the host terms")
+            boolean acceptHostTerms
     ) {
     }
 

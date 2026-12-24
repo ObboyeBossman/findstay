@@ -12,7 +12,7 @@ type CallbackState = 'verifying' | 'success' | 'error';
 export const AuthCallbackPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { becomeOwner, provisionAccount } = useAuth();
+  const { provisionAccount } = useAuth();
   const [state, setState] = useState<CallbackState>('verifying');
   const [errorMessage, setErrorMessage] = useState<string>(
     'This verification link has expired or is invalid.',
@@ -75,18 +75,14 @@ export const AuthCallbackPage: React.FC = () => {
         const roleIntent = searchParams.get('role')?.trim().toLowerCase();
         let homeRoute = '/';
         try {
-          let ctx = await provisionAccount(accessToken);
-          if (
-            roleIntent === 'owner' &&
-            !canAccessOwnerPortal(ctx) &&
-            !canAccessAdminPortal(ctx)
-          ) {
-            ctx = await becomeOwner(accessToken);
-          }
-          homeRoute =
-            roleIntent === 'owner' && canAccessOwnerPortal(ctx)
+          const ctx = await provisionAccount(accessToken);
+          // Existing guests confirm on the onboarding step; nothing is upgraded from here.
+          const wantsOwner = roleIntent === 'owner' && !canAccessAdminPortal(ctx);
+          homeRoute = wantsOwner
+            ? canAccessOwnerPortal(ctx)
               ? '/owner'
-              : resolveHomeRoute(ctx);
+              : '/become-owner'
+            : resolveHomeRoute(ctx);
         } catch (apiErr) {
           if (apiErr instanceof ApiClientError && apiErr.status === 403) {
             if (active) {
@@ -116,7 +112,7 @@ export const AuthCallbackPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [becomeOwner, navigate, provisionAccount, searchParams]);
+  }, [navigate, provisionAccount, searchParams]);
 
   return (
     <div className="mx-auto w-full max-w-md">
