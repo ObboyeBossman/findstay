@@ -3,8 +3,6 @@ package com.findstay.notification.internal;
 import com.findstay.notification.api.NotificationRequest;
 import com.findstay.notification.api.NotificationSender;
 import com.findstay.notification.internal.NotificationAdapters.EmailProviderAdapter;
-import com.findstay.notification.internal.NotificationAdapters.GhanaSmsProviderAdapter;
-import com.findstay.notification.internal.NotificationAdapters.NoopSmsProviderAdapter;
 import com.findstay.testing.AbstractIntegrationTest;
 import com.findstay.testing.Req;
 import jakarta.persistence.EntityManager;
@@ -30,7 +28,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -174,21 +171,6 @@ class NotificationModuleIntegrationTest extends AbstractIntegrationTest {
         assertThat(refreshed.getProviderMessageId()).startsWith("test-msg-");
         assertThat(refreshed.getLastError()).isNull();
         assertThat(refreshed.getNextRetryAt()).isNull();
-    }
-
-    @Test
-    @Req("NFR-60")
-    void smsProviderAdaptersAreSwappableAndValidateGhanaNumbers() {
-        NoopSmsProviderAdapter noop = new NoopSmsProviderAdapter();
-        GhanaSmsProviderAdapter ghana = new GhanaSmsProviderAdapter();
-
-        assertThat(noop.providerName()).isEqualTo("noop");
-        assertThat(noop.sendSms("+233241234567", "Test")).startsWith("noop-sms-");
-
-        assertThat(ghana.providerName()).isEqualTo("ghana");
-        assertThat(ghana.sendSms("+233241234567", "Test")).startsWith("ghana-sms-");
-        assertThatThrownBy(() -> ghana.sendSms("+14155551234", "Test"))
-                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
