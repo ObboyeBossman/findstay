@@ -1,4 +1,5 @@
 import { getSafeErrorMessage } from '../../lib/errorMessages';
+import { REQUIRE_OWNER_VERIFICATION } from '../../lib/featureFlags';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MapPinFields, pinFromDraft } from './MapPinFields';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -651,6 +652,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
   }, []);
 
   const isOwnerVerified = verificationStatus === 'APPROVED';
+  const canSubmitWithVerification = !REQUIRE_OWNER_VERIFICATION || isOwnerVerified;
 
   const invalidateWorkspaceCaches = useCallback(() => {
     invalidateCache('owner:listings:');
@@ -1026,7 +1028,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
         photos: saved.photos,
       }).every((item) => item.complete);
 
-      if (savedReady && !isOwnerVerified) {
+      if (savedReady && !canSubmitWithVerification) {
         clearLocalPropertyDraft(userId);
       }
       invalidateWorkspaceCaches();
@@ -1034,7 +1036,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
         variant: 'success',
         title: savedReady ? 'Property setup complete' : 'Property draft saved',
         message:
-          savedReady && !isOwnerVerified
+          savedReady && !canSubmitWithVerification
             ? 'Verify your owner account next so your stay can go live.'
             : `${saved.name} has been saved.`,
       });
@@ -1093,7 +1095,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
     isDone.rooms &&
     isDone.photos;
 
-  if (allReadyForSubmission && isOwnerVerified) {
+  if (allReadyForSubmission && canSubmitWithVerification) {
     isDone.review = false;
   }
 
@@ -1832,7 +1834,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
 
             {page === 'review' ? (
               <div className="space-y-4">
-                {!isOwnerVerified ? (
+                {!canSubmitWithVerification ? (
                   <div
                     role="status"
                     className="rounded-2xl border border-status-warning-border/60 bg-status-warning-bg px-4 py-3 text-body-2 text-status-warning-fg"
@@ -1841,7 +1843,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
                   </div>
                 ) : allReadyForSubmission ? (
                   <div className="rounded-2xl border border-status-success-border/60 bg-status-success-bg px-4 py-3 text-body-2 font-medium text-status-success-fg">
-                    Every section is complete and ready to submit for review.
+                    Every section is complete and ready to submit for admin review.
                   </div>
                 ) : (
                   <div className="rounded-2xl border border-border-subtle bg-surface-muted/50 px-4 py-3 text-body-2 text-earth/75">
@@ -1990,12 +1992,12 @@ export const PropertySetupJourneyPage: React.FC = () => {
               aria-busy={finishing}
               onClick={() =>
                 void handleCompleteJourney(
-                  Boolean(isOwnerVerified && allReadyForSubmission && canSubmit),
+                  Boolean(canSubmitWithVerification && allReadyForSubmission && canSubmit),
                 )
               }
               className="inline-flex min-h-touch shrink-0 items-center gap-2 rounded-2xl bg-status-info-fg px-6 py-2.5 text-body-2 font-semibold text-on-brand shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-50"
             >
-              {isOwnerVerified && allReadyForSubmission && canSubmit ? (
+              {canSubmitWithVerification && allReadyForSubmission && canSubmit ? (
                 <>
                   <Send className="h-4 w-4" aria-hidden="true" />
                   <span>{finishing ? 'Submitting…' : 'Submit for review'}</span>

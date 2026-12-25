@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { REQUIRE_OWNER_VERIFICATION } from '../../lib/featureFlags';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
@@ -152,6 +153,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
   const canSubmit = hasPermission('listing.submit');
   const canViewCalendar = hasPermission('availability.read');
   const isOwnerVerified = verificationStatus === 'APPROVED';
+  const canSubmitWithVerification = !REQUIRE_OWNER_VERIFICATION || isOwnerVerified;
 
   useEffect(() => {
     if (!propertyId) return;
@@ -983,7 +985,11 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                 <div className="flex items-center justify-between">
                   <span className="text-earth/65">Verification</span>
                   <span className="font-semibold text-earth">
-                    {isOwnerVerified ? 'Verified' : 'Pending'}
+                    {isOwnerVerified
+                      ? 'Verified'
+                      : REQUIRE_OWNER_VERIFICATION
+                        ? 'Pending'
+                        : 'Optional'}
                   </span>
                 </div>
               </div>
@@ -1016,7 +1022,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                   ownerDetail.status === 'CORRECTIONS_REQUESTED') ? (
                   <button
                     type="button"
-                    disabled={busyAction !== null || !isOwnerVerified || !ownerReadyToSubmit}
+                    disabled={busyAction !== null || !canSubmitWithVerification || !ownerReadyToSubmit}
                     onClick={() => void handleOwnerSubmitForReview()}
                     className="flex min-h-touch w-full items-center justify-center gap-2 rounded-2xl bg-olive px-5 py-3 text-body-2 font-semibold text-on-brand shadow-sm transition-colors hover:bg-olive-hover disabled:cursor-not-allowed disabled:opacity-50"
                   >
@@ -1083,7 +1089,8 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                 ) : null}
               </div>
 
-              {!isOwnerVerified &&
+              {REQUIRE_OWNER_VERIFICATION &&
+              !isOwnerVerified &&
               (ownerDetail.status === 'DRAFT' ||
                 ownerDetail.status === 'CORRECTIONS_REQUESTED') ? (
                 <p className="text-center text-caption text-earth/65">

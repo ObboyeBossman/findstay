@@ -23,6 +23,7 @@ import { useRouteLoadingGate } from '../../components/routeLoaderStore';
 import type { StatusBadgeVariant } from '../../components/StatusBadge';
 import { formatCompactGhs } from '../../components/StayCard';
 import { InlineError } from '../../components/ui';
+import { REQUIRE_OWNER_VERIFICATION } from '../../lib/featureFlags';
 import { readCache, writeCache } from '../../lib/resourceCache';
 import { useAuth } from '../identity';
 import { resolveMediaUrl } from '../media';
@@ -460,11 +461,15 @@ export const OwnerListingsPage: React.FC = () => {
           }
           statusBadge={verBadge}
           steps={[
-            {
-              label: 'Verify Account',
-              done: isVerifiedOwner,
-              to: '/owner/org?tab=verification',
-            },
+            ...(REQUIRE_OWNER_VERIFICATION
+              ? [
+                  {
+                    label: 'Verify Account',
+                    done: isVerifiedOwner,
+                    to: '/owner/org?tab=verification',
+                  },
+                ]
+              : []),
             {
               label: hasOngoingSetup ? 'Finish Setup' : 'Add Stay',
               done: properties.some((p) => p.status !== 'DRAFT' || p.readyToSubmit),

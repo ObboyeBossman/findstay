@@ -63,6 +63,9 @@ findstay:
     webhook-secret: ${PAYSTACK_WEBHOOK_SECRET:}
     payout-scheduler-enabled: ${PAYOUT_SCHEDULER_ENABLED:false}
   verification:
+    # Temporary toggle to let unverified owners submit/manage listings (still awaits admin listing approval).
+    # Set REQUIRE_OWNER_VERIFICATION=true once Ghana Card / NIA verification is ready to enforce again.
+    require-owner-approval: ${REQUIRE_OWNER_VERIFICATION:false}
     ghana-card:
       provider: ${GHANA_CARD_VERIFY_PROVIDER:noop}
       api-url: ${GHANA_CARD_VERIFY_API_URL:}

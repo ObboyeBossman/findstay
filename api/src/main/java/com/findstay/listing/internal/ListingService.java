@@ -38,6 +38,7 @@ import com.findstay.shared.security.OrgMembership;
 import com.findstay.shared.security.OrgRole;
 import com.findstay.shared.security.OrgScope;
 import com.findstay.verification.api.VerificationReviewApi;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -79,6 +80,7 @@ class ListingService implements CatalogQuery, ListingModerationApi {
     private final OrgScope orgScope;
     private final IdGenerator idGenerator;
     private final Clock clock;
+    private final boolean requireOwnerApproval;
 
     ListingService(
             AccommodationTypeRepository accommodationTypeRepository,
@@ -99,7 +101,8 @@ class ListingService implements CatalogQuery, ListingModerationApi {
             NotificationSender notificationSender,
             OrgScope orgScope,
             IdGenerator idGenerator,
-            Clock clock
+            Clock clock,
+            @Value("${findstay.verification.require-owner-approval:false}") boolean requireOwnerApproval
     ) {
         this.accommodationTypeRepository = accommodationTypeRepository;
         this.billingPeriodRepository = billingPeriodRepository;
@@ -120,6 +123,7 @@ class ListingService implements CatalogQuery, ListingModerationApi {
         this.orgScope = orgScope;
         this.idGenerator = idGenerator;
         this.clock = clock;
+        this.requireOwnerApproval = requireOwnerApproval;
     }
 
     // -------------------------------------------------------------------------
@@ -894,6 +898,9 @@ class ListingService implements CatalogQuery, ListingModerationApi {
     }
 
     private void requireVerifiedOrganization(UUID organizationId) {
+        if (!requireOwnerApproval) {
+            return;
+        }
         if (!verificationReviewApi.isOrganizationApproved(organizationId)) {
             throw AppException.forbidden(
                     "Only verified property owners can create or manage listings. Complete owner verification first."
