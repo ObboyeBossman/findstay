@@ -1514,11 +1514,12 @@ paths:
       operationId: searchProperties
       summary: Search published properties by destination, dates, guests, filters (anonymous)
       description: |
-        Sprint 1 search filters by destination (town/area), stay dates (excludes
-        owner-blocked units via `AvailabilityGate`), guests, accommodation type,
-        and price range. Results show GHS price and the Verified Owner badge.
+        Filters by destination, accommodation type, price range, amenities,
+        guests, stay dates (via `AvailabilityGate`) and rating. Guests, price and
+        dates must be satisfied by the same unit; `fromPricePesewas` is the
+        cheapest matching unit. Returns an array of public listing projections.
       security: []
-      x-module: listing
+      x-module: search
       parameters:
         - name: destination
           in: query
@@ -1558,6 +1559,18 @@ paths:
           schema:
             type: integer
             minimum: 0
+        - name: amenities
+          in: query
+          description: Amenity codes; a stay must have all of them.
+          schema:
+            type: array
+            items:
+              type: string
+        - name: minRating
+          in: query
+          description: Ignored until ratings exist.
+          schema:
+            type: number
         - name: sort
           in: query
           description: Result ordering (SCR-24 sort control). Default newest.
@@ -1565,16 +1578,37 @@ paths:
             type: string
             enum: [newest, price_asc, price_desc]
             default: newest
-        - $ref: "#/components/parameters/Limit"
-        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
           description: Matching available properties.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PropertySummaryList"
+                type: array
+                items:
+                  type: object
         "429": { $ref: "#/components/responses/RateLimited" }
+
+  /api/v1/properties/{propertyId}/availability:
+    get:
+      tags: [listing-public]
+      operationId: getPublicAvailability
+      summary: Which rooms of a published stay are free for the dates (anonymous)
+      security: []
+      x-module: search
+      parameters:
+        - $ref: "#/components/parameters/PropertyId"
+        - { name: checkIn, in: query, required: true, schema: { type: string, format: date } }
+        - { name: checkOut, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Availability per unit; no reason is disclosed.
+          content:
+            application/json:
+              schema:
+                type: object
+        "400": { description: Invalid date range }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/v1/properties/{propertyId}:
     get:

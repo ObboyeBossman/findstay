@@ -2,6 +2,7 @@ package com.findstay.identity.internal;
 
 import com.findstay.identity.internal.IdentityDtos.AccountLookupRequest;
 import com.findstay.identity.internal.IdentityDtos.AccountLookupResponse;
+import com.findstay.identity.internal.IdentityDtos.BecomeOwnerRequest;
 import com.findstay.identity.internal.IdentityDtos.ProfileResponse;
 import com.findstay.identity.internal.IdentityDtos.ProfileUpdateRequest;
 import com.findstay.identity.internal.IdentityDtos.SessionContextResponse;
@@ -52,7 +53,9 @@ class IdentityController {
     }
 
     @PostMapping("/me/become-owner")
-    ResponseEntity<SessionContextResponse> becomeOwner(@AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok(provisioningService.upgradeGuestToOwner(jwt));
+    ResponseEntity<SessionContextResponse> becomeOwner(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody(required = false) BecomeOwnerRequest request) {
+        return ResponseEntity.ok(provisioningService.upgradeGuestToOwner(jwt, request));
     }
 }

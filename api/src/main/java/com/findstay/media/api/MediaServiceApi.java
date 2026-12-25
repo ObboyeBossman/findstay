@@ -1,6 +1,7 @@
 package com.findstay.media.api;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -38,6 +39,12 @@ public interface MediaServiceApi {
      * {@code media.private.read}.
      */
     SignedDownloadResponse issuePrivateDownloadUrl(UUID assetId, UUID callerUserId, boolean hasPrivateReadPermission);
+
+    /**
+     * Reads a private document's bytes for server-side checks. Enforces organisation ownership;
+     * empty when the stored object cannot be read.
+     */
+    Optional<byte[]> readPrivateDocument(UUID organizationId, UUID assetId);
 
     /** Lists non-deleted assets linked to a given owner record within the caller's organisation. */
     List<MediaAssetSummary> listDocumentsForOrganization(UUID organizationId, MediaOwnerType ownerType, UUID ownerId);

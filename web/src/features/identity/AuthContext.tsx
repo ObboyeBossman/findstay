@@ -61,6 +61,12 @@ function clearStoredSessionContext(): void {
   }
 }
 
+export type OwnerDetails = {
+  organizationName: string;
+  contactPhone: string;
+  acceptHostTerms: boolean;
+};
+
 type AuthContextValue = {
   session: Session | null;
   sessionContext: SessionContext | null;
@@ -77,7 +83,7 @@ type AuthContextValue = {
   canAccessAdminPortal: boolean;
   clearSessionExpired: () => void;
   provisionAccount: (accessToken: string) => Promise<SessionContext>;
-  becomeOwner: (accessToken?: string) => Promise<SessionContext>;
+  becomeOwner: (accessToken?: string, details?: OwnerDetails) => Promise<SessionContext>;
   refreshSessionContext: (accessToken?: string) => Promise<SessionContext | null>;
   signOut: () => Promise<void>;
 };
@@ -173,7 +179,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const becomeOwner = useCallback(
-    async (explicitToken?: string): Promise<SessionContext> => {
+    async (explicitToken?: string, details?: OwnerDetails): Promise<SessionContext> => {
       const token = explicitToken ?? session?.access_token;
       if (!token) {
         throw new Error('Sign in to activate a Property Owner account.');
@@ -181,6 +187,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const ctx = await apiFetch<SessionContext>('/me/become-owner', {
         method: 'POST',
         accessToken: token,
+        ...(details ? { body: JSON.stringify(details) } : {}),
       });
       lastLoadedTokenRef.current = token;
       commitSessionContext(ctx, session?.user.id);

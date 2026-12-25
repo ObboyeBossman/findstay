@@ -1,30 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BadgeCheck,
-  Banknote,
-  BedDouble,
   Bell,
   Building2,
   User,
   Clock,
-  Compass,
   Heart,
   HelpCircle,
-  Home,
   LayoutDashboard,
-  LayoutGrid,
   LogIn,
   LogOut,
-  MapPin,
   MenuTwoLine,
   Search,
   Settings,
   ShieldCheck,
   Sliders,
-  Sparkles,
   UserCircle,
   X,
-  type LucideIcon,
 } from './icons';
 import {
   Link,
@@ -35,13 +27,14 @@ import {
 import { useAuth } from '../features/identity/AuthContext';
 import { useBecomeHost } from '../features/identity/useBecomeHost';
 import { scrollPageToTop } from '../lib/scroll';
-import { fetchPublicProperties } from '../features/listing/api';
 import {
   filterPublicListings,
   shortAccommodationTypeLabel,
 } from '../features/listing/filters';
+import { countActiveFilters } from '../features/listing/stayFilters';
+import { useStayListings } from '../features/listing/useStayListings';
+import { StayFilterDrawer } from './StayFilterDrawer';
 import { formatGhsPesewas } from '../features/listing/pricing';
-import type { PublicListingProjection } from '../features/listing/types';
 import { useWishlist } from '../features/listing/useWishlist';
 import { BrandMark } from './BrandMark';
 import { useToast } from './ui';
@@ -54,40 +47,6 @@ interface MarketplaceNavbarProps {
   /** Visual surface matching the active section underneath (`warm` for mobile-UI section, `dark`, or `light`). */
   surface?: 'light' | 'dark' | 'warm';
 }
-
-const PROPERTY_CATEGORIES: ReadonlyArray<{
-  key: string;
-  label: string;
-  hint: string;
-  icon: LucideIcon;
-  typeCode?: string;
-  saved?: boolean;
-}> = [
-  { key: 'ALL', label: 'All Stays', hint: 'Explore every listing', icon: Compass, typeCode: 'ALL' },
-  { key: 'ONE_BEDROOM_APARTMENT', label: 'Apartments', hint: 'Private 1-bed units', icon: Building2, typeCode: 'ONE_BEDROOM_APARTMENT' },
-  { key: 'TWO_BEDROOM_APARTMENT', label: '2-Bedroom', hint: 'Spacious group stays', icon: BedDouble, typeCode: 'TWO_BEDROOM_APARTMENT' },
-  { key: 'ENTIRE_HOUSE', label: 'Houses', hint: 'Full homes & villas', icon: Home, typeCode: 'ENTIRE_HOUSE' },
-  { key: 'DOUBLE_ROOM', label: 'Hostels', hint: 'Shared campus rooms', icon: BedDouble, typeCode: 'DOUBLE_ROOM' },
-  { key: 'STUDIO', label: 'Studios', hint: 'Compact city hubs', icon: Sparkles, typeCode: 'STUDIO' },
-  { key: 'SUITE', label: 'Suites', hint: 'Executive retreats', icon: LayoutGrid, typeCode: 'SUITE' },
-  { key: 'SAVED', label: 'Saved', hint: 'Your wishlist picks', icon: Heart, saved: true },
-];
-
-const POPULAR_CITIES: ReadonlyArray<{ name: string; subtitle: string }> = [
-  { name: 'Accra', subtitle: 'Apartments & Suites' },
-  { name: 'Takoradi', subtitle: 'Beachfront & Resorts' },
-  { name: 'Kumasi', subtitle: 'Campus & Condos' },
-  { name: 'Cape Coast', subtitle: 'Coastal & Heritage' },
-  { name: 'Tema', subtitle: 'Harbour & Family Stays' },
-  { name: 'Aburi', subtitle: 'Mountain Cabins' },
-];
-
-const BUDGET_PRESETS: ReadonlyArray<{ label: string; hint: string; maxPesewas: number | null }> = [
-  { label: 'Any Price', hint: 'Show all nightly rates', maxPesewas: null },
-  { label: 'Up to GH₵ 350', hint: 'Budget-friendly stays', maxPesewas: 35_000 },
-  { label: 'Up to GH₵ 600', hint: 'Mid-range comfort', maxPesewas: 60_000 },
-  { label: 'Up to GH₵ 1,000', hint: 'Premium & executive', maxPesewas: 100_000 },
-];
 
 const RECENT_SEARCHES_KEY = 'findstay_recent_searches';
 
@@ -148,18 +107,19 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
     'none',
   );
   const [menuOpen, setMenuOpen] = useState(false);
-  const { becomingHost, startHosting } = useBecomeHost();
+  const { startHosting } = useBecomeHost();
   const [whereInput, setWhereInput] = useState(() => searchParams.get('q') ?? '');
   const [searchInputFocused, setSearchInputFocused] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>(() => readRecentSearches());
-  const [publicListings, setPublicListings] = useState<PublicListingProjection[]>([]);
-  const [listingsLoading, setListingsLoading] = useState(false);
+  const { listings: publicListings, loading: listingsLoading } = useStayListings(
+    searchParams,
+    activePopover !== 'none',
+  );
   const { savedIds } = useWishlist();
 
   const headerRef = useRef<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const fetchStartedRef = useRef(false);
 
   const isDark = surface === 'dark';
   const isWarm = surface === 'warm';
@@ -170,22 +130,6 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
   useEffect(() => {
     setWhereInput(searchParams.get('q') ?? '');
   }, [searchParams]);
-
-  useEffect(() => {
-    if (!isAnyPopoverOpen || fetchStartedRef.current) return;
-    fetchStartedRef.current = true;
-    setListingsLoading(true);
-    fetchPublicProperties()
-      .then((items) => {
-        setPublicListings(items);
-      })
-      .catch(() => {
-        fetchStartedRef.current = false;
-      })
-      .finally(() => {
-        setListingsLoading(false);
-      });
-  }, [isAnyPopoverOpen]);
 
   const closeAllOverlays = () => {
     setActivePopover('none');
@@ -207,7 +151,8 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
     if (!isAnyPopoverOpen && !menuOpen) return;
     const handlePointerDown = (e: MouseEvent) => {
       const target = e.target as Node;
-      if (headerRef.current && !headerRef.current.contains(target)) {
+      // The filter drawer renders outside the header and closes itself.
+      if (activePopover !== 'filter' && headerRef.current && !headerRef.current.contains(target)) {
         setActivePopover('none');
       }
       if (menuRef.current && !menuRef.current.contains(target)) {
@@ -225,20 +170,14 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isAnyPopoverOpen, menuOpen]);
+  }, [activePopover, isAnyPopoverOpen, menuOpen]);
 
   const isExploreView = pathname === '/';
   const activeType = searchParams.get('type') ?? 'ALL';
   const activeCity = (searchParams.get('city') ?? '').trim();
-  const activeMaxRaw = searchParams.get('max');
-  const activeMax = activeMaxRaw ? Number(activeMaxRaw) : null;
   const savedOnly = searchParams.get('saved') === '1';
 
-  const activeFilterCount =
-    (activeType !== 'ALL' ? 1 : 0) +
-    (activeCity ? 1 : 0) +
-    (activeMax !== null ? 1 : 0) +
-    (savedOnly ? 1 : 0);
+  const activeFilterCount = countActiveFilters(searchParams);
   const hasAnyFilter = activeFilterCount > 0;
 
   // Entities matching the active filter criteria (shared by Filter preview & Search popover scope)
@@ -247,11 +186,10 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
       filterPublicListings(publicListings, {
         type: activeType,
         city: activeCity,
-        maxPesewas: activeMax,
         savedOnly,
         savedIds,
       }),
-    [publicListings, activeType, activeCity, activeMax, savedOnly, savedIds],
+    [publicListings, activeType, activeCity, savedOnly, savedIds],
   );
 
   // Live results matching BOTH active filter criteria AND typed search query inside Search popover
@@ -266,7 +204,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
   const updateFilterCriteria = (updates: {
     type?: string | null;
     city?: string | null;
-    max?: number | null;
+    price?: null;
     saved?: boolean | null;
   }) => {
     const next = new URLSearchParams(searchParams);
@@ -293,26 +231,19 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
         next.set('city', updates.city);
       }
     }
-    if (updates.max !== undefined) {
-      if (!updates.max) {
-        next.delete('max');
-      } else {
-        next.set('max', String(updates.max));
-      }
+    if (updates.price === null) {
+      next.delete('min');
+      next.delete('max');
     }
     setSearchParams(next, { replace: true });
   };
 
-  const applyFilterCriteriaAndClose = () => {
-    const qs = searchParams.toString();
+  const applyFilters = (next: URLSearchParams) => {
     closeAllOverlays();
-    if (!isExploreView) {
-      navigate(qs ? `/?${qs}` : '/');
-    }
-  };
-
-  const resetAllFilters = () => {
-    setSearchParams(new URLSearchParams(), { replace: true });
+    const onStays = pathname.startsWith('/stays');
+    const path = onStays ? (next.get('city') ? '/stays' : pathname) : '/';
+    const qs = next.toString();
+    navigate(qs ? `${path}?${qs}` : path);
   };
 
   // Typing ONLY updates live results inside the Search popover — never alters page below
@@ -518,13 +449,13 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                           <X className="h-3 w-3" aria-hidden="true" />
                         </button>
                       ) : null}
-                      {activeMax !== null ? (
+                      {searchParams.get('min') || searchParams.get('max') ? (
                         <button
                           type="button"
-                          onClick={() => updateFilterCriteria({ max: null })}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-olive px-3 py-1 text-micro font-semibold text-on-brand transition-colors hover:bg-olive-hover"
+                          onClick={() => updateFilterCriteria({ price: null })}
+                          className="inline-flex items-center gap-1 rounded-full bg-olive px-2.5 py-0.5 text-micro font-semibold text-on-brand"
                         >
-                          <span>Up to {formatGhsPesewas(activeMax)}</span>
+                          <span>Price filter</span>
                           <X className="h-3 w-3" aria-hidden="true" />
                         </button>
                       ) : null}
@@ -764,218 +695,6 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
             </div>
           ) : null}
 
-          {/* 2) DEDICATED FILTER POPOVER (only when trailing circular Filter button is clicked) */}
-          {isFilterOpen ? (
-            <div
-              role="region"
-              aria-label="Filter stays by destination, property type, and budget"
-              className="fs-search-popover absolute inset-x-3 top-full z-top mt-2 flex flex-col justify-between overflow-y-auto rounded-2xl border border-border-subtle bg-surface-card p-4 text-earth shadow-2xl sm:inset-x-8 sm:mt-2.5 sm:rounded-3xl sm:p-8 lg:inset-x-10"
-            >
-              <div className="space-y-7">
-                {/* Popular Cities */}
-                <div className="space-y-3.5">
-                  <div className="flex items-center justify-between gap-4">
-                    <h3 className="font-display text-subtitle font-semibold text-earth">
-                      Popular destinations
-                    </h3>
-                    {activeCity ? (
-                      <button
-                        type="button"
-                        onClick={() => updateFilterCriteria({ city: null })}
-                        className="text-caption font-semibold text-earth/70 hover:text-earth hover:underline"
-                      >
-                        All cities
-                      </button>
-                    ) : null}
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {POPULAR_CITIES.map((city) => {
-                      const isCityActive = activeCity.toLowerCase() === city.name.toLowerCase();
-                      return (
-                        <button
-                          key={city.name}
-                          type="button"
-                          onClick={() =>
-                            updateFilterCriteria({ city: isCityActive ? null : city.name })
-                          }
-                          className={`group flex items-center gap-4 rounded-2xl p-3 text-left transition-colors ${
-                            isCityActive
-                              ? 'bg-olive text-on-brand'
-                              : 'bg-surface-muted/80 text-earth hover:bg-surface-hover'
-                          }`}
-                        >
-                          <span
-                            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                              isCityActive
-                                ? 'bg-on-brand/15 text-on-brand'
-                                : 'bg-surface-card text-earth shadow-sm'
-                            }`}
-                          >
-                            <MapPin className="h-5 w-5" aria-hidden="true" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-body-2 font-semibold">
-                              {city.name}
-                            </span>
-                            <span
-                              className={`block truncate text-caption ${
-                                isCityActive ? 'text-on-brand/75' : 'text-earth/60'
-                              }`}
-                            >
-                              {city.subtitle}
-                            </span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Stay Categories */}
-                <div className="space-y-3.5 border-t border-border-subtle pt-6">
-                  <h3 className="font-display text-subtitle font-semibold text-earth">
-                    Property types
-                  </h3>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    {PROPERTY_CATEGORIES.map((cat) => {
-                      const Icon = cat.icon;
-                      const isCatActive = cat.saved
-                        ? savedOnly
-                        : !savedOnly && activeType === cat.typeCode;
-                      return (
-                        <button
-                          key={cat.key}
-                          type="button"
-                          onClick={() => {
-                            if (cat.saved) {
-                              updateFilterCriteria({ saved: !savedOnly });
-                            } else {
-                              updateFilterCriteria({ type: cat.typeCode ?? 'ALL' });
-                            }
-                          }}
-                          className={`group flex items-center gap-3.5 rounded-2xl p-3 text-left transition-colors ${
-                            isCatActive
-                              ? 'bg-olive text-on-brand'
-                              : 'bg-surface-muted/80 text-earth hover:bg-surface-hover'
-                          }`}
-                        >
-                          <span
-                            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                              isCatActive
-                                ? 'bg-on-brand/15 text-on-brand'
-                                : 'bg-surface-card text-earth shadow-sm'
-                            }`}
-                          >
-                            <Icon className="h-5 w-5" aria-hidden="true" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-body-2 font-semibold">
-                              {cat.label}
-                            </span>
-                            <span
-                              className={`block truncate text-micro ${
-                                isCatActive ? 'text-on-brand/75' : 'text-earth/60'
-                              }`}
-                            >
-                              {cat.hint}
-                            </span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Nightly Budget Presets */}
-                <div className="space-y-3.5 border-t border-border-subtle pt-6">
-                  <div className="flex items-center justify-between gap-4">
-                    <h3 className="font-display text-subtitle font-semibold text-earth">
-                      Nightly budget
-                    </h3>
-                    {hasAnyFilter ? (
-                      <button
-                        type="button"
-                        onClick={resetAllFilters}
-                        className="text-caption font-semibold text-earth/70 hover:text-earth hover:underline"
-                      >
-                        Reset all
-                      </button>
-                    ) : null}
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    {BUDGET_PRESETS.map((preset) => {
-                      const isBudgetActive = activeMax === preset.maxPesewas;
-                      return (
-                        <button
-                          key={preset.label}
-                          type="button"
-                          onClick={() => updateFilterCriteria({ max: preset.maxPesewas })}
-                          className={`flex items-center gap-3.5 rounded-2xl p-3 text-left transition-colors ${
-                            isBudgetActive
-                              ? 'bg-olive text-on-brand'
-                              : 'bg-surface-muted/80 text-earth hover:bg-surface-hover'
-                          }`}
-                        >
-                          <span
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                              isBudgetActive
-                                ? 'bg-on-brand/15 text-on-brand'
-                                : 'bg-surface-card text-earth shadow-sm'
-                            }`}
-                          >
-                            <Banknote className="h-4 w-4" aria-hidden="true" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-caption font-semibold">
-                              {preset.label}
-                            </span>
-                            <span
-                              className={`block truncate text-micro ${
-                                isBudgetActive ? 'text-on-brand/75' : 'text-earth/60'
-                              }`}
-                            >
-                              {preset.hint}
-                            </span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Filter Footer Actions */}
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-5">
-                <p className="text-caption text-earth/65">
-                  {listingsLoading
-                    ? 'Updating matching count...'
-                    : `${filterScopedListings.length} stay${
-                        filterScopedListings.length === 1 ? '' : 's'
-                      } match current criteria`}
-                </p>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActivePopover('search');
-                      window.setTimeout(() => searchInputRef.current?.focus(), 20);
-                    }}
-                    className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-card px-4 py-2 text-caption font-semibold text-earth transition-colors hover:border-border-subtle hover:bg-surface-hover"
-                  >
-                    <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Search within filters</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={applyFilterCriteriaAndClose}
-                    className="inline-flex items-center gap-2 rounded-full bg-olive px-5 py-2 text-caption font-semibold text-on-brand transition-colors hover:bg-olive-hover"
-                  >
-                    <span>Show stays</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : null}
         </div>
 
         {/* Right: Filter Button + Profile Icon Button (sm+) + Mobile Menu */}
@@ -1194,13 +913,12 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                           <button
                             type="button"
                             role="menuitem"
-                            disabled={becomingHost}
-                            onClick={() => void handleBecomeHost()}
-                            className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-surface-hover disabled:opacity-60"
+                            onClick={handleBecomeHost}
+                            className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-surface-hover"
                           >
                             <div className="min-w-0">
                               <p className="text-caption font-bold text-earth">
-                                {becomingHost ? 'Activating…' : 'List your property'}
+                                List your property
                               </p>
                               <p className="text-nano text-earth/65">
                                 List your property &amp; welcome guests.
@@ -1294,6 +1012,13 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
           </div>
         </div>
       </div>
+      {isFilterOpen ? (
+        <StayFilterDrawer
+          params={searchParams}
+          onClose={() => setActivePopover('none')}
+          onApply={applyFilters}
+        />
+      ) : null}
     </header>
   );
 

@@ -86,6 +86,14 @@ function formatAccraTime(iso: string | null | undefined): string {
  * inspecting property listings (units, GHS prices, WebP photos), approving/requesting
  * corrections/rejecting with mandatory written reasons, and suspending/restoring live listings.
  */
+const DOCUMENT_CHECK_LABELS = {
+  MATCHED: 'Image check: card number matches.',
+  NAME_MISMATCH: 'Image check: number matches, but the name on the card differs. Check the name.',
+  INCONCLUSIVE: 'Image check inconclusive. Compare the card with the number yourself.',
+  PROVIDER_DISABLED: 'Automated image check is off. Compare the card with the number yourself.',
+  PROVIDER_UNAVAILABLE: 'Image check was unavailable. Compare the card with the number yourself.',
+} as const;
+
 export const AdminReviewsPage: React.FC = () => {
   const { session, hasPermission } = useAuth();
   const { showToast } = useToast();
@@ -468,6 +476,11 @@ export const AdminReviewsPage: React.FC = () => {
                       </p>
                       <p className="mt-0.5 font-mono text-body-1 font-bold text-earth">
                         {detail.verificationCase.maskedGhanaCardNumber}
+                      </p>
+                      <p className="mt-1 text-caption text-earth/75">
+                        {DOCUMENT_CHECK_LABELS[
+                          detail.verificationCase.documentCheckOutcome ?? 'PROVIDER_DISABLED'
+                        ]}
                       </p>
                     </div>
 

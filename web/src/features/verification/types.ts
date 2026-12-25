@@ -57,6 +57,14 @@ export type VerificationCaseView = {
   niaCheckOutcome?: NiaCheckOutcome | null;
   niaCheckProvider?: string | null;
   niaCheckedAt?: string | null;
+  documentCheckOutcome?:
+    | 'MATCHED'
+    | 'NAME_MISMATCH'
+    | 'INCONCLUSIVE'
+    | 'PROVIDER_DISABLED'
+    | 'PROVIDER_UNAVAILABLE'
+    | null;
+  documentCheckProvider?: string | null;
 };
 
 export type OwnerVerificationStatusResponse = {

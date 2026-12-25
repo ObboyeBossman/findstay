@@ -75,7 +75,7 @@ class NotificationService implements NotificationSender {
             IdGenerator idGenerator,
             Clock clock,
             @Value("${findstay.notifications.sms.enabled:false}") boolean smsEnabled,
-            @Value("${findstay.notifications.retry-scheduler-enabled:false}") boolean retrySchedulerEnabled) {
+            @Value("${findstay.notifications.retry-scheduler-enabled:true}") boolean retrySchedulerEnabled) {
         this(
                 notifications,
                 templates,
@@ -103,7 +103,7 @@ class NotificationService implements NotificationSender {
             IdGenerator idGenerator,
             Clock clock,
             @Value("${findstay.notifications.sms.enabled:false}") boolean smsEnabled,
-            @Value("${findstay.notifications.retry-scheduler-enabled:false}") boolean retrySchedulerEnabled,
+            @Value("${findstay.notifications.retry-scheduler-enabled:true}") boolean retrySchedulerEnabled,
             IdentityAdminApi identityAdminApi) {
         this.notifications = notifications;
         this.templates = templates;
@@ -187,6 +187,10 @@ class NotificationService implements NotificationSender {
         for (NotificationDelivery delivery : due) {
             Optional<Notification> notifOpt = notifications.findById(delivery.getNotificationId());
             if (notifOpt.isEmpty()) {
+                continue;
+            }
+            // Keep queued SMS untouched while the channel is off, so it is never marked SENT unsent.
+            if (!smsEnabled && NotificationDelivery.CHANNEL_SMS.equals(delivery.getChannel())) {
                 continue;
             }
             Notification notif = notifOpt.get();

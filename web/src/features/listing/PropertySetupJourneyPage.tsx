@@ -1,5 +1,6 @@
 import { getSafeErrorMessage } from '../../lib/errorMessages';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { MapPinFields, pinFromDraft } from './MapPinFields';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -782,6 +783,7 @@ export const PropertySetupJourneyPage: React.FC = () => {
         town: sanitizeSafeText(sourceDraft.town) || 'Takoradi',
         areaId: sourceDraft.areaId || null,
         address: safeAddress || undefined,
+        ...pinFromDraft(sourceDraft.latitude, sourceDraft.longitude),
         description: safeDescription || undefined,
         houseRules: compiledRules || undefined,
         amenityCodes: sourceDraft.amenityCodes,
@@ -1513,6 +1515,14 @@ export const PropertySetupJourneyPage: React.FC = () => {
                     className="min-h-touch w-full rounded-2xl border border-border-subtle bg-surface-card px-4 py-3.5 text-ui-title text-earth placeholder:text-earth/45 focus:border-status-info-fg focus:outline-none focus:ring-2 focus:ring-status-info-border/25"
                   />
                 </div>
+
+                <MapPinFields
+                  latitude={draft.latitude}
+                  longitude={draft.longitude}
+                  onChange={(latitude, longitude) =>
+                    updateDraft((prev) => ({ ...prev, latitude, longitude }))
+                  }
+                />
               </div>
             ) : null}
 

@@ -62,6 +62,9 @@ interface StorageUrlSigner {
 
     String resolvePublicUrl(String storageKey);
 
+    /** Bytes of a private object, or {@code null} when it cannot be read. */
+    byte[] readPrivateObject(String storageKey);
+
     boolean verifyUrlNotExpired(Instant expiresAt, Instant now);
 
     record SignedPut(String url, Map<String, String> requiredHeaders, Instant expiresAt) {
@@ -197,6 +200,19 @@ class R2S3StorageUrlSigner implements StorageUrlSigner, AutoCloseable {
     }
 
     @Override
+    public byte[] readPrivateObject(String storageKey) {
+        try {
+            return s3Client.getObjectAsBytes(GetObjectRequest.builder()
+                    .bucket(properties.getPrivateBucket())
+                    .key(storageKey)
+                    .build()).asByteArray();
+        } catch (RuntimeException ex) {
+            log.warn("Could not read a private object from R2: {}", ex.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    @Override
     public String resolvePublicUrl(String storageKey) {
         if (storageKey != null && (storageKey.startsWith("https://") || storageKey.startsWith("http://"))) {
             return storageKey;
@@ -295,6 +311,11 @@ class LocalStubStorageUrlSigner implements StorageUrlSigner {
         } catch (IOException ex) {
             throw new UncheckedIOException("Failed to promote local media asset", ex);
         }
+    }
+
+    @Override
+    public byte[] readPrivateObject(String storageKey) {
+        return readObject(properties.getPrivateBucket(), storageKey);
     }
 
     @Override

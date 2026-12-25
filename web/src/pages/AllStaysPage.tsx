@@ -1,17 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Building2, X } from '../components/icons';
+import React, { useMemo } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Building2 } from '../components/icons';
 import { StayGridSkeleton } from '../components/PortalShimmers';
 import { useRouteLoadingGate } from '../components/routeLoaderStore';
 import { StayCard } from '../components/StayCard';
+import { StayFilterChips } from '../components/StayFilterChips';
 import { InlineError } from '../components/ui';
 import { useWishlist } from '../features/listing/useWishlist';
-import { readCache, writeCache } from '../lib/resourceCache';
 import {
-  fetchPublicProperties,
   filterPublicListings,
-  shortAccommodationTypeLabel,
-  type PublicListingProjection,
+  useStayListings,
 } from '../features/listing';
 
 const PLACES_FILTER_ORDER = ['Takoradi', 'Accra', 'Kumasi', 'Cape Coast', 'Tema', 'Aburi'] as const;
@@ -30,65 +28,39 @@ export const AllStaysPage: React.FC = () => {
   const { place } = useParams<{ place?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const { savedIds, toggleSaved } = useWishlist();
-
-  const publicAllKey = 'public:listings:all';
-  const initialCached = readCache<PublicListingProjection[]>(publicAllKey);
-
-  const [listings, setListings] = useState<PublicListingProjection[]>(() => initialCached ?? []);
-  const [loading, setLoading] = useState(!initialCached);
-  const [error, setError] = useState<string | null>(null);
-
-  useRouteLoadingGate(loading);
-
-  useEffect(() => {
-    const cached = readCache<PublicListingProjection[]>(publicAllKey);
-    if (cached) {
-      setListings(cached);
-      setLoading(false);
-      return;
-    }
-
-    let active = true;
-    setLoading(true);
-    setError(null);
-    fetchPublicProperties()
-      .then((items) => {
-        if (active) {
-          writeCache(publicAllKey, items);
-          setListings(items);
-        }
-      })
-      .catch(() => {
-        if (active) setError('Unable to load accommodations right now. Please try again.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const navigate = useNavigate();
 
   const routePlace = normalizePlaceParam(place);
   const queryCity = (searchParams.get('city') ?? '').trim();
   const selectedPlace = routePlace || queryCity;
   const selectedType = searchParams.get('type') ?? 'ALL';
-  const rawMax = searchParams.get('max');
-  const maxPesewas = rawMax ? Number(rawMax) : null;
   const savedOnly = searchParams.get('saved') === '1';
   const searchQuery = (searchParams.get('q') ?? '').trim();
+
+  const { listings, loading, error } = useStayListings(searchParams);
+  useRouteLoadingGate(loading);
+
+  const chipParams = new URLSearchParams(searchParams);
+  if (selectedPlace) chipParams.set('city', selectedPlace);
+  const applyFilters = (next: URLSearchParams) => {
+    // The place in the path would override a newly chosen (or removed) destination.
+    if (routePlace && next.get('city') !== selectedPlace) {
+      navigate(`/stays?${next.toString()}`);
+    } else {
+      setSearchParams(next);
+    }
+  };
 
   const filtered = useMemo(
     () =>
       filterPublicListings(listings, {
         city: selectedPlace,
         type: selectedType,
-        maxPesewas,
         savedOnly,
         savedIds,
         query: searchQuery,
       }),
-    [listings, selectedPlace, selectedType, maxPesewas, savedOnly, savedIds, searchQuery],
+    [listings, selectedPlace, selectedType, savedOnly, savedIds, searchQuery],
   );
 
   return (
@@ -146,33 +118,7 @@ export const AllStaysPage: React.FC = () => {
           </div>
         </div>
 
-        {(selectedType !== 'ALL' || savedOnly || searchQuery || maxPesewas !== null) ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {selectedType !== 'ALL' ? (
-              <span className="rounded-full bg-olive px-3 py-1 text-micro font-semibold text-on-brand">
-                {shortAccommodationTypeLabel(selectedType)}
-              </span>
-            ) : null}
-            {savedOnly ? (
-              <span className="rounded-full bg-olive px-3 py-1 text-micro font-semibold text-on-brand">
-                Saved
-              </span>
-            ) : null}
-            {searchQuery ? (
-              <span className="rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth">
-                {searchQuery}
-              </span>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setSearchParams({})}
-              className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-3 py-1 text-micro font-semibold text-earth hover:border-border-subtle"
-            >
-              <X className="h-3 w-3" aria-hidden="true" />
-              <span>Clear URL filters</span>
-            </button>
-          </div>
-        ) : null}
+        <StayFilterChips params={chipParams} onChange={applyFilters} />
 
         {error ? <InlineError id="all-stays-error" message={error} /> : null}
 

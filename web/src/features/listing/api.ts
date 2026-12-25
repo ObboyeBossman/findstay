@@ -1,3 +1,4 @@
+import { toSearchApiQuery } from './stayFilters';
 import { apiFetch } from '../../lib/api';
 import type {
   CatalogReferenceResponse,
@@ -35,6 +36,19 @@ export function fetchPublicProperties(
   if (typeof query.maxPesewas === 'number') params.set('maxPesewas', String(query.maxPesewas));
   const suffix = params.toString() ? `?${params.toString()}` : '';
   return apiFetch<PublicListingProjection[]>(`/properties${suffix}`);
+}
+
+export function searchStays(filterKey: string): Promise<PublicListingProjection[]> {
+  return apiFetch<PublicListingProjection[]>(`/properties/search?${toSearchApiQuery(filterKey)}`);
+}
+
+export function fetchUnitAvailability(
+  propertyId: string,
+  checkIn: string,
+  checkOut: string,
+): Promise<{ units: Array<{ unitId: string; available: boolean }> }> {
+  const params = new URLSearchParams({ checkIn, checkOut });
+  return apiFetch(`/properties/${encodeURIComponent(propertyId)}/availability?${params}`);
 }
 
 export function fetchPublicPropertyDetail(

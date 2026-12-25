@@ -201,7 +201,9 @@ export const PrivacyNoticePage: React.FC = () => {
             verification documents are strictly limited to the owning account holder and authorised
             FindStay compliance reviewers; when automated Ghana Card KYC is active, only the
             minimum required identifier is transmitted over TLS to our contracted NIA verification
-            provider without logging raw ID numbers.
+            provider without logging raw ID numbers. When automated document checking is active,
+            photos of the front and back of your Ghana Card are also sent over TLS to our contracted
+            document-verification provider to confirm they are a Ghana Card matching your number.
           </p>
         </section>
 

@@ -500,6 +500,12 @@ export const OwnerVerificationPage: React.FC = () => {
             </div>
           </div>
 
+          {isEditable ? (
+            <p className="py-2 text-micro text-earth/70">
+              Upload clear, well-lit photos showing the whole front and back of your Ghana Card.
+            </p>
+          ) : null}
+
           {/* Rows 2 & 3: Ghana Card Front & Back */}
           {REQUIRED_VERIFICATION_DOCS.map((docType) => {
             const existing = existingDocMap[docType];
