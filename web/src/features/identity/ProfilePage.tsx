@@ -3,7 +3,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Building2,
-  CalendarCheck2,
   Check,
   CheckCircle2,
   ExternalLink,
@@ -25,12 +24,10 @@ import { InlineError, useToast } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from './AuthContext';
-import { GuestBookingHistorySection } from './GuestBookingHistorySection';
 import type { PlatformRole, Profile } from './types';
 
 type ProfileTab =
   | 'profile'
-  | 'bookings'
   | 'notifications'
   | 'organisation'
   | 'security'
@@ -45,7 +42,6 @@ const RESET_COOLDOWN_SECONDS = 60;
 
 const SETTINGS_NAV: ReadonlyArray<{ id: ProfileTab; label: string; icon: LucideIcon }> = [
   { id: 'profile', label: 'Account', icon: User },
-  { id: 'bookings', label: 'Bookings', icon: CalendarCheck2 },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'organisation', label: 'Business', icon: Building2 },
   { id: 'security', label: 'Security', icon: KeyRound },
@@ -84,7 +80,6 @@ function getInitials(name: string): string {
 
 function normalizeTabParam(raw: string | null): ProfileTab {
   if (
-    raw === 'bookings' ||
     raw === 'notifications' ||
     raw === 'organisation' ||
     raw === 'security' ||
@@ -153,10 +148,14 @@ export const ProfilePage: React.FC = () => {
   }>({});
 
   useEffect(() => {
+    if (initialTabParam === 'bookings') {
+      navigate('/bookings', { replace: true });
+      return;
+    }
     if (initialTabParam) {
       setActiveTab(normalizeTabParam(initialTabParam));
     }
-  }, [initialTabParam]);
+  }, [initialTabParam, navigate]);
 
   useEffect(() => {
     if (resetCooldown <= 0) return;
@@ -1094,10 +1093,6 @@ export const ProfilePage: React.FC = () => {
                   </form>
                 ) : null}
               </section>
-            ) : null}
-
-            {activeTab === 'bookings' ? (
-              <GuestBookingHistorySection accessToken={session?.access_token} />
             ) : null}
 
             {activeTab === 'privacy' ? (

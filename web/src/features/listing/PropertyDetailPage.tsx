@@ -483,7 +483,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
         title: 'Booking request sent',
         message: `${created.unitName} · ${created.nights} night${created.nights === 1 ? '' : 's'} (${formatGhsPesewas(created.totalPesewas)}). Waiting for host review.`,
       });
-      navigate('/profile?tab=bookings');
+      navigate('/bookings');
     } catch (err) {
       showToast({
         variant: 'error',

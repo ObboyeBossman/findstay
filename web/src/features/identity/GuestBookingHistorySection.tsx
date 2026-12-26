@@ -57,7 +57,7 @@ interface GuestBookingHistorySectionProps {
 }
 
 /**
- * Guest booking history panel on `/profile?tab=bookings` (`S2-13` / `UR-G16`).
+ * Guest booking history panel rendered on `/bookings`.
  */
 export const GuestBookingHistorySection: React.FC<GuestBookingHistorySectionProps> = ({
   accessToken,

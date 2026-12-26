@@ -3,6 +3,7 @@ import {
   BadgeCheck,
   Bell,
   Building2,
+  CalendarCheck2,
   User,
   Clock,
   Heart,
@@ -805,6 +806,15 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                         ) : null}
                       </Link>
                       <Link
+                        to="/bookings"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-semibold text-earth transition-colors hover:bg-surface-hover"
+                      >
+                        <CalendarCheck2 className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+                        <span>Bookings</span>
+                      </Link>
+                      <Link
                         to="/profile"
                         role="menuitem"
                         onClick={() => setMenuOpen(false)}
@@ -994,6 +1004,15 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
                             {Object.keys(savedIds).length}
                           </span>
                         ) : null}
+                      </Link>
+                      <Link
+                        to="/bookings"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-caption font-medium text-earth transition-colors hover:bg-surface-hover"
+                      >
+                        <CalendarCheck2 className="h-4 w-4 shrink-0 text-earth/75" aria-hidden="true" />
+                        <span>Bookings</span>
                       </Link>
                       <Link
                         to="/privacy"

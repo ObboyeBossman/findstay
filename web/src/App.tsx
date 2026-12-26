@@ -125,6 +125,9 @@ const AllStaysPage = lazy(() =>
 const WishlistsPage = lazy(() =>
   import('./pages/WishlistsPage').then((m) => ({ default: m.WishlistsPage })),
 );
+const GuestBookingsPage = lazy(() =>
+  import('./pages/GuestBookingsPage').then((m) => ({ default: m.GuestBookingsPage })),
+);
 const OwnerAreaPage = lazy(() =>
   import('./pages/OwnerAreaPage').then((m) => ({ default: m.OwnerAreaPage })),
 );
@@ -195,6 +198,7 @@ export const App: React.FC = () => (
               <Route path="/stays" element={<AllStaysPage />} />
               <Route path="/stays/:place" element={<AllStaysPage />} />
               <Route path="/wishlists" element={<WishlistsPage />} />
+              <Route path="/bookings" element={<GuestBookingsPage />} />
               <Route path="/properties/:propertyId" element={<PropertyDetailPage />} />
               <Route path="/privacy" element={<PrivacyNoticePage />} />
               <Route

@@ -113,7 +113,7 @@ export const PaymentCallbackPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
           <Link
-            to="/profile?tab=bookings"
+            to="/bookings"
             className="inline-flex min-h-touch items-center rounded-full bg-olive px-5 text-caption font-semibold text-on-brand hover:bg-olive-hover"
           >
             View my bookings

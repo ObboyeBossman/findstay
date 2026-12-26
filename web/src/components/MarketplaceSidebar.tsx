@@ -6,6 +6,7 @@ import { scrollPageToTop } from '../lib/scroll';
 import { BrandMark } from './BrandMark';
 import {
   Bell,
+  CalendarCheck2,
   Heart,
   Home,
   LogIn,
@@ -60,6 +61,12 @@ export const MarketplaceSidebar: React.FC<MarketplaceSidebarProps> = ({ surface:
           icon: Heart,
           to: '/wishlists',
           badge: wishlistCount > 0 ? wishlistCount : undefined,
+        },
+        {
+          id: 'bookings',
+          label: 'Bookings',
+          icon: CalendarCheck2,
+          to: '/bookings',
         },
         {
           id: 'messages',
