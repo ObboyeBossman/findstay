@@ -52,8 +52,8 @@ Every route resolves today; each area entry says which story fills it.
 Shared chrome lives in `src/components/`; cross-cutting client helpers in
 `src/lib/` (`api.ts` owns the API base URL convention).
 
-## Staging
+## Production
 
 Deployed as Cloudflare Workers Static Assets (`wrangler.jsonc`,
-`findstay-web-staging`); `npm run build` produces `dist/` and
+`findstay-web`); `npm run build` produces `dist/` and
 `npx wrangler deploy` publishes it. CI publishes on green (S1-01-T11).

@@ -10,8 +10,8 @@ class R2Properties {
     private String endpoint = "";
     private String accessKeyId = "";
     private String secretAccessKey = "";
-    private String publicBucket = "findstay-property-images";
-    private String privateBucket = "findstay-verification-docs";
+    private String publicBucket = "findstay-property-images-prod";
+    private String privateBucket = "findstay-verification-docs-prod";
     private String publicCdnUrl = "";
     private long presignUploadTtlSeconds = 600;
     private long presignDownloadTtlSeconds = 300;

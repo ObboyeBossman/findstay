@@ -71,21 +71,21 @@ class PlatformHealthApiTest {
         // browser refused the answer without CORS headers.
         given(healthEndpoint.health()).willReturn(Health.up().build());
         mockMvc.perform(get("/api/v1/health")
-                        .header("Origin", "https://findstay-web-staging.obboyebossman.workers.dev"))
+                        .header("Origin", "https://findstay-web.obboyebossman.workers.dev"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin",
-                        "https://findstay-web-staging.obboyebossman.workers.dev"));
+                        "https://findstay-web.obboyebossman.workers.dev"));
     }
 
     @Test
     @Req("TA-02")
     void thePreflightFromTheWebsiteIsAnswered() throws Exception {
         mockMvc.perform(options("/api/v1/health")
-                        .header("Origin", "https://findstay-web-staging.obboyebossman.workers.dev")
+                        .header("Origin", "https://findstay-web.obboyebossman.workers.dev")
                         .header("Access-Control-Request-Method", "GET"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin",
-                        "https://findstay-web-staging.obboyebossman.workers.dev"))
+                        "https://findstay-web.obboyebossman.workers.dev"))
                 .andExpect(header().string("Access-Control-Allow-Methods",
                         org.hamcrest.Matchers.containsString("GET")));
     }

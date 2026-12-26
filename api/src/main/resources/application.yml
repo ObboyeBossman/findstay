@@ -37,13 +37,13 @@ findstay:
   pii:
     encryption-key: ${FINDSTAY_PII_ENCRYPTION_KEY:}  # 256-bit AES key, Base64-encoded (NFR-28, TA-09)
   cors:
-    allowed-origins: http://localhost:3000,https://findstay-web.obboyebossman.workers.dev,https://findstay-web-staging.obboyebossman.workers.dev
+    allowed-origins: http://localhost:3000,https://findstay-web.obboyebossman.workers.dev
   r2:
     endpoint: ${R2_ENDPOINT:}
     access-key-id: ${R2_ACCESS_KEY_ID:}
     secret-access-key: ${R2_SECRET_ACCESS_KEY:}
-    public-bucket: ${R2_PUBLIC_BUCKET:findstay-property-images}
-    private-bucket: ${R2_PRIVATE_BUCKET:findstay-verification-docs}
+    public-bucket: ${R2_PUBLIC_BUCKET:findstay-property-images-prod}
+    private-bucket: ${R2_PRIVATE_BUCKET:findstay-verification-docs-prod}
     public-cdn-url: ${R2_PUBLIC_CDN_URL:}
     presign-upload-ttl-seconds: ${R2_PRESIGN_UPLOAD_TTL_SECONDS:600}
     presign-download-ttl-seconds: ${R2_PRESIGN_DOWNLOAD_TTL_SECONDS:300}
