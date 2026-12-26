@@ -19,6 +19,7 @@ import {
   Home,
   Images,
   MapPin,
+  Maximize2,
   PauseCircle,
   PencilLine,
   PlayCircle,
@@ -132,6 +133,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [activeSlide, setActiveSlide] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [lightboxFill, setLightboxFill] = useState(false);
   const { savedIds, toggleSaved } = useWishlist();
   const saved = Boolean(propertyId && savedIds[propertyId]);
   const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
@@ -274,8 +276,10 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
 
   useEffect(() => {
     if (lightboxIndex === null) return;
-    const previousOverflow = document.body.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -291,7 +295,8 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [galleryPhotos.length, lightboxIndex]);
@@ -1245,18 +1250,29 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
               }}
               className="fixed inset-0 z-top flex h-screen flex-col items-center overflow-hidden bg-earth/95 p-4 sm:p-6"
             >
-              <div className="mb-3 flex w-full max-w-5xl shrink-0 items-center justify-between text-on-brand">
+              <div className="mb-3 flex w-full max-w-5xl shrink-0 items-center justify-between gap-3 text-on-brand">
                 <span className="text-caption font-semibold">
                   Photo {lightboxIndex + 1} of {galleryPhotos.length}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setLightboxIndex(null)}
-                  aria-label="Close photo viewer"
-                  className="inline-flex min-h-touch min-w-touch items-center justify-center rounded-full bg-surface-card/15 text-on-brand transition-colors hover:bg-surface-card/25"
-                >
-                  <X className="h-6 w-6" aria-hidden="true" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={lightboxFill}
+                    onClick={() => setLightboxFill((prev) => !prev)}
+                    className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-surface-card/15 px-3.5 text-caption font-semibold text-on-brand transition-colors hover:bg-surface-card/25"
+                  >
+                    <Maximize2 className="h-4 w-4" aria-hidden="true" />
+                    <span>{lightboxFill ? 'Fit' : 'Fill'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxIndex(null)}
+                    aria-label="Close photo viewer"
+                    className="inline-flex min-h-touch min-w-touch items-center justify-center rounded-full bg-surface-card/15 text-on-brand transition-colors hover:bg-surface-card/25"
+                  >
+                    <X className="h-6 w-6" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
 
               <div
@@ -1292,7 +1308,11 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                     src={galleryPhotos[lightboxIndex].url}
                     alt={`${property.name} full view ${lightboxIndex + 1}`}
                     referrerPolicy="no-referrer"
-                    className="max-h-full max-w-full rounded-2xl object-contain"
+                    className={
+                      lightboxFill
+                        ? 'h-full w-full rounded-2xl object-cover'
+                        : 'max-h-full max-w-full rounded-2xl object-contain'
+                    }
                   />
                 </div>
 
