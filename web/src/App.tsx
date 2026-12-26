@@ -69,6 +69,11 @@ const NotificationsPage = lazy(() =>
     default: m.NotificationsPage,
   })),
 );
+const PaymentCallbackPage = lazy(() =>
+  import('./features/payment/PaymentCallbackPage').then((m) => ({
+    default: m.PaymentCallbackPage,
+  })),
+);
 const OwnerListingsPage = lazy(() =>
   import('./features/listing/OwnerListingsPage').then((m) => ({ default: m.OwnerListingsPage })),
 );
@@ -216,6 +221,14 @@ export const App: React.FC = () => (
                     areaName="Notifications"
                   >
                     <NotificationsPage />
+                  </RequireAccess>
+                }
+              />
+              <Route
+                path="/payments/callback"
+                element={
+                  <RequireAccess areaName="Payment Verification">
+                    <PaymentCallbackPage />
                   </RequireAccess>
                 }
               />

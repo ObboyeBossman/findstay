@@ -3,6 +3,8 @@ package com.findstay.payout.internal;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.findstay.notification.api.NotificationSender;
 import com.findstay.organization.api.OrganizationAccessApi;
+import com.findstay.payment.api.PaymentQueryApi;
+import com.findstay.payment.api.SettledBookingPayment;
 import com.findstay.shared.event.BookingCompleted;
 import com.findstay.shared.event.EventMeta;
 import com.findstay.shared.id.IdGenerator;
@@ -46,17 +48,21 @@ class PayoutServiceTest {
         PaystackTransferEventRepository events = mock(PaystackTransferEventRepository.class);
         PaystackTransferGateway gateway = mock(PaystackTransferGateway.class);
         OrganizationAccessApi orgApi = mock(OrganizationAccessApi.class);
+        PaymentQueryApi paymentQueryApi = mock(PaymentQueryApi.class);
         NotificationSender notifier = mock(NotificationSender.class);
         BackgroundJobs jobs = mock(BackgroundJobs.class);
         IdGenerator ids = UUID::randomUUID;
 
         when(orgApi.findMembershipsByUserId(OWNER_ID)).thenReturn(List.of(
                 new OrgMembership(ORG_ID, "FindStay Host", OrgRole.OWNER, true, Set.of(PROPERTY_ID))));
+        when(paymentQueryApi.findPaidBookingSettlement(BOOKING_ID)).thenReturn(Optional.of(
+                new SettledBookingPayment(UUID.randomUUID(), BOOKING_ID, ORG_ID, PROPERTY_ID,
+                        100_000L, 10_000L, 0L, 90_000L, 90_000L, "GHS")));
         when(payouts.findByBookingId(BOOKING_ID)).thenReturn(Optional.empty());
         when(payouts.saveAndFlush(any(Payout.class))).thenAnswer(inv -> inv.getArgument(0));
 
         PayoutService service = new PayoutService(
-                payouts, events, gateway, orgApi, notifier, jobs,
+                payouts, events, gateway, orgApi, paymentQueryApi, notifier, jobs,
                 new ObjectMapper(), ids, FIXED_CLOCK, "", false);
 
         service.onBookingCompleted(new BookingCompleted(
@@ -73,6 +79,7 @@ class PayoutServiceTest {
         PaystackTransferEventRepository events = mock(PaystackTransferEventRepository.class);
         PaystackTransferGateway gateway = mock(PaystackTransferGateway.class);
         OrganizationAccessApi orgApi = mock(OrganizationAccessApi.class);
+        PaymentQueryApi paymentQueryApi = mock(PaymentQueryApi.class);
         NotificationSender notifier = mock(NotificationSender.class);
         BackgroundJobs jobs = mock(BackgroundJobs.class);
 
@@ -89,7 +96,7 @@ class PayoutServiceTest {
                 .thenThrow(new IllegalStateException("Paystack timeout"));
 
         PayoutService service = new PayoutService(
-                payouts, events, gateway, orgApi, notifier, jobs,
+                payouts, events, gateway, orgApi, paymentQueryApi, notifier, jobs,
                 new ObjectMapper(), UUID::randomUUID, FIXED_CLOCK, "", false);
 
         int count = service.processDuePayouts();
@@ -105,6 +112,7 @@ class PayoutServiceTest {
         PaystackTransferEventRepository events = mock(PaystackTransferEventRepository.class);
         PaystackTransferGateway gateway = mock(PaystackTransferGateway.class);
         OrganizationAccessApi orgApi = mock(OrganizationAccessApi.class);
+        PaymentQueryApi paymentQueryApi = mock(PaymentQueryApi.class);
         NotificationSender notifier = mock(NotificationSender.class);
         BackgroundJobs jobs = mock(BackgroundJobs.class);
 
@@ -119,7 +127,7 @@ class PayoutServiceTest {
         when(payouts.findByTransferReference("FS-PAYOUT-1")).thenReturn(Optional.of(processing));
 
         PayoutService service = new PayoutService(
-                payouts, events, gateway, orgApi, notifier, jobs,
+                payouts, events, gateway, orgApi, paymentQueryApi, notifier, jobs,
                 new ObjectMapper(), UUID::randomUUID, FIXED_CLOCK, "", false);
 
         String webhookBody = """
@@ -129,6 +137,7 @@ class PayoutServiceTest {
         assertThat(service.handlePaystackTransferWebhook(webhookBody, null)).isTrue();
         assertThat(processing.getStatus()).isEqualTo(Payout.STATUS_PAID);
         assertThat(processing.getSettledAt()).isEqualTo(FIXED_CLOCK.instant());
+        verify(paymentQueryApi, times(1)).recordEscrowRelease(BOOKING_ID, 90_000L, "FS-PAYOUT-1");
 
         // Duplicate delivery must be ignored
         assertThat(service.handlePaystackTransferWebhook(webhookBody, null)).isFalse();

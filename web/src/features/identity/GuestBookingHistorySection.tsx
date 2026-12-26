@@ -9,6 +9,7 @@ import { invalidateCache } from '../../lib/resourceCache';
 import { cancelGuestBooking } from '../booking';
 import { formatGhsPesewas } from '../listing';
 import { formatAccraDateTime } from '../organization';
+import { initializePaymentCheckout } from '../payment';
 
 function bookingStatusVariant(status: string): StatusBadgeVariant {
   const s = status.toUpperCase();
@@ -98,6 +99,20 @@ export const GuestBookingHistorySection: React.FC<GuestBookingHistorySectionProp
     () => bookings.filter((item) => matchesBookingFilter(item, filter)),
     [bookings, filter],
   );
+
+  const handlePayNow = async (item: GuestBookingHistoryItem) => {
+    if (!accessToken || busyId !== null) return;
+    setBusyId(item.bookingId);
+    setError(null);
+    try {
+      const callbackUrl = `${window.location.origin}/payments/callback`;
+      const checkout = await initializePaymentCheckout(accessToken, item.bookingId, callbackUrl);
+      window.location.assign(checkout.authorizationUrl);
+    } catch (err) {
+      setError(getSafeErrorMessage(err, 'Unable to start escrow checkout right now.'));
+      setBusyId(null);
+    }
+  };
 
   const handleCancelBooking = async (item: GuestBookingHistoryItem) => {
     if (!accessToken || busyId !== null) return;
@@ -238,7 +253,26 @@ export const GuestBookingHistorySection: React.FC<GuestBookingHistorySectionProp
                     Payment: {item.paymentStatus}
                   </span>
                 ) : null}
-                {item.status === 'PENDING' || item.status === 'AWAITING_PAYMENT' ? (
+                {item.status === 'AWAITING_PAYMENT' ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busyId !== null}
+                      onClick={() => void handlePayNow(item)}
+                      className="rounded-full bg-olive px-3.5 py-1 text-micro font-semibold text-on-brand hover:bg-olive-hover disabled:opacity-50"
+                    >
+                      {busyId === item.bookingId ? 'Opening…' : 'Pay now (escrow)'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId !== null}
+                      onClick={() => void handleCancelBooking(item)}
+                      className="rounded-full border border-border-subtle bg-canvas px-3 py-1 text-micro font-semibold text-earth hover:bg-surface-hover disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : item.status === 'PENDING' ? (
                   <button
                     type="button"
                     disabled={busyId !== null}

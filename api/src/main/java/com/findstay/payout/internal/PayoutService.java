@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.findstay.notification.api.NotificationRequest;
 import com.findstay.notification.api.NotificationSender;
 import com.findstay.organization.api.OrganizationAccessApi;
+import com.findstay.payment.api.PaymentQueryApi;
+import com.findstay.payment.api.SettledBookingPayment;
 import com.findstay.shared.error.AppException;
 import com.findstay.shared.event.BookingCompleted;
 import com.findstay.shared.id.IdGenerator;
@@ -50,6 +52,7 @@ class PayoutService {
     private final PaystackTransferEventRepository transferEvents;
     private final PaystackTransferGateway gateway;
     private final OrganizationAccessApi organizationAccessApi;
+    private final PaymentQueryApi paymentQueryApi;
     private final NotificationSender notificationSender;
     private final BackgroundJobs backgroundJobs;
     private final ObjectMapper objectMapper;
@@ -63,6 +66,7 @@ class PayoutService {
             PaystackTransferEventRepository transferEvents,
             PaystackTransferGateway gateway,
             OrganizationAccessApi organizationAccessApi,
+            PaymentQueryApi paymentQueryApi,
             NotificationSender notificationSender,
             BackgroundJobs backgroundJobs,
             ObjectMapper objectMapper,
@@ -74,6 +78,7 @@ class PayoutService {
         this.transferEvents = transferEvents;
         this.gateway = gateway;
         this.organizationAccessApi = organizationAccessApi;
+        this.paymentQueryApi = paymentQueryApi;
         this.notificationSender = notificationSender;
         this.backgroundJobs = backgroundJobs;
         this.objectMapper = objectMapper;
@@ -97,18 +102,24 @@ class PayoutService {
     @Transactional
     public void onBookingCompleted(BookingCompleted event) {
         UUID orgId = resolveOrganizationId(event.ownerUserId());
-        if (orgId == null) {
+        Optional<SettledBookingPayment> settlement = paymentQueryApi != null
+                ? paymentQueryApi.findPaidBookingSettlement(event.bookingId())
+                : Optional.empty();
+        long grossPesewas = settlement.map(SettledBookingPayment::grossAmountPesewas).orElse(0L);
+        long feePesewas = settlement.map(SettledBookingPayment::commissionPesewas).orElse(0L);
+        UUID resolvedOrgId = settlement.map(SettledBookingPayment::organizationId).orElse(orgId);
+        if (resolvedOrgId == null) {
             log.warn("Skipping payout schedule for completed booking {}: owner org not found", event.bookingId());
             return;
         }
         scheduleForCompletedStay(
                 event.bookingId(),
-                orgId,
+                resolvedOrgId,
                 event.propertyId(),
                 event.propertyName(),
                 event.ownerUserId(),
-                0L,
-                0L,
+                grossPesewas,
+                feePesewas,
                 null);
     }
 
@@ -216,6 +227,14 @@ class PayoutService {
         if ("transfer.success".equals(eventType)) {
             payout.markPaid(transferCode, now);
             payouts.saveAndFlush(payout);
+            if (paymentQueryApi != null) {
+                paymentQueryApi.recordEscrowRelease(
+                        payout.getBookingId(),
+                        payout.getNetAmountPesewas(),
+                        payout.getTransferReference() != null
+                                ? payout.getTransferReference()
+                                : "FS-PAYOUT-" + payout.getId());
+            }
             notifyOwner(payout, "PAYOUT_PAID",
                     "Payout settled (" + Money.ofPesewas(payout.getNetAmountPesewas()).display() + ")",
                     "Your payout for " + payout.getPropertyName() + " has been settled.");
@@ -253,6 +272,12 @@ class PayoutService {
             payout.markProcessing(reference, result.transferCode(), now);
             if ("success".equalsIgnoreCase(result.status())) {
                 payout.markPaid(result.transferCode(), now);
+                if (paymentQueryApi != null) {
+                    paymentQueryApi.recordEscrowRelease(
+                            payout.getBookingId(),
+                            payout.getNetAmountPesewas(),
+                            reference);
+                }
             }
             payouts.saveAndFlush(payout);
         } catch (Exception ex) {

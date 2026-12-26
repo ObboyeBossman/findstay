@@ -62,6 +62,10 @@ findstay:
     secret-key: ${PAYSTACK_SECRET_KEY:}
     webhook-secret: ${PAYSTACK_WEBHOOK_SECRET:}
     payout-scheduler-enabled: ${PAYOUT_SCHEDULER_ENABLED:false}
+  payments:
+    commission-bps: ${PAYMENT_COMMISSION_BPS:0}
+    convenience-fee-bps: ${PAYMENT_CONVENIENCE_FEE_BPS:0}
+    callback-url: ${PAYMENT_CALLBACK_URL:http://localhost:3000/payments/callback}
   booking:
     payment-window-minutes: ${BOOKING_PAYMENT_WINDOW_MINUTES:30}
     cancel-confirmed-enabled: ${BOOKING_CANCEL_CONFIRMED_ENABLED:false}
