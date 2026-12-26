@@ -459,7 +459,8 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
         title: 'Sign in to continue',
         message: 'Create or sign in to your FindStay account to request a stay.',
       });
-      navigate('/auth/sign-in');
+      const returnTo = `${window.location.pathname}${window.location.search}`;
+      navigate(`/auth/sign-in?redirect=${encodeURIComponent(returnTo)}`);
       return;
     }
     if (!property || !selectedUnit || nights <= 0 || !selectedFree || busyAction !== null) {

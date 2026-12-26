@@ -855,8 +855,8 @@ export const AuthFlowPage: React.FC<Props> = () => {
               ? 'Continue as a Property Owner to list and manage stays.'
               : 'Enter your email address to log in or create an account.';
 
-  const emailStepBusy = authLoading || lookupLoading || oauthLoading || isTransitioning;
-  const emailPrimaryLoading = authLoading || lookupLoading;
+  const emailStepBusy = lookupLoading || oauthLoading || isTransitioning;
+  const emailPrimaryLoading = lookupLoading;
 
   const legalNoticeFooter = (
     <p className="text-caption leading-relaxed text-earth/65">
@@ -1138,7 +1138,7 @@ export const AuthFlowPage: React.FC<Props> = () => {
                 {emailPrimaryLoading ? (
                   <Loader
                     className="h-5 w-5 animate-spin"
-                    aria-label={authLoading ? 'Loading authentication' : 'Checking account'}
+                    aria-label="Checking account"
                   />
                 ) : (
                   'Continue'

@@ -244,10 +244,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     let mounted = true;
+    const authInitTimeout = window.setTimeout(() => {
+      if (mounted) {
+        setLoading(false);
+      }
+    }, 5000);
 
     supabase.auth
       .getSession()
       .then(async ({ data }) => {
+        window.clearTimeout(authInitTimeout);
         if (!mounted) return;
         const nextSession = data.session;
         activeUserIdRef.current = nextSession?.user.id ?? null;
@@ -281,6 +287,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       })
       .catch(() => {
+        window.clearTimeout(authInitTimeout);
         if (mounted) setLoading(false);
       });
 
@@ -318,6 +325,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     return () => {
       mounted = false;
+      window.clearTimeout(authInitTimeout);
       subscription.unsubscribe();
     };
   }, [loadMe]);
