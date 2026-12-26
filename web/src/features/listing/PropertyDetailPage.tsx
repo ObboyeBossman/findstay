@@ -272,6 +272,30 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
     return urls;
   }, [brokenPhotoIds, property]);
 
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLightboxIndex(null);
+      } else if (event.key === 'ArrowLeft' && galleryPhotos.length > 1) {
+        setLightboxIndex((prev) =>
+          prev === null ? 0 : (prev - 1 + galleryPhotos.length) % galleryPhotos.length,
+        );
+      } else if (event.key === 'ArrowRight' && galleryPhotos.length > 1) {
+        setLightboxIndex((prev) => (prev === null ? 0 : (prev + 1) % galleryPhotos.length));
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [galleryPhotos.length, lightboxIndex]);
+
   const invalidateOwnerCaches = () => {
     invalidateCache('owner:listings:');
     invalidateCache('owner:workspace:');
@@ -1216,9 +1240,12 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
               role="dialog"
               aria-modal="true"
               aria-label="Property photo viewer"
-              className="fixed inset-0 z-top flex flex-col items-center justify-center bg-earth/95 p-4"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setLightboxIndex(null);
+              }}
+              className="fixed inset-0 z-top flex h-screen flex-col items-center overflow-hidden bg-earth/95 p-4 sm:p-6"
             >
-              <div className="mb-4 flex w-full max-w-5xl items-center justify-between text-on-brand">
+              <div className="mb-3 flex w-full max-w-5xl shrink-0 items-center justify-between text-on-brand">
                 <span className="text-caption font-semibold">
                   Photo {lightboxIndex + 1} of {galleryPhotos.length}
                 </span>
@@ -1232,7 +1259,12 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                 </button>
               </div>
 
-              <div className="relative flex w-full max-w-5xl items-center justify-center">
+              <div
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setLightboxIndex(null);
+                }}
+                className="relative flex min-h-0 w-full max-w-5xl flex-1 items-center justify-center gap-3 overflow-hidden"
+              >
                 {galleryPhotos.length > 1 ? (
                   <button
                     type="button"
@@ -1244,18 +1276,25 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                       )
                     }
                     aria-label="Previous photo"
-                    className="mr-3 inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full bg-surface-card/20 text-on-brand transition-colors hover:bg-surface-card/30"
+                    className="inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full bg-surface-card/20 text-on-brand transition-colors hover:bg-surface-card/30"
                   >
                     <ChevronLeft className="h-6 w-6" aria-hidden="true" />
                   </button>
                 ) : null}
 
-                <img
-                  src={galleryPhotos[lightboxIndex].url}
-                  alt={`${property.name} full view ${lightboxIndex + 1}`}
-                  referrerPolicy="no-referrer"
-                  className="max-h-96 w-full rounded-2xl object-contain sm:max-h-screen"
-                />
+                <div
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) setLightboxIndex(null);
+                  }}
+                  className="flex h-full min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden"
+                >
+                  <img
+                    src={galleryPhotos[lightboxIndex].url}
+                    alt={`${property.name} full view ${lightboxIndex + 1}`}
+                    referrerPolicy="no-referrer"
+                    className="max-h-full max-w-full rounded-2xl object-contain"
+                  />
+                </div>
 
                 {galleryPhotos.length > 1 ? (
                   <button
@@ -1266,7 +1305,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
                       )
                     }
                     aria-label="Next photo"
-                    className="ml-3 inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full bg-surface-card/20 text-on-brand transition-colors hover:bg-surface-card/30"
+                    className="inline-flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full bg-surface-card/20 text-on-brand transition-colors hover:bg-surface-card/30"
                   >
                     <ChevronRight className="h-6 w-6" aria-hidden="true" />
                   </button>
