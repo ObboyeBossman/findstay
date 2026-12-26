@@ -14,7 +14,9 @@ import com.findstay.shared.id.IdGenerator;
 import com.findstay.shared.security.OrgScope;
 import com.findstay.shared.time.GhanaTime;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -36,6 +38,7 @@ import java.util.UUID;
 class AvailabilityService implements AvailabilityGate {
 
     private static final String PG_EXCLUSION_VIOLATION = "23P01";
+    private static final String PG_DEADLOCK_DETECTED = "40P01";
 
     private final AvailabilityBlockRepository blockRepository;
     private final CatalogQuery catalogQuery;
@@ -89,7 +92,12 @@ class AvailabilityService implements AvailabilityGate {
                     .orElse(null);
 
             if (matched != null) {
-                days.add(new CalendarDayResponse(date, "OWNER_BLOCKED", matched.getId()));
+                String state = switch (matched.getReason()) {
+                    case HOLD -> "HELD";
+                    case BOOKING -> "BOOKED";
+                    case OWNER_BLOCK -> "OWNER_BLOCKED";
+                };
+                days.add(new CalendarDayResponse(date, state, matched.getId()));
             } else {
                 days.add(new CalendarDayResponse(date, "AVAILABLE", null));
             }
@@ -131,7 +139,7 @@ class AvailabilityService implements AvailabilityGate {
         try {
             AvailabilityBlock saved = transactionTemplate.execute(status -> blockRepository.saveAndFlush(block));
             return toView(saved != null ? saved : block);
-        } catch (DataIntegrityViolationException ex) {
+        } catch (DataIntegrityViolationException | PessimisticLockingFailureException ex) {
             if (isOverlapExclusionViolation(ex)) {
                 throw AppException.conflict("Selected dates overlap an existing block on this unit");
             }
@@ -176,6 +184,68 @@ class AvailabilityService implements AvailabilityGate {
             return Set.of();
         }
         return new HashSet<>(blockRepository.findBlockedUnitIds(unitIds, startAt, endAt));
+    }
+
+    @Override
+    public AvailabilityBlockView placeBookingBlock(
+            UUID unitId,
+            Instant startAt,
+            Instant endAt,
+            AvailabilityBlockReason reason,
+            UUID actorUserId
+    ) {
+        validateInstantRange(startAt, endAt);
+        if (reason != AvailabilityBlockReason.HOLD && reason != AvailabilityBlockReason.BOOKING) {
+            throw AppException.validation(
+                    "Booking blocks must use HOLD or BOOKING reason",
+                    List.of(new ApiError.Detail("reason", "Expected HOLD or BOOKING"))
+            );
+        }
+        AvailabilityBlock block = new AvailabilityBlock(
+                idGenerator.newId(),
+                unitId,
+                startAt,
+                endAt,
+                reason,
+                actorUserId,
+                clock.instant()
+        );
+        TransactionTemplate requiresNew = new TransactionTemplate(transactionTemplate.getTransactionManager());
+        requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        try {
+            AvailabilityBlock saved = requiresNew.execute(status -> blockRepository.saveAndFlush(block));
+            return toView(saved != null ? saved : block);
+        } catch (DataIntegrityViolationException | PessimisticLockingFailureException ex) {
+            if (isOverlapExclusionViolation(ex)) {
+                throw AppException.conflict("Selected dates overlap an existing block or booking on this unit");
+            }
+            throw ex;
+        }
+    }
+
+    @Override
+    @Transactional
+    public void promoteHoldToBooking(UUID blockId) {
+        if (blockId == null) return;
+        blockRepository.findById(blockId).ifPresent(block -> {
+            if (block.getReason() == AvailabilityBlockReason.HOLD) {
+                block.promoteToBooking();
+                blockRepository.saveAndFlush(block);
+            }
+        });
+    }
+
+    @Override
+    @Transactional
+    public void releaseBookingBlock(UUID blockId) {
+        if (blockId == null) return;
+        blockRepository.findById(blockId).ifPresent(block -> {
+            if (block.getReason() == AvailabilityBlockReason.HOLD
+                    || block.getReason() == AvailabilityBlockReason.BOOKING) {
+                blockRepository.delete(block);
+                blockRepository.flush();
+            }
+        });
     }
 
     // -------------------------------------------------------------------------
@@ -256,25 +326,27 @@ class AvailabilityService implements AvailabilityGate {
             return AvailabilityBlockReason.OWNER_BLOCK;
         }
         String normalized = raw.trim().toUpperCase(Locale.ROOT);
-        try {
-            return AvailabilityBlockReason.valueOf(normalized);
-        } catch (IllegalArgumentException ex) {
+        if (!"OWNER_BLOCK".equals(normalized)) {
             throw AppException.validation(
                     "Unsupported availability block reason",
-                    List.of(new ApiError.Detail("reason", "Only OWNER_BLOCK is permitted in Release 1"))
+                    List.of(new ApiError.Detail("reason", "Only OWNER_BLOCK can be created manually by owners"))
             );
         }
+        return AvailabilityBlockReason.OWNER_BLOCK;
     }
 
     private static boolean isOverlapExclusionViolation(Throwable ex) {
         Throwable cursor = ex;
         while (cursor != null) {
-            if (cursor instanceof SQLException sqlEx && PG_EXCLUSION_VIOLATION.equals(sqlEx.getSQLState())) {
+            if (cursor instanceof SQLException sqlEx
+                    && (PG_EXCLUSION_VIOLATION.equals(sqlEx.getSQLState())
+                        || PG_DEADLOCK_DETECTED.equals(sqlEx.getSQLState()))) {
                 return true;
             }
             String message = cursor.getMessage();
             if (message != null && (message.contains("availability_block_no_overlap")
-                    || message.contains("conflicting key value violates exclusion constraint"))) {
+                    || message.contains("conflicting key value violates exclusion constraint")
+                    || message.contains("while checking exclusion constraint"))) {
                 return true;
             }
             cursor = cursor.getCause();

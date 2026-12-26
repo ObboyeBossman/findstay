@@ -59,6 +59,11 @@ const OwnerCalendarPage = lazy(() =>
     default: m.OwnerCalendarPage,
   })),
 );
+const OwnerBookingsPage = lazy(() =>
+  import('./features/booking/OwnerBookingsPage').then((m) => ({
+    default: m.OwnerBookingsPage,
+  })),
+);
 const NotificationsPage = lazy(() =>
   import('./features/notification/NotificationsPage').then((m) => ({
     default: m.NotificationsPage,
@@ -322,6 +327,17 @@ export const App: React.FC = () => (
                     deniedReason="Only property owners can view or submit identity and property verification documents."
                   >
                     <OwnerVerificationPage />
+                  </RequireAccess>
+                }
+              />
+              <Route
+                path="bookings/*"
+                element={
+                  <RequireAccess
+                    requiredPermissions={['booking.read']}
+                    areaName="Owner Bookings"
+                  >
+                    <OwnerBookingsPage />
                   </RequireAccess>
                 }
               />

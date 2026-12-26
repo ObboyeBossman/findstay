@@ -91,4 +91,8 @@ class AvailabilityBlock {
     Instant getCreatedAt() {
         return createdAt;
     }
+
+    void promoteToBooking() {
+        this.reason = AvailabilityBlockReason.BOOKING;
+    }
 }

@@ -30,4 +30,28 @@ public interface AvailabilityGate {
      * {@code [startAt, endAt)}.
      */
     Set<UUID> findBlockedUnitIds(Collection<UUID> unitIds, Instant startAt, Instant endAt);
+
+    /**
+     * Places a {@code HOLD} or {@code BOOKING} block on {@code unitId} backed by the PostgreSQL
+     * GiST exclusion constraint ({@code S2-08}). Throws {@code 409 CONFLICT} on overlap.
+     */
+    default AvailabilityBlockView placeBookingBlock(
+            UUID unitId,
+            Instant startAt,
+            Instant endAt,
+            AvailabilityBlockReason reason,
+            UUID actorUserId
+    ) {
+        throw new UnsupportedOperationException("Booking blocks not supported by this AvailabilityGate");
+    }
+
+    /** Promotes an existing {@code HOLD} block to {@code BOOKING} once payment is verified. */
+    default void promoteHoldToBooking(UUID blockId) {
+        throw new UnsupportedOperationException("Hold promotion not supported by this AvailabilityGate");
+    }
+
+    /** Releases a {@code HOLD} or {@code BOOKING} block idempotently (never deletes {@code OWNER_BLOCK}). */
+    default void releaseBookingBlock(UUID blockId) {
+        throw new UnsupportedOperationException("Booking block release not supported by this AvailabilityGate");
+    }
 }

@@ -62,6 +62,10 @@ findstay:
     secret-key: ${PAYSTACK_SECRET_KEY:}
     webhook-secret: ${PAYSTACK_WEBHOOK_SECRET:}
     payout-scheduler-enabled: ${PAYOUT_SCHEDULER_ENABLED:false}
+  booking:
+    payment-window-minutes: ${BOOKING_PAYMENT_WINDOW_MINUTES:30}
+    cancel-confirmed-enabled: ${BOOKING_CANCEL_CONFIRMED_ENABLED:false}
+    expiry-scheduler-enabled: ${BOOKING_EXPIRY_SCHEDULER_ENABLED:true}
   verification:
     # Temporary toggle to let unverified owners submit/manage listings (still awaits admin listing approval).
     # Set REQUIRE_OWNER_VERIFICATION=true once Ghana Card / NIA verification is ready to enforce again.

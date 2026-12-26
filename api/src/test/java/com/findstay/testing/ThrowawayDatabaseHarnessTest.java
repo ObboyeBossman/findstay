@@ -78,7 +78,7 @@ class ThrowawayDatabaseHarnessTest extends AbstractIntegrationTest {
         assertEquals(List.of("NIGHTLY"), codesWhereActive("listing.billing_period"),
                 "Per Night is the only active billing period (no weekly, ever)");
         assertEquals(4, count("listing.billing_period"), "4 billing periods seeded, 3 inactive");
-        assertEquals(3, count("admin.platform_setting"), "privacy.policy_version + the two dark flags");
+        assertTrue(count("admin.platform_setting") >= 3, "starter privacy/dark flags plus Sprint 2 booking settings");
         assertEquals("1", jdbc.queryForObject(
                 "SELECT value FROM admin.platform_setting WHERE key = 'privacy.policy_version'", String.class));
         assertEquals("false", jdbc.queryForObject(

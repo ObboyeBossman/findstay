@@ -130,6 +130,14 @@ export function buildUnifiedPortalConfig(params: {
           requiredPermissions: ['listing.read'],
         },
         {
+          to: '/owner/bookings',
+          label: 'Bookings',
+          shortLabel: 'Bookings',
+          mobileLabel: 'Bookings',
+          icon: ClipboardCheck,
+          requiredPermissions: ['booking.read'],
+        },
+        {
           to: '/owner/calendar',
           label: 'Calendar',
           shortLabel: 'Calendar',

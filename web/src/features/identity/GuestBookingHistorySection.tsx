@@ -2,15 +2,21 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarCheck2 } from '../../components/icons';
 import { StatusBadge, type StatusBadgeVariant } from '../../components/StatusBadge';
-import { InlineError } from '../../components/ui';
+import { InlineError, useToast } from '../../components/ui';
 import { ApiClientError, apiFetch } from '../../lib/api';
+import { getSafeErrorMessage } from '../../lib/errorMessages';
+import { invalidateCache } from '../../lib/resourceCache';
+import { cancelGuestBooking } from '../booking';
 import { formatGhsPesewas } from '../listing';
+import { formatAccraDateTime } from '../organization';
 
 function bookingStatusVariant(status: string): StatusBadgeVariant {
   const s = status.toUpperCase();
   if (s === 'CONFIRMED' || s === 'CHECKED_IN' || s === 'COMPLETED') return 'success';
   if (s === 'CANCELLED' || s === 'DECLINED' || s === 'EXPIRED') return 'error';
-  if (s === 'REQUESTED' || s === 'ACCEPTED') return 'warning';
+  if (s === 'PENDING' || s === 'REQUESTED' || s === 'ACCEPTED' || s === 'AWAITING_PAYMENT') {
+    return 'warning';
+  }
   return 'info';
 }
 
@@ -19,11 +25,16 @@ export interface GuestBookingHistoryItem {
   propertyId: string;
   propertyName: string;
   town?: string | null;
+  unitName?: string | null;
+  nights?: number;
+  guestsCount?: number;
   checkInDate: string;
   checkOutDate: string;
   totalPesewas: number;
   status: string;
   paymentStatus?: string | null;
+  paymentExpiresAt?: string | null;
+  decisionReason?: string | null;
   createdAt?: string | null;
 }
 
@@ -50,10 +61,12 @@ interface GuestBookingHistorySectionProps {
 export const GuestBookingHistorySection: React.FC<GuestBookingHistorySectionProps> = ({
   accessToken,
 }) => {
+  const { showToast } = useToast();
   const [bookings, setBookings] = useState<GuestBookingHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<BookingFilter>('ALL');
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadBookings = useCallback(async () => {
     if (!accessToken) {
@@ -85,6 +98,28 @@ export const GuestBookingHistorySection: React.FC<GuestBookingHistorySectionProp
     () => bookings.filter((item) => matchesBookingFilter(item, filter)),
     [bookings, filter],
   );
+
+  const handleCancelBooking = async (item: GuestBookingHistoryItem) => {
+    if (!accessToken || busyId !== null) return;
+    setBusyId(item.bookingId);
+    setError(null);
+    try {
+      await cancelGuestBooking(accessToken, item.bookingId, 'Cancelled by guest');
+      invalidateCache('owner:bookings:');
+      invalidateCache('owner:calendar:');
+      invalidateCache('public:listings:');
+      showToast({
+        variant: 'info',
+        title: 'Booking cancelled',
+        message: `${item.propertyName} request has been cancelled.`,
+      });
+      await loadBookings();
+    } catch (err) {
+      setError(getSafeErrorMessage(err, 'Unable to cancel booking right now.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   return (
     <section aria-label="Booking history" className="mt-2 space-y-4">
@@ -181,8 +216,17 @@ export const GuestBookingHistorySection: React.FC<GuestBookingHistorySectionProp
                 </div>
                 <p className="text-caption text-earth/75">
                   {item.checkInDate} → {item.checkOutDate}
+                  {item.unitName ? ` · ${item.unitName}` : ''}
                   {item.town ? ` · ${item.town}` : ''}
                 </p>
+                {item.status === 'AWAITING_PAYMENT' && item.paymentExpiresAt ? (
+                  <p className="text-micro font-medium text-status-warning-fg">
+                    Accepted — pay before {formatAccraDateTime(item.paymentExpiresAt)} to confirm.
+                  </p>
+                ) : null}
+                {item.decisionReason && item.status === 'DECLINED' ? (
+                  <p className="text-micro text-earth/70">Reason: {item.decisionReason}</p>
+                ) : null}
               </div>
 
               <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
@@ -193,6 +237,16 @@ export const GuestBookingHistorySection: React.FC<GuestBookingHistorySectionProp
                   <span className="text-micro font-medium text-earth/70">
                     Payment: {item.paymentStatus}
                   </span>
+                ) : null}
+                {item.status === 'PENDING' || item.status === 'AWAITING_PAYMENT' ? (
+                  <button
+                    type="button"
+                    disabled={busyId !== null}
+                    onClick={() => void handleCancelBooking(item)}
+                    className="rounded-full border border-border-subtle bg-canvas px-3 py-1 text-micro font-semibold text-earth hover:bg-surface-hover disabled:opacity-50"
+                  >
+                    {busyId === item.bookingId ? 'Cancelling…' : 'Cancel'}
+                  </button>
                 ) : null}
               </div>
             </div>

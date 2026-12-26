@@ -41,6 +41,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PropertyDetailSkeleton } from '../../components/PortalShimmers';
 import { EmptyState, InlineError, useToast } from '../../components/ui';
 import { invalidateCache } from '../../lib/resourceCache';
+import { getSafeErrorMessage } from '../../lib/errorMessages';
+import { createBookingRequest } from '../booking';
 import { useWishlist } from './useWishlist';
 import { useAuth } from '../identity';
 import { resolveMediaUrl } from '../media';
@@ -137,7 +139,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
   const { savedIds, toggleSaved } = useWishlist();
   const saved = Boolean(propertyId && savedIds[propertyId]);
   const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
-  const [busyAction, setBusyAction] = useState<'submit' | 'status' | 'delete' | null>(null);
+  const [busyAction, setBusyAction] = useState<'submit' | 'status' | 'delete' | 'reserve' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const defaults = useMemo(() => defaultCheckInOut(), []);
@@ -450,8 +452,8 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
     }
   };
 
-  const handleReserveClick = () => {
-    if (!session) {
+  const handleReserveClick = async () => {
+    if (!session?.access_token) {
       showToast({
         variant: 'info',
         title: 'Sign in to continue',
@@ -460,11 +462,36 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
       navigate('/auth/sign-in');
       return;
     }
-    showToast({
-      variant: 'success',
-      title: 'Stay summary ready',
-      message: `${selectedUnit?.name ?? property?.name} · ${nights || 1} night${nights === 1 ? '' : 's'} (${formatGhsPesewas(totalPesewas || nightlyPesewas)}). Instant Mobile Money checkout opens next.`,
-    });
+    if (!property || !selectedUnit || nights <= 0 || !selectedFree || busyAction !== null) {
+      return;
+    }
+    setBusyAction('reserve');
+    try {
+      const created = await createBookingRequest(session.access_token, {
+        propertyId: property.propertyId,
+        unitId: selectedUnit.id,
+        checkInDate: checkIn,
+        checkOutDate: checkOut,
+        guestsCount: guests,
+      });
+      invalidateCache('owner:bookings:');
+      invalidateCache('owner:calendar:');
+      invalidateCache('public:listings:');
+      showToast({
+        variant: 'success',
+        title: 'Booking request sent',
+        message: `${created.unitName} · ${created.nights} night${created.nights === 1 ? '' : 's'} (${formatGhsPesewas(created.totalPesewas)}). Waiting for host review.`,
+      });
+      navigate('/profile?tab=bookings');
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Could not request stay',
+        message: getSafeErrorMessage(err, 'Unable to submit your booking request right now.'),
+      });
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   if (loading) {
@@ -1226,12 +1253,14 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
 
               <button
                 type="button"
-                onClick={handleReserveClick}
-                disabled={nights <= 0 || !selectedFree}
+                onClick={() => void handleReserveClick()}
+                disabled={nights <= 0 || !selectedFree || busyAction !== null}
                 className="flex min-h-touch w-full items-center justify-center gap-2 rounded-xl bg-status-info-fg px-4 py-2.5 text-caption font-semibold text-on-brand shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="whitespace-nowrap">Reserve</span>
+                <span className="whitespace-nowrap">
+                  {busyAction === 'reserve' ? 'Sending request…' : 'Request booking'}
+                </span>
               </button>
             </div>
           )}
