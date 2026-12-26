@@ -40,7 +40,11 @@ final class StayFilters {
         public List<StayCandidate> apply(List<StayCandidate> candidates, StaySearchCriteria criteria) {
             String wanted = criteria.destination().trim().toLowerCase(Locale.ROOT);
             return candidates.stream()
-                    .filter(c -> Stream.of(c.listing().town(), c.listing().areaName(), c.listing().address())
+                    .filter(c -> Stream.of(
+                                    c.listing().name(),
+                                    c.listing().town(),
+                                    c.listing().areaName(),
+                                    c.listing().address())
                             .anyMatch(v -> v != null && v.toLowerCase(Locale.ROOT).contains(wanted)))
                     .toList();
         }

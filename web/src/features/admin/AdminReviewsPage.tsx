@@ -275,6 +275,7 @@ export const AdminReviewsPage: React.FC = () => {
       invalidateCache('admin:reviews:');
       invalidateCache('admin:dashboard:');
       invalidateCache('admin:audit:');
+      invalidateCache('public:listings:');
       await loadQueue(true);
     } catch (err) {
       setActionError(getSafeErrorMessage(err, 'Unable to submit review decision.'));
@@ -313,6 +314,7 @@ export const AdminReviewsPage: React.FC = () => {
       invalidateCache('admin:reviews:');
       invalidateCache('admin:dashboard:');
       invalidateCache('admin:audit:');
+      invalidateCache('public:listings:');
       await loadQueue(true);
     } catch (err) {
       setActionError(getSafeErrorMessage(err, 'Unable to moderate listing.'));

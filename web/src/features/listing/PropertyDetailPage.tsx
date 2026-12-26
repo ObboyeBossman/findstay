@@ -276,6 +276,7 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
     invalidateCache('owner:listings:');
     invalidateCache('owner:workspace:');
     invalidateCache('owner:calendar:');
+    invalidateCache('public:listings:');
   };
 
   const handleOwnerPauseToggle = async () => {
