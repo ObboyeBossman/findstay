@@ -29,7 +29,8 @@ final class BookingDtos {
             int guestsCount,
             @Size(max = 1000, message = "Note must be at most 1000 characters")
             @SafeText(message = "Note cannot contain < or > characters or control characters")
-            String guestNote
+            String guestNote,
+            Boolean instantPay
     ) {
     }
 

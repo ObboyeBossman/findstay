@@ -57,4 +57,5 @@ export interface CreateBookingPayload {
   checkOutDate: string;
   guestsCount: number;
   guestNote?: string;
+  instantPay?: boolean;
 }

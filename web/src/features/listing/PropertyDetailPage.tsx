@@ -43,6 +43,7 @@ import { EmptyState, InlineError, useToast } from '../../components/ui';
 import { invalidateCache } from '../../lib/resourceCache';
 import { getSafeErrorMessage } from '../../lib/errorMessages';
 import { createBookingRequest } from '../booking';
+import { initializePaymentCheckout } from '../payment';
 import { useWishlist } from './useWishlist';
 import { useAuth } from '../identity';
 import { resolveMediaUrl } from '../media';
@@ -474,16 +475,18 @@ export const PropertyDetailPage: React.FC<{ ownerMode?: boolean }> = ({
         checkInDate: checkIn,
         checkOutDate: checkOut,
         guestsCount: guests,
+        instantPay: true,
       });
       invalidateCache('owner:bookings:');
       invalidateCache('owner:calendar:');
       invalidateCache('public:listings:');
-      showToast({
-        variant: 'success',
-        title: 'Booking request sent',
-        message: `${created.unitName} · ${created.nights} night${created.nights === 1 ? '' : 's'} (${formatGhsPesewas(created.totalPesewas)}). Waiting for host review.`,
-      });
-      navigate('/bookings');
+      const callbackUrl = `${window.location.origin}/payments/callback`;
+      const checkout = await initializePaymentCheckout(
+        session.access_token,
+        created.bookingId,
+        callbackUrl,
+      );
+      window.location.assign(checkout.authorizationUrl);
     } catch (err) {
       showToast({
         variant: 'error',

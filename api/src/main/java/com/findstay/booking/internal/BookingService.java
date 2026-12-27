@@ -206,6 +206,41 @@ class BookingService implements BookingApi {
                 booking.getTotalPesewas()
         ));
 
+        if (Boolean.TRUE.equals(request.instantPay())) {
+            AvailabilityBlockView holdBlock = availabilityGate.placeBookingBlock(
+                    booking.getUnitId(),
+                    startAt,
+                    endAt,
+                    AvailabilityBlockReason.HOLD,
+                    guestUserId
+            );
+            Instant expiresAt = now.plus(Duration.ofMinutes(paymentWindowMinutes));
+            booking.transitionToAwaitingPayment(holdBlock.id(), expiresAt, "Instant escrow checkout", now);
+            bookingRepository.saveAndFlush(booking);
+
+            recordHistory(
+                    booking.getId(),
+                    BookingStatus.PENDING,
+                    BookingStatus.AWAITING_PAYMENT,
+                    guestUserId,
+                    "GUEST",
+                    "Proceeded directly to Paystack escrow checkout",
+                    now
+            );
+            events.publish(new BookingAccepted(
+                    events.newMeta(),
+                    booking.getId(),
+                    booking.getPropertyId(),
+                    booking.getPropertyName(),
+                    booking.getGuestUserId(),
+                    booking.getOwnerUserId(),
+                    booking.getGuestEmail(),
+                    booking.getGuestPhone(),
+                    org != null ? org.contactEmail() : null,
+                    org != null ? org.contactPhone() : null
+            ));
+        }
+
         return toResponse(booking);
     }
 
