@@ -8,6 +8,7 @@ import {
   Heart,
   HouseLine,
   LayoutDashboard,
+  Lock,
   Search,
   Settings,
   UsersThree,
@@ -83,6 +84,13 @@ export function buildUnifiedPortalConfig(params: {
           shortLabel: 'Paystack',
           icon: Banknote,
           requiredPermissions: ['admin.setting.read'],
+        },
+        {
+          to: '/admin/escrow',
+          label: 'Escrow',
+          shortLabel: 'Escrow',
+          icon: Lock,
+          requiredPermissions: ['admin.dashboard.read'],
         },
         {
           to: '/admin/audit',

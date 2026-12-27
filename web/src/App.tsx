@@ -50,6 +50,9 @@ const AdminSettingsPage = lazy(() =>
 const AdminPaystackPage = lazy(() =>
   import('./features/admin/AdminPaystackPage').then((m) => ({ default: m.AdminPaystackPage })),
 );
+const AdminEscrowPage = lazy(() =>
+  import('./features/admin/AdminEscrowPage').then((m) => ({ default: m.AdminEscrowPage })),
+);
 const AdminUsersPage = lazy(() =>
   import('./features/admin/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })),
 );
@@ -495,6 +498,17 @@ export const App: React.FC = () => (
                     areaName="Paystack Payments"
                   >
                     <AdminPaystackPage />
+                  </RequireAccess>
+                }
+              />
+              <Route
+                path="escrow/*"
+                element={
+                  <RequireAccess
+                    requiredPermissions={['admin.dashboard.read']}
+                    areaName="Money & Escrow"
+                  >
+                    <AdminEscrowPage />
                   </RequireAccess>
                 }
               />

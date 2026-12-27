@@ -5,6 +5,7 @@ import type {
   AdminUserItem,
   AdminUserPageResponse,
   CreateAdminUserPayload,
+  EscrowOverviewView,
   PaystackAdminConfigView,
   PlatformSettingItem,
   ReviewDecisionPayload,
@@ -166,4 +167,8 @@ export function updateAdminPaystackConfig(
     accessToken,
     body: JSON.stringify(payload),
   });
+}
+
+export function fetchAdminEscrowOverview(accessToken: string): Promise<EscrowOverviewView> {
+  return apiFetch<EscrowOverviewView>('/admin/escrow', { accessToken });
 }
