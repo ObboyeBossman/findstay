@@ -47,6 +47,9 @@ const AdminReviewsPage = lazy(() =>
 const AdminSettingsPage = lazy(() =>
   import('./features/admin/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })),
 );
+const AdminPaystackPage = lazy(() =>
+  import('./features/admin/AdminPaystackPage').then((m) => ({ default: m.AdminPaystackPage })),
+);
 const AdminUsersPage = lazy(() =>
   import('./features/admin/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })),
 );
@@ -481,6 +484,17 @@ export const App: React.FC = () => (
                     areaName="Platform Settings"
                   >
                     <AdminSettingsPage />
+                  </RequireAccess>
+                }
+              />
+              <Route
+                path="paystack/*"
+                element={
+                  <RequireAccess
+                    requiredPermissions={['admin.setting.read']}
+                    areaName="Paystack Payments"
+                  >
+                    <AdminPaystackPage />
                   </RequireAccess>
                 }
               />

@@ -123,3 +123,60 @@ export interface PlatformSettingItem {
   updatedByUserId: string | null;
   updatedAt: string;
 }
+
+export interface PaystackAdminConfigView {
+  mode: 'TEST' | 'LIVE' | string;
+  liveConfigured: boolean;
+  source: 'DATABASE' | 'ENV' | 'UNCONFIGURED' | string;
+  publicKey: string | null;
+  secretKeyConfigured: boolean;
+  secretKeyHint: string | null;
+  webhookSecretConfigured: boolean;
+  webhookSecretHint: string | null;
+  updatedAt: string | null;
+}
+
+export interface PaystackChannelBreakdown {
+  channel: string;
+  count: number;
+  totalPesewas: number;
+}
+
+export interface PaystackRecentTransaction {
+  id: string;
+  reference: string;
+  channel: string;
+  status: 'INITIALIZED' | 'SUCCEEDED' | 'FAILED' | 'ABANDONED' | string;
+  amountPesewas: number;
+  currency: string;
+  failureReason: string | null;
+  verifiedAt: string | null;
+  createdAt: string;
+}
+
+export interface PaystackAnalyticsView {
+  totalGrossCollectedPesewas: number;
+  totalSubtotalPesewas: number;
+  totalCommissionPesewas: number;
+  totalConvenienceFeePesewas: number;
+  totalEscrowReleasedPesewas: number;
+  escrowBalanceHeldPesewas: number;
+  paidChargeCount: number;
+  openChargeCount: number;
+  succeededTxCount: number;
+  failedTxCount: number;
+  byChannel: PaystackChannelBreakdown[];
+  recentTransactions: PaystackRecentTransaction[];
+}
+
+export interface AdminPaystackOverviewResponse {
+  config: PaystackAdminConfigView;
+  analytics: PaystackAnalyticsView;
+}
+
+export interface UpdatePaystackConfigPayload {
+  mode: 'TEST' | 'LIVE';
+  publicKey?: string;
+  secretKey?: string;
+  webhookSecret?: string;
+}

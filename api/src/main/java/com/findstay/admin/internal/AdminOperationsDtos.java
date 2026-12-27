@@ -1,6 +1,8 @@
 package com.findstay.admin.internal;
 
 import com.findstay.audit.api.AuditEntryView;
+import com.findstay.payment.api.PaystackAdminConfigView;
+import com.findstay.payment.api.PaystackAnalyticsView;
 import com.findstay.shared.validation.SafeText;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -86,6 +88,28 @@ final class AdminOperationsDtos {
             @NotBlank(message = "value is required")
             @Size(max = 1000)
             String value
+    ) {
+    }
+
+    record AdminPaystackOverviewResponse(
+            PaystackAdminConfigView config,
+            PaystackAnalyticsView analytics
+    ) {
+    }
+
+    record UpdatePaystackConfigRequest(
+            @NotBlank(message = "mode is required")
+            @Size(max = 16)
+            String mode,
+
+            @Size(max = 160)
+            String publicKey,
+
+            @Size(max = 200)
+            String secretKey,
+
+            @Size(max = 200)
+            String webhookSecret
     ) {
     }
 }

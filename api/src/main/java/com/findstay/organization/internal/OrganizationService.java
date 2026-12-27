@@ -259,6 +259,47 @@ class OrganizationService implements OrganizationAccessApi, OrgMembershipResolve
                 .findFirst();
     }
 
+    @Override
+    @Transactional
+    public String getOrCreateCheckinQrToken(UUID organizationId) {
+        Organization org = organizations.findById(organizationId)
+                .orElseThrow(() -> AppException.notFound("Organization", organizationId));
+        if (org.getCheckinQrToken() != null && !org.getCheckinQrToken().isBlank()) {
+            return org.getCheckinQrToken();
+        }
+        String token = "FS-CHK-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
+        org.setCheckinQrToken(token);
+        org.setUpdatedAt(clock.instant());
+        organizations.saveAndFlush(org);
+        return token;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean matchesCheckinQrToken(UUID organizationId, String qrToken) {
+        if (organizationId == null || qrToken == null || qrToken.isBlank()) {
+            return false;
+        }
+        String expected = organizations.findById(organizationId)
+                .map(Organization::getCheckinQrToken)
+                .orElse(null);
+        if (expected == null || expected.isBlank()) {
+            return false;
+        }
+        return expected.trim().equalsIgnoreCase(qrToken.trim());
+    }
+
+    @Transactional
+    CheckinQrResponse getCheckinQrForMember(OrgMembership membership) {
+        Organization org = organizations.findById(membership.organizationId())
+                .orElseThrow(() -> AppException.notFound("Organization", membership.organizationId()));
+        String token = getOrCreateCheckinQrToken(membership.organizationId());
+        return new CheckinQrResponse(org.getId(), org.getDisplayName(), token);
+    }
+
+    record CheckinQrResponse(UUID organizationId, String organizationName, String checkinQrToken) {
+    }
+
     private static String resolveDefaultOrgName(String fullName, String email) {
         if (fullName != null && !fullName.isBlank()) {
             String trimmed = fullName.trim();

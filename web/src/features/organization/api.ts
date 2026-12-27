@@ -34,6 +34,16 @@ export function fetchOwnerOrganization(accessToken: string): Promise<Organizatio
   return apiFetch<OrganizationProfile>('/owner/org', { accessToken });
 }
 
+export interface OwnerCheckinQr {
+  organizationId: string;
+  organizationName: string;
+  checkinQrToken: string;
+}
+
+export function fetchOwnerCheckinQr(accessToken: string): Promise<OwnerCheckinQr> {
+  return apiFetch<OwnerCheckinQr>('/owner/org/checkin-qr', { accessToken });
+}
+
 export function updateOwnerOrganization(
   accessToken: string,
   payload: UpdateOrganizationPayload,

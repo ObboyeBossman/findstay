@@ -9,6 +9,7 @@ import com.findstay.booking.api.BookingStatus;
 import com.findstay.booking.api.BookingView;
 import com.findstay.organization.api.OrganizationAccessApi;
 import com.findstay.organization.api.OrganizationSummary;
+import com.findstay.payment.api.PaystackCredentialsProvider;
 import com.findstay.payment.api.PaymentQueryApi;
 import com.findstay.payment.api.SettledBookingPayment;
 import com.findstay.payment.internal.PaymentDtos.BookingPaymentResponse;
@@ -16,6 +17,7 @@ import com.findstay.payment.internal.PaymentDtos.CheckoutResponse;
 import com.findstay.payment.internal.PaymentDtos.LedgerEntryView;
 import com.findstay.shared.error.AppException;
 import com.findstay.shared.event.BookingAccepted;
+import com.findstay.shared.event.BookingCancelled;
 import com.findstay.shared.event.DomainEventPublisher;
 import com.findstay.shared.event.PaymentFailed;
 import com.findstay.shared.event.PaymentSucceeded;
@@ -65,7 +67,7 @@ class PaymentService implements PaymentQueryApi {
     private final ObjectMapper objectMapper;
     private final IdGenerator idGenerator;
     private final Clock clock;
-    private final String webhookSecret;
+    private final PaystackCredentialsProvider credentialsProvider;
     private final int commissionBps;
     private final int convenienceFeeBps;
     private final String defaultCallbackUrl;
@@ -84,7 +86,7 @@ class PaymentService implements PaymentQueryApi {
             ObjectMapper objectMapper,
             IdGenerator idGenerator,
             Clock clock,
-            @Value("${findstay.paystack.webhook-secret:}") String webhookSecret,
+            PaystackCredentialsProvider credentialsProvider,
             @Value("${findstay.payments.commission-bps:0}") int commissionBps,
             @Value("${findstay.payments.convenience-fee-bps:0}") int convenienceFeeBps,
             @Value("${findstay.payments.callback-url:http://localhost:3000/payments/callback}") String defaultCallbackUrl
@@ -102,7 +104,7 @@ class PaymentService implements PaymentQueryApi {
         this.objectMapper = objectMapper;
         this.idGenerator = idGenerator;
         this.clock = clock;
-        this.webhookSecret = webhookSecret == null ? "" : webhookSecret.trim();
+        this.credentialsProvider = credentialsProvider;
         this.commissionBps = Math.max(0, Math.min(commissionBps, BPS_DENOMINATOR));
         this.convenienceFeeBps = Math.max(0, Math.min(convenienceFeeBps, BPS_DENOMINATOR));
         this.defaultCallbackUrl = defaultCallbackUrl;
@@ -392,6 +394,77 @@ class PaymentService implements PaymentQueryApi {
         ));
     }
 
+    /**
+     * Refunds held escrow funds back to the guest when a confirmed booking is rejected upon
+     * physical room inspection before check-in.
+     */
+    @EventListener
+    @Transactional
+    public void onBookingCancelled(BookingCancelled event) {
+        if (event == null || !"GUEST_INSPECTION_REFUND".equals(event.cancelledByRole())) {
+            return;
+        }
+        Optional<Charge> chargeOpt = chargeRepository.findBySourceTypeAndSourceId(
+                Charge.SOURCE_BOOKING, event.bookingId());
+        if (chargeOpt.isEmpty()) {
+            return;
+        }
+        Charge charge = chargeOpt.get();
+        if (!Charge.STATUS_PAID.equals(charge.getStatus())) {
+            return;
+        }
+        String refundRef = "REF_" + event.bookingId();
+        if (ledgerRepository.existsByReferenceAndEntryType(refundRef, LedgerEntry.TYPE_REFUND_REVERSAL)) {
+            return; // idempotent
+        }
+
+        long escrowHeld = computeEscrowHeld(charge.getId());
+        if (escrowHeld <= 0L) {
+            throw AppException.conflict("Escrow funds have already been released or refunded");
+        }
+
+        String providerRef = txRepository.findByChargeIdOrderByCreatedAtDesc(charge.getId()).stream()
+                .filter(tx -> PaymentTransaction.STATUS_SUCCEEDED.equals(tx.getStatus()))
+                .map(PaymentTransaction::getProviderReference)
+                .findFirst()
+                .orElse(null);
+
+        if (providerRef != null && gateway.isLiveConfigured()) {
+            try {
+                gateway.refund(providerRef, charge.getTotalPesewas(), event.reason());
+            } catch (RuntimeException ex) {
+                log.warn("Paystack refund API call failed for booking={} ({}); recording ledger reversal for manual reconciliation",
+                        event.bookingId(), ex.getClass().getSimpleName());
+            }
+        }
+
+        Instant now = clock.instant();
+        charge.markRefunded(now);
+        chargeRepository.saveAndFlush(charge);
+
+        ledgerRepository.saveAndFlush(new LedgerEntry(
+                idGenerator.newId(),
+                charge.getId(),
+                charge.getOrganizationId(),
+                charge.getPropertyId(),
+                event.bookingId(),
+                LedgerEntry.TYPE_REFUND_REVERSAL,
+                LedgerEntry.DIR_DEBIT,
+                escrowHeld,
+                refundRef,
+                now
+        ));
+
+        auditRecorder.record(AuditRecord.withReason(
+                event.guestUserId(),
+                charge.getOrganizationId(),
+                "payment.escrow_refunded",
+                "CHARGE",
+                charge.getId().toString(),
+                event.reason()
+        ));
+    }
+
     // -------------------------------------------------------------------------
     // Internals
     // -------------------------------------------------------------------------
@@ -580,6 +653,7 @@ class PaymentService implements PaymentQueryApi {
     }
 
     private boolean isValidSignature(String rawBody, String signatureHeader) {
+        String webhookSecret = credentialsProvider.getWebhookSecret();
         if (webhookSecret.isBlank()) {
             return true; // dev/test mode without Paystack webhook secret
         }

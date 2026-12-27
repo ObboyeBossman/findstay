@@ -111,6 +111,11 @@ class Charge {
         this.updatedAt = now;
     }
 
+    void markRefunded(Instant now) {
+        this.status = STATUS_REFUNDED;
+        this.updatedAt = now;
+    }
+
     long netOwnerPayoutPesewas() {
         return Math.max(0L, subtotalPesewas - commissionPesewas);
     }

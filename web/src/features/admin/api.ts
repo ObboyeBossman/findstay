@@ -1,15 +1,18 @@
 import { apiFetch } from '../../lib/api';
 import type {
   AdminDashboardResponse,
+  AdminPaystackOverviewResponse,
   AdminUserItem,
   AdminUserPageResponse,
   CreateAdminUserPayload,
+  PaystackAdminConfigView,
   PlatformSettingItem,
   ReviewDecisionPayload,
   ReviewDetailResponse,
   ReviewEntityKind,
   ReviewQueueItem,
   ReviewQueueStatusTab,
+  UpdatePaystackConfigPayload,
 } from './types';
 
 export function fetchAdminReviewQueue(
@@ -145,5 +148,22 @@ export function updatePlatformSetting(
     method: 'PUT',
     accessToken,
     body: JSON.stringify({ value }),
+  });
+}
+
+export function fetchAdminPaystackOverview(
+  accessToken: string,
+): Promise<AdminPaystackOverviewResponse> {
+  return apiFetch<AdminPaystackOverviewResponse>('/admin/paystack', { accessToken });
+}
+
+export function updateAdminPaystackConfig(
+  accessToken: string,
+  payload: UpdatePaystackConfigPayload,
+): Promise<PaystackAdminConfigView> {
+  return apiFetch<PaystackAdminConfigView>('/admin/paystack/config', {
+    method: 'PUT',
+    accessToken,
+    body: JSON.stringify(payload),
   });
 }

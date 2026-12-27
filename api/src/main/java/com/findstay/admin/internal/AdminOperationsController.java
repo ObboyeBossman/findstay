@@ -1,14 +1,18 @@
 package com.findstay.admin.internal;
 
 import com.findstay.admin.internal.AdminOperationsDtos.AdminDashboardResponse;
+import com.findstay.admin.internal.AdminOperationsDtos.AdminPaystackOverviewResponse;
 import com.findstay.admin.internal.AdminOperationsDtos.CreateAdminUserRequest;
 import com.findstay.admin.internal.AdminOperationsDtos.PatchSettingItem;
 import com.findstay.admin.internal.AdminOperationsDtos.PlatformSettingResponse;
 import com.findstay.admin.internal.AdminOperationsDtos.RestoreUserRequest;
 import com.findstay.admin.internal.AdminOperationsDtos.SuspendUserRequest;
+import com.findstay.admin.internal.AdminOperationsDtos.UpdatePaystackConfigRequest;
 import com.findstay.admin.internal.AdminOperationsDtos.UpdateSettingValueRequest;
 import com.findstay.identity.api.AdminUserPage;
 import com.findstay.identity.api.AdminUserView;
+import com.findstay.payment.api.PaystackAdminApi;
+import com.findstay.payment.api.PaystackAdminConfigView;
 import com.findstay.shared.security.OrgScope;
 import com.findstay.shared.security.RequiresPermission;
 import jakarta.validation.Valid;
@@ -35,9 +39,11 @@ import java.util.UUID;
 class AdminOperationsController {
 
     private final AdminOperationsService service;
+    private final PaystackAdminApi paystackAdminApi;
 
-    AdminOperationsController(AdminOperationsService service) {
+    AdminOperationsController(AdminOperationsService service, PaystackAdminApi paystackAdminApi) {
         this.service = service;
+        this.paystackAdminApi = paystackAdminApi;
     }
 
     @GetMapping("/dashboard")
@@ -110,5 +116,29 @@ class AdminOperationsController {
             @Valid @RequestBody UpdateSettingValueRequest request
     ) {
         return service.updateSetting(OrgScope.requireUserId(jwt), key, request.value());
+    }
+
+    @GetMapping("/paystack")
+    @RequiresPermission("admin.setting.read")
+    AdminPaystackOverviewResponse getPaystackOverview() {
+        return new AdminPaystackOverviewResponse(
+                paystackAdminApi.getConfig(),
+                paystackAdminApi.getAnalytics()
+        );
+    }
+
+    @PutMapping("/paystack/config")
+    @RequiresPermission("admin.setting.write")
+    PaystackAdminConfigView updatePaystackConfig(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody UpdatePaystackConfigRequest request
+    ) {
+        return paystackAdminApi.updateConfig(
+                OrgScope.requireUserId(jwt),
+                request.mode(),
+                request.publicKey(),
+                request.secretKey(),
+                request.webhookSecret()
+        );
     }
 }

@@ -67,3 +67,27 @@ export function cancelOwnerBooking(
     body: JSON.stringify(reason ? { reason } : {}),
   });
 }
+
+export function checkInBookingWithQr(
+  accessToken: string,
+  bookingId: string,
+  qrToken: string,
+): Promise<BookingItem> {
+  return apiFetch<BookingItem>(`/bookings/${encodeURIComponent(bookingId)}/checkin-qr`, {
+    method: 'POST',
+    accessToken,
+    body: JSON.stringify({ qrToken }),
+  });
+}
+
+export function refundBookingOnInspection(
+  accessToken: string,
+  bookingId: string,
+  reason: string,
+): Promise<BookingItem> {
+  return apiFetch<BookingItem>(`/bookings/${encodeURIComponent(bookingId)}/refund`, {
+    method: 'POST',
+    accessToken,
+    body: JSON.stringify({ reason }),
+  });
+}

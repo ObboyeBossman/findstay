@@ -3,6 +3,7 @@ export { OwnerOrganizationPage } from './OwnerOrganizationPage';
 export {
   acceptStaffInvitation,
   createStaffInvitation,
+  fetchOwnerCheckinQr,
   fetchOwnerInvitations,
   fetchOwnerMembers,
   fetchOwnerOrganization,
@@ -15,6 +16,7 @@ export {
   updateOwnerOrganization,
   updateStaffPermissions,
 } from './api';
+export type { OwnerCheckinQr } from './api';
 export type {
   CreatedStaffInvitation,
   InvitationStatus,

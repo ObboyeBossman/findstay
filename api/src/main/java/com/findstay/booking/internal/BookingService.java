@@ -21,6 +21,7 @@ import com.findstay.shared.error.AppException;
 import com.findstay.shared.error.ErrorCode;
 import com.findstay.shared.event.BookingAccepted;
 import com.findstay.shared.event.BookingCancelled;
+import com.findstay.shared.event.BookingCheckedIn;
 import com.findstay.shared.event.BookingConfirmed;
 import com.findstay.shared.event.BookingDeclined;
 import com.findstay.shared.event.BookingExpired;
@@ -359,6 +360,130 @@ class BookingService implements BookingApi {
                 .filter(b -> b.getGuestUserId().equals(guestUserId))
                 .orElseThrow(() -> AppException.notFound("Booking", bookingId));
         return performCancel(booking, guestUserId, "GUEST", reason);
+    }
+
+    @Transactional
+    BookingResponse checkInWithManagerQr(UUID guestUserId, UUID bookingId, String qrToken) {
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
+                .filter(b -> b.getGuestUserId().equals(guestUserId))
+                .orElseThrow(() -> AppException.notFound("Booking", bookingId));
+
+        BookingStateMachine.requireTransition(booking.getStatus(), BookingStatus.CHECKED_IN);
+        if (!"PAID".equalsIgnoreCase(booking.getPaymentStatus())) {
+            throw new AppException(
+                    ErrorCode.BUSINESS_RULE_VIOLATION,
+                    "Booking payment must be held in escrow before check-in"
+            );
+        }
+        if (!organizationAccessApi.matchesCheckinQrToken(booking.getOrganizationId(), qrToken)) {
+            throw AppException.validation(
+                    "Invalid manager check-in QR code for this property",
+                    List.of(new ApiError.Detail("qrToken", "Scan the property manager's unique FindStay QR code"))
+            );
+        }
+
+        Instant now = clock.instant();
+        BookingStatus previous = booking.getStatus();
+        booking.transitionToCheckedIn(now);
+        bookingRepository.saveAndFlush(booking);
+
+        recordHistory(
+                booking.getId(),
+                previous,
+                BookingStatus.CHECKED_IN,
+                guestUserId,
+                "GUEST",
+                "Room confirmed and checked in via manager QR scan",
+                now
+        );
+        auditRecorder.record(new AuditRecord(
+                guestUserId,
+                booking.getOrganizationId(),
+                "booking.checked_in_qr",
+                "BOOKING",
+                booking.getId().toString(),
+                Map.of("propertyId", booking.getPropertyId().toString())
+        ));
+
+        OrganizationSummary org = organizationAccessApi.findOrganizationById(booking.getOrganizationId()).orElse(null);
+        events.publish(new BookingCheckedIn(
+                events.newMeta(),
+                booking.getId(),
+                booking.getPropertyId(),
+                booking.getPropertyName(),
+                booking.getGuestUserId(),
+                booking.getOwnerUserId(),
+                booking.getGuestEmail(),
+                booking.getGuestPhone(),
+                org != null ? org.contactEmail() : null,
+                org != null ? org.contactPhone() : null
+        ));
+
+        return toResponse(booking);
+    }
+
+    @Transactional
+    BookingResponse refundConfirmedBookingOnInspection(UUID guestUserId, UUID bookingId, String reason) {
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
+                .filter(b -> b.getGuestUserId().equals(guestUserId))
+                .orElseThrow(() -> AppException.notFound("Booking", bookingId));
+
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw AppException.conflict(
+                    "Escrow refunds on inspection are only available for confirmed bookings before check-in"
+            );
+        }
+        String cleanReason = trimOrNull(reason);
+        if (cleanReason == null) {
+            throw AppException.validation(
+                    "Please describe why the room did not match what was listed",
+                    List.of(new ApiError.Detail("reason", "Reason is required for an escrow refund"))
+            );
+        }
+
+        Instant now = clock.instant();
+        BookingStatus previous = booking.getStatus();
+        UUID blockToRelease = booking.getAvailabilityBlockId();
+
+        booking.markRefundedOnInspection(cleanReason, now);
+        bookingRepository.saveAndFlush(booking);
+        availabilityGate.releaseBookingBlock(blockToRelease);
+
+        recordHistory(
+                booking.getId(),
+                previous,
+                BookingStatus.CANCELLED,
+                guestUserId,
+                "GUEST_INSPECTION_REFUND",
+                cleanReason,
+                now
+        );
+        auditRecorder.record(AuditRecord.withReason(
+                guestUserId,
+                booking.getOrganizationId(),
+                "booking.refunded_on_inspection",
+                "BOOKING",
+                booking.getId().toString(),
+                cleanReason
+        ));
+
+        OrganizationSummary org = organizationAccessApi.findOrganizationById(booking.getOrganizationId()).orElse(null);
+        events.publish(new BookingCancelled(
+                events.newMeta(),
+                booking.getId(),
+                booking.getPropertyId(),
+                booking.getPropertyName(),
+                booking.getGuestUserId(),
+                booking.getOwnerUserId(),
+                booking.getGuestEmail(),
+                booking.getGuestPhone(),
+                org != null ? org.contactEmail() : null,
+                org != null ? org.contactPhone() : null,
+                "GUEST_INSPECTION_REFUND",
+                cleanReason
+        ));
+
+        return toResponse(booking);
     }
 
     @Transactional

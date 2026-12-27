@@ -51,4 +51,10 @@ class OrganizationController {
         OrgMembership ownerMembership = orgScope.requireOwner(jwt);
         return ResponseEntity.ok(organizationService.updateOrganization(ownerMembership, request));
     }
+
+    @GetMapping("/checkin-qr")
+    ResponseEntity<OrganizationService.CheckinQrResponse> getCheckinQr(@AuthenticationPrincipal Jwt jwt) {
+        OrgMembership membership = orgScope.requireActive(jwt);
+        return ResponseEntity.ok(organizationService.getCheckinQrForMember(membership));
+    }
 }

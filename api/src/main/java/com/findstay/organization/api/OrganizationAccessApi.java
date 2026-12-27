@@ -40,4 +40,10 @@ public interface OrganizationAccessApi {
 
     /** Returns the primary OWNER user ID of an organisation for lifecycle notifications. */
     Optional<UUID> findPrimaryOwnerUserId(UUID organizationId);
+
+    /** Returns (and lazily generates) the unique check-in QR token for this organisation. */
+    String getOrCreateCheckinQrToken(UUID organizationId);
+
+    /** Verifies whether the scanned QR token matches this organisation's check-in QR token. */
+    boolean matchesCheckinQrToken(UUID organizationId, String qrToken);
 }

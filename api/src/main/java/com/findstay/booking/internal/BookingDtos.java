@@ -2,6 +2,7 @@ package com.findstay.booking.internal;
 
 import com.findstay.shared.validation.SafeText;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -36,6 +37,14 @@ final class BookingDtos {
             @Size(max = 500, message = "Reason must be at most 500 characters")
             @SafeText(message = "Reason cannot contain < or > characters or control characters")
             String reason
+    ) {
+    }
+
+    record CheckinQrRequest(
+            @NotBlank(message = "Manager QR code is required")
+            @Size(max = 120, message = "QR code is too long")
+            @SafeText(message = "QR code contains invalid characters")
+            String qrToken
     ) {
     }
 

@@ -1,8 +1,8 @@
 package com.findstay.payout.internal;
 
+import com.findstay.payment.api.PaystackCredentialsProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -31,11 +31,11 @@ class HttpPaystackTransferGateway implements PaystackTransferGateway {
 
     private static final Logger log = LoggerFactory.getLogger(HttpPaystackTransferGateway.class);
 
-    private final String secretKey;
+    private final PaystackCredentialsProvider credentialsProvider;
     private final RestClient restClient;
 
-    HttpPaystackTransferGateway(@Value("${findstay.paystack.secret-key:}") String secretKey) {
-        this.secretKey = secretKey == null ? "" : secretKey.trim();
+    HttpPaystackTransferGateway(PaystackCredentialsProvider credentialsProvider) {
+        this.credentialsProvider = credentialsProvider;
         this.restClient = RestClient.builder()
                 .baseUrl("https://api.paystack.co")
                 .build();
@@ -48,6 +48,7 @@ class HttpPaystackTransferGateway implements PaystackTransferGateway {
             String recipientCode,
             String reference,
             String reason) {
+        String secretKey = credentialsProvider.getSecretKey();
         if (secretKey.isBlank()) {
             log.info("Paystack secret key not configured; recording stub transfer for reference={}", reference);
             return new TransferResult("TRF_stub_" + reference, "success");

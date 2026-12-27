@@ -6,8 +6,10 @@ import com.findstay.notification.api.NotificationRequest;
 import com.findstay.notification.api.NotificationSender;
 import com.findstay.organization.api.OrganizationAccessApi;
 import com.findstay.payment.api.PaymentQueryApi;
+import com.findstay.payment.api.PaystackCredentialsProvider;
 import com.findstay.payment.api.SettledBookingPayment;
 import com.findstay.shared.error.AppException;
+import com.findstay.shared.event.BookingCheckedIn;
 import com.findstay.shared.event.BookingCompleted;
 import com.findstay.shared.id.IdGenerator;
 import com.findstay.shared.job.BackgroundJobs;
@@ -16,6 +18,7 @@ import com.findstay.shared.security.OrgMembership;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -59,7 +62,37 @@ class PayoutService {
     private final IdGenerator idGenerator;
     private final Clock clock;
     private final String webhookSecret;
+    private final PaystackCredentialsProvider credentialsProvider;
     private final boolean schedulerEnabled;
+
+    @Autowired
+    PayoutService(
+            PayoutRepository payouts,
+            PaystackTransferEventRepository transferEvents,
+            PaystackTransferGateway gateway,
+            OrganizationAccessApi organizationAccessApi,
+            PaymentQueryApi paymentQueryApi,
+            PaystackCredentialsProvider credentialsProvider,
+            NotificationSender notificationSender,
+            BackgroundJobs backgroundJobs,
+            ObjectMapper objectMapper,
+            IdGenerator idGenerator,
+            Clock clock,
+            @Value("${findstay.paystack.payout-scheduler-enabled:false}") boolean schedulerEnabled) {
+        this.payouts = payouts;
+        this.transferEvents = transferEvents;
+        this.gateway = gateway;
+        this.organizationAccessApi = organizationAccessApi;
+        this.paymentQueryApi = paymentQueryApi;
+        this.credentialsProvider = credentialsProvider;
+        this.notificationSender = notificationSender;
+        this.backgroundJobs = backgroundJobs;
+        this.objectMapper = objectMapper;
+        this.idGenerator = idGenerator;
+        this.clock = clock;
+        this.webhookSecret = "";
+        this.schedulerEnabled = schedulerEnabled;
+    }
 
     PayoutService(
             PayoutRepository payouts,
@@ -72,13 +105,14 @@ class PayoutService {
             ObjectMapper objectMapper,
             IdGenerator idGenerator,
             Clock clock,
-            @Value("${findstay.paystack.webhook-secret:}") String webhookSecret,
-            @Value("${findstay.paystack.payout-scheduler-enabled:false}") boolean schedulerEnabled) {
+            String webhookSecret,
+            boolean schedulerEnabled) {
         this.payouts = payouts;
         this.transferEvents = transferEvents;
         this.gateway = gateway;
         this.organizationAccessApi = organizationAccessApi;
         this.paymentQueryApi = paymentQueryApi;
+        this.credentialsProvider = null;
         this.notificationSender = notificationSender;
         this.backgroundJobs = backgroundJobs;
         this.objectMapper = objectMapper;
@@ -96,28 +130,46 @@ class PayoutService {
     }
 
     /**
-     * J-03: schedule owner payout only after stay completion ({@link BookingCompleted}).
+     * Hold escrow until check-in is confirmed (manager QR scan), then schedule owner payout.
+     */
+    @EventListener
+    @Transactional
+    public void onBookingCheckedIn(BookingCheckedIn event) {
+        schedulePayoutForBooking(event.bookingId(), event.propertyId(), event.propertyName(), event.ownerUserId());
+    }
+
+    /**
+     * Idempotent fallback: schedule owner payout after stay completion if not already scheduled at check-in.
      */
     @EventListener
     @Transactional
     public void onBookingCompleted(BookingCompleted event) {
-        UUID orgId = resolveOrganizationId(event.ownerUserId());
+        schedulePayoutForBooking(event.bookingId(), event.propertyId(), event.propertyName(), event.ownerUserId());
+    }
+
+    private void schedulePayoutForBooking(
+            UUID bookingId,
+            UUID propertyId,
+            String propertyName,
+            UUID ownerUserId
+    ) {
+        UUID orgId = resolveOrganizationId(ownerUserId);
         Optional<SettledBookingPayment> settlement = paymentQueryApi != null
-                ? paymentQueryApi.findPaidBookingSettlement(event.bookingId())
+                ? paymentQueryApi.findPaidBookingSettlement(bookingId)
                 : Optional.empty();
         long grossPesewas = settlement.map(SettledBookingPayment::grossAmountPesewas).orElse(0L);
         long feePesewas = settlement.map(SettledBookingPayment::commissionPesewas).orElse(0L);
         UUID resolvedOrgId = settlement.map(SettledBookingPayment::organizationId).orElse(orgId);
         if (resolvedOrgId == null) {
-            log.warn("Skipping payout schedule for completed booking {}: owner org not found", event.bookingId());
+            log.warn("Skipping payout schedule for booking {}: owner org not found", bookingId);
             return;
         }
         scheduleForCompletedStay(
-                event.bookingId(),
+                bookingId,
                 resolvedOrgId,
-                event.propertyId(),
-                event.propertyName(),
-                event.ownerUserId(),
+                propertyId,
+                propertyName,
+                ownerUserId,
                 grossPesewas,
                 feePesewas,
                 null);
@@ -294,7 +346,10 @@ class PayoutService {
     }
 
     private void verifySignatureIfConfigured(String rawBody, String signatureHeader) {
-        if (webhookSecret.isBlank()) {
+        String activeSecret = credentialsProvider != null
+                ? credentialsProvider.getWebhookSecret()
+                : webhookSecret;
+        if (activeSecret == null || activeSecret.isBlank()) {
             return;
         }
         if (signatureHeader == null || signatureHeader.isBlank()) {
@@ -302,7 +357,7 @@ class PayoutService {
         }
         try {
             Mac mac = Mac.getInstance("HmacSHA512");
-            mac.init(new SecretKeySpec(webhookSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA512"));
+            mac.init(new SecretKeySpec(activeSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA512"));
             byte[] digest = mac.doFinal(rawBody.getBytes(StandardCharsets.UTF_8));
             String expectedHex = HexFormat.of().formatHex(digest);
             if (!MessageDigest.isEqual(

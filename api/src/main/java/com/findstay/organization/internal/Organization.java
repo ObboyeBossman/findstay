@@ -31,6 +31,9 @@ class Organization {
     @Column(name = "verification_status", nullable = false)
     private String verificationStatus;
 
+    @Column(name = "checkin_qr_token", length = 64)
+    private String checkinQrToken;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -100,6 +103,14 @@ class Organization {
 
     void setVerificationStatus(String verificationStatus) {
         this.verificationStatus = verificationStatus;
+    }
+
+    String getCheckinQrToken() {
+        return checkinQrToken;
+    }
+
+    void setCheckinQrToken(String checkinQrToken) {
+        this.checkinQrToken = checkinQrToken;
     }
 
     Instant getCreatedAt() {

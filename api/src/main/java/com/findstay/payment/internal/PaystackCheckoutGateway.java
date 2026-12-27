@@ -1,8 +1,8 @@
 package com.findstay.payment.internal;
 
+import com.findstay.payment.api.PaystackCredentialsProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -25,6 +25,8 @@ interface PaystackCheckoutGateway {
 
     VerifyResult verify(String reference);
 
+    void refund(String reference, long amountPesewas, String reason);
+
     record InitResult(String authorizationUrl, String channel, boolean stub) {
     }
 
@@ -37,11 +39,11 @@ class HttpPaystackCheckoutGateway implements PaystackCheckoutGateway {
 
     private static final Logger log = LoggerFactory.getLogger(HttpPaystackCheckoutGateway.class);
 
-    private final String secretKey;
+    private final PaystackCredentialsProvider credentialsProvider;
     private final RestClient restClient;
 
-    HttpPaystackCheckoutGateway(@Value("${findstay.paystack.secret-key:}") String secretKey) {
-        this.secretKey = secretKey == null ? "" : secretKey.trim();
+    HttpPaystackCheckoutGateway(PaystackCredentialsProvider credentialsProvider) {
+        this.credentialsProvider = credentialsProvider;
         this.restClient = RestClient.builder()
                 .baseUrl("https://api.paystack.co")
                 .build();
@@ -49,7 +51,7 @@ class HttpPaystackCheckoutGateway implements PaystackCheckoutGateway {
 
     @Override
     public boolean isLiveConfigured() {
-        return !secretKey.isBlank();
+        return credentialsProvider.isLiveConfigured();
     }
 
     @Override
@@ -61,6 +63,7 @@ class HttpPaystackCheckoutGateway implements PaystackCheckoutGateway {
             String callbackUrl,
             Map<String, Object> metadata
     ) {
+        String secretKey = credentialsProvider.getSecretKey();
         if (secretKey.isBlank()) {
             String separator = callbackUrl.contains("?") ? "&" : "?";
             String stubUrl = callbackUrl + separator + "reference=" + reference + "&stub=true";
@@ -99,6 +102,7 @@ class HttpPaystackCheckoutGateway implements PaystackCheckoutGateway {
     @Override
     @SuppressWarnings("unchecked")
     public VerifyResult verify(String reference) {
+        String secretKey = credentialsProvider.getSecretKey();
         if (secretKey.isBlank()) {
             return new VerifyResult(true, false, "STUB", 0L, null);
         }
@@ -122,5 +126,29 @@ class HttpPaystackCheckoutGateway implements PaystackCheckoutGateway {
             return new VerifyResult(false, true, channel, amount, gatewayResponse);
         }
         return new VerifyResult(false, false, channel, amount, null);
+    }
+
+    @Override
+    public void refund(String reference, long amountPesewas, String reason) {
+        String secretKey = credentialsProvider.getSecretKey();
+        if (secretKey.isBlank() || reference == null || reference.isBlank()) {
+            log.info("Paystack refund recorded locally (stub/no live key) for reference={}", reference);
+            return;
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("transaction", reference);
+        if (amountPesewas > 0) {
+            body.put("amount", amountPesewas);
+        }
+        if (reason != null && !reason.isBlank()) {
+            body.put("merchant_note", reason);
+        }
+        restClient.post()
+                .uri("/refund")
+                .header("Authorization", "Bearer " + secretKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .toBodilessEntity();
     }
 }

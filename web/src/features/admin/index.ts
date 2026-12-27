@@ -1,4 +1,5 @@
 export { AdminDashboardPage } from './AdminDashboardPage';
+export { AdminPaystackPage } from './AdminPaystackPage';
 export { AdminReviewsPage } from './AdminReviewsPage';
 export { AdminSettingsPage } from './AdminSettingsPage';
 export { AdminUsersPage } from './AdminUsersPage';

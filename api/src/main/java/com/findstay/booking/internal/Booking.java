@@ -209,6 +209,22 @@ class Booking {
         this.updatedAt = now;
     }
 
+    void transitionToCheckedIn(Instant now) {
+        this.status = BookingStatus.CHECKED_IN;
+        this.checkedInAt = now;
+        this.updatedAt = now;
+    }
+
+    void markRefundedOnInspection(String reason, Instant now) {
+        this.status = BookingStatus.CANCELLED;
+        this.paymentStatus = "REFUNDED";
+        this.cancelledByRole = "GUEST_INSPECTION_REFUND";
+        this.decisionReason = reason;
+        this.availabilityBlockId = null;
+        this.paymentExpiresAt = null;
+        this.updatedAt = now;
+    }
+
     UUID getId() { return id; }
     UUID getOrganizationId() { return organizationId; }
     UUID getPropertyId() { return propertyId; }

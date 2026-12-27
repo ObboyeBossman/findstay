@@ -78,6 +78,13 @@ export function buildUnifiedPortalConfig(params: {
           requiredPermissions: ['admin.setting.read'],
         },
         {
+          to: '/admin/paystack',
+          label: 'Paystack',
+          shortLabel: 'Paystack',
+          icon: Banknote,
+          requiredPermissions: ['admin.setting.read'],
+        },
+        {
           to: '/admin/audit',
           label: 'Audit Log',
           shortLabel: 'Audit',
