@@ -1,6 +1,6 @@
 ---
 name: git-file-checkpoint
-description: STRICT always-on Git workflow for FindStay. Mandatory on every code/file request with no exceptions: checks existing Git identity before asking, always switches to and works on the dev branch, syncs with origin/dev before editing, commits and pushes directly to origin dev, reconciles remote updates automatically, and ONLY pushes to main when explicitly requested by the user.
+description: STRICT always-on Git workflow for FindStay. Mandatory on every code/file request with no exceptions: resolves the true Git identity from local config or CLI sources before prompting, always switches to and works on the dev branch, syncs with origin/dev before editing, commits and pushes directly to origin dev, reconciles remote updates automatically, and ONLY pushes to main when explicitly requested by the user.
 ---
 
 # Git File Checkpoint (Strict Always-On Rule)
@@ -21,15 +21,28 @@ backward-compatible with `main`.
 
 Before editing any file on a new request, you **MUST** run these steps in order:
 
-1. **Check Git identity FIRST:** inspect `git config user.name` and
-   `git config user.email`.
-   - If both are already set (for example, `ObboyeBossman` or whichever teammate's
-     local environment is running), **MUST proceed immediately with that existing
-     identity** - never prompt for it and never override it.
-   - Only if `user.name` or `user.email` is **unset** (such as in a fresh cloud or
-     remote container), stop and ask the user for their GitHub username and email,
-     configure them (`git config user.name ...` and `git config user.email ...`), and
-     then proceed.
+1. **Resolve the true Git identity FIRST (before prompting or committing):**
+   - Never hardcode, assume, or reuse a teammate's or repository owner's name/email
+     from docs, git log, or the remote URL.
+   - Check all available local and CLI sources to find the active developer's true
+     identity:
+     - Local and global Git config (`git config --show-origin user.name` and
+       `git config --show-origin user.email`).
+     - Authenticated GitHub CLI (`gh auth status`, `gh api user --jq '{login, name, email}'`,
+       and `gh api user/emails` or `<id>+<login>@users.noreply.github.com` when the
+       account email is private).
+     - Any other local environment/CLI identity cues (`GIT_AUTHOR_NAME`,
+       `GIT_AUTHOR_EMAIL`, credential helper, or SSH key configuration) when needed.
+   - If Git config is already set and matches the authenticated local/CLI account (or
+     no CLI account is available to cross-check), proceed immediately with that
+     identity without prompting.
+   - If Git config is unset/incomplete, or if repo-local config conflicts with the
+     active authenticated CLI account (for example, a stale or copied identity), set
+     repo-local `git config user.name` and `git config user.email` to the active
+     developer's true identity found via CLI/local config and proceed.
+   - Only if no true identity can be found via any local config or CLI tool (or if
+     conflicting sources cannot be resolved unambiguously), stop and ask the user for
+     their GitHub username/name and email, configure them locally, and then proceed.
 2. **Switch to `dev` (mandatory):** check the current branch (`git branch --show-current`).
    - If not on `dev`, immediately switch to `dev` (`git checkout dev`, or
      `git checkout -b dev origin/dev` if `dev` exists only on remote, or

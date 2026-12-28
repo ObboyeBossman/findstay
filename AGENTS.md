@@ -57,14 +57,18 @@ Do not edit generated `dist/` output or commit secrets. When configuration chang
 - **STRICT ALWAYS-ON `git-file-checkpoint` RULE:** Every agent MUST execute this
   workflow automatically on **every single code/file request** without waiting for the
   user to say "pull", "commit", "reconcile", or "push":
-  1. **Check Git identity FIRST (before asking):** run `git config user.name` and
-     `git config user.email`.
-     - If already configured (e.g. `ObboyeBossman` or the active teammate's local
-       setup), **MUST use that existing identity immediately** - never prompt for it
-       and never override it.
-     - Only if `user.name` or `user.email` is **unset** (for example in a fresh cloud
-       or remote environment), stop and ask the user for their GitHub username and
-       email, configure it locally, and then proceed.
+  1. **Resolve the true Git identity FIRST (before asking or committing):** inspect
+     local/global Git config (`git config --show-origin user.name` / `user.email`) and
+     any available local CLI or environment identity sources (such as `gh auth status` /
+     `gh api user`, `GIT_AUTHOR_*`, or credential helper).
+     - Never hardcode, assume, or copy a repo owner's or teammate's identity.
+     - If a true local/CLI identity exists, use it immediately without prompting; if
+       Git config is unset or conflicts with the active authenticated CLI account,
+       configure repo-local `git config user.name` and `git config user.email` to match that true
+       identity first.
+     - Only if no true identity can be determined from any local config or CLI source
+       (or if sources conflict ambiguously), stop and ask the user for their name and
+       email, configure them locally, and then proceed.
   2. **Switch to `dev` & sync BEFORE editing (mandatory):**
      - Ensure the active branch is `dev` (`git checkout dev`, or
        `git checkout -b dev origin/dev` if `dev` exists only on remote, or
