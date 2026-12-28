@@ -37,6 +37,7 @@ class PaystackAdminService implements PaystackAdminApi, PaystackCredentialsProvi
     private final JdbcTemplate jdbc;
     private final AuditRecorder auditRecorder;
     private final Clock clock;
+    private final String envPublicKey;
     private final String envSecretKey;
     private final String envWebhookSecret;
 
@@ -46,6 +47,7 @@ class PaystackAdminService implements PaystackAdminApi, PaystackCredentialsProvi
             JdbcTemplate jdbc,
             AuditRecorder auditRecorder,
             Clock clock,
+            @Value("${findstay.paystack.public-key:}") String envPublicKey,
             @Value("${findstay.paystack.secret-key:}") String envSecretKey,
             @Value("${findstay.paystack.webhook-secret:}") String envWebhookSecret
     ) {
@@ -54,6 +56,7 @@ class PaystackAdminService implements PaystackAdminApi, PaystackCredentialsProvi
         this.jdbc = jdbc;
         this.auditRecorder = auditRecorder;
         this.clock = clock;
+        this.envPublicKey = envPublicKey == null ? "" : envPublicKey.trim();
         this.envSecretKey = envSecretKey == null ? "" : envSecretKey.trim();
         this.envWebhookSecret = envWebhookSecret == null ? "" : envWebhookSecret.trim();
     }
@@ -91,7 +94,7 @@ class PaystackAdminService implements PaystackAdminApi, PaystackCredentialsProvi
         return configRepository.findById(PaystackConfigEntity.DEFAULT_ID)
                 .map(PaystackConfigEntity::getPublicKey)
                 .filter(k -> k != null && !k.isBlank())
-                .orElse("");
+                .orElse(envPublicKey);
     }
 
     @Override
@@ -291,11 +294,15 @@ class PaystackAdminService implements PaystackAdminApi, PaystackCredentialsProvi
         String source = hasDbSecret ? "DATABASE" : (hasEnvSecret ? "ENV" : "UNCONFIGURED");
         String mode = entity != null ? entity.getMode() : (hasEnvSecret && envSecretKey.startsWith("sk_live_") ? "LIVE" : "TEST");
 
+        String resolvedPublicKey = (entity != null && entity.getPublicKey() != null && !entity.getPublicKey().isBlank())
+                ? entity.getPublicKey()
+                : (!envPublicKey.isBlank() ? envPublicKey : null);
+
         return new PaystackAdminConfigView(
                 mode,
                 hasDbSecret || hasEnvSecret,
                 source,
-                entity != null ? entity.getPublicKey() : null,
+                resolvedPublicKey,
                 hasDbSecret || hasEnvSecret,
                 hasDbSecret ? entity.getSecretKeyHint() : (hasEnvSecret ? PaystackConfigCrypto.maskKey(envSecretKey) : null),
                 hasDbWebhook || hasEnvWebhook,

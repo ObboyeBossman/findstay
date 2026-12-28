@@ -59,6 +59,7 @@ findstay:
       arkesel-api-key: ${ARKESEL_API_KEY:}
     retry-scheduler-enabled: ${NOTIFICATION_RETRY_SCHEDULER_ENABLED:true}
   paystack:
+    public-key: ${PAYSTACK_PUBLIC_KEY:}
     secret-key: ${PAYSTACK_SECRET_KEY:}
     webhook-secret: ${PAYSTACK_WEBHOOK_SECRET:}
     payout-scheduler-enabled: ${PAYOUT_SCHEDULER_ENABLED:false}
