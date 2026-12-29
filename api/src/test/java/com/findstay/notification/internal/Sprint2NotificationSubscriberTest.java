@@ -134,4 +134,59 @@ class Sprint2NotificationSubscriberTest {
         assertThat(saved.get(1).getUserId()).isEqualTo(ADMIN_ID);
         assertThat(saved.get(1).getEventType()).isEqualTo(NotificationService.ADMIN_NOTIFICATION_DELIVERY_FAILED);
     }
+
+    @Test
+    void resolvesMissingGuestAndOwnerEmailsFromIdentityAndSendsDirectEmailForInvites() {
+        NotificationSender sender = mock(NotificationSender.class);
+        IdentityAdminApi adminApi = mock(IdentityAdminApi.class);
+        when(adminApi.findEmailByUserId(GUEST_ID)).thenReturn(Optional.of("guest-fallback@test.gh"));
+        when(adminApi.findEmailByUserId(OWNER_ID)).thenReturn(Optional.of("owner-fallback@test.gh"));
+
+        Sprint2NotificationSubscriber subscriber = new Sprint2NotificationSubscriber(sender, adminApi);
+        EventMeta meta = new EventMeta(UUID.randomUUID(), Instant.parse("2026-12-20T00:00:00Z"));
+        subscriber.onBookingConfirmed(new BookingConfirmed(
+                meta, BOOKING_ID, PROPERTY_ID, "Takoradi Villa",
+                GUEST_ID, OWNER_ID, null, null, null, null, 50000L));
+
+        ArgumentCaptor<NotificationRequest> captor = ArgumentCaptor.forClass(NotificationRequest.class);
+        verify(sender, times(2)).send(captor.capture());
+        assertThat(captor.getAllValues())
+                .extracting(NotificationRequest::recipientEmail)
+                .containsExactlyInAnyOrder("guest-fallback@test.gh", "owner-fallback@test.gh");
+    }
+
+    @Test
+    void sendDirectEmailRendersTemplateAndCallsEmailAdapter() {
+        NotificationRepository notifications = mock(NotificationRepository.class);
+        NotificationTemplateRepository templates = mock(NotificationTemplateRepository.class);
+        NotificationPreferenceRepository preferences = mock(NotificationPreferenceRepository.class);
+        NotificationDeliveryRepository deliveries = mock(NotificationDeliveryRepository.class);
+        NotificationAdapters.EmailProviderAdapter emailAdapter = mock(NotificationAdapters.EmailProviderAdapter.class);
+        NotificationAdapters.SmsProviderAdapter smsAdapter = mock(NotificationAdapters.SmsProviderAdapter.class);
+        BackgroundJobs backgroundJobs = mock(BackgroundJobs.class);
+        IdGenerator ids = UUID::randomUUID;
+        Clock clock = Clock.fixed(Instant.parse("2026-12-20T00:00:00Z"), ZoneOffset.UTC);
+
+        when(templates.findByEventTypeAndChannelAndActiveTrue("ORG_STAFF_INVITED", "EMAIL"))
+                .thenReturn(Optional.empty());
+        when(emailAdapter.providerName()).thenReturn("resend");
+        when(emailAdapter.sendEmail(anyString(), anyString(), anyString())).thenReturn("re_msg_123");
+
+        NotificationService service = new NotificationService(
+                notifications, templates, preferences, deliveries,
+                emailAdapter, smsAdapter, backgroundJobs, ids, clock,
+                false, false, null);
+
+        service.sendDirectEmail(
+                "ORG_STAFF_INVITED",
+                "staff@test.gh",
+                java.util.Map.of("companyName", "Daring Stays", "invitationLink", "https://findstay-web.obboyebossman.workers.dev/owner/invitations/tok"),
+                "You are invited to join Daring Stays",
+                "Accept at https://findstay-web.obboyebossman.workers.dev/owner/invitations/tok");
+
+        verify(emailAdapter).sendEmail(
+                "staff@test.gh",
+                "You are invited to join Daring Stays",
+                "Accept at https://findstay-web.obboyebossman.workers.dev/owner/invitations/tok");
+    }
 }

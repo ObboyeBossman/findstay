@@ -235,14 +235,33 @@ class Sprint2NotificationSubscriber {
             UUID ownerUserId, String ownerEmail, String ownerPhone,
             String ownerTitle, String ownerBody,
             Map<String, Object> vars) {
+        String resolvedGuestEmail = resolveEmail(guestEmail, guestUserId);
+        String resolvedOwnerEmail = resolveEmail(ownerEmail, ownerUserId);
+
         if (guestUserId != null) {
             sender.send(new NotificationRequest(
-                    guestUserId, eventType, guestTitle, guestBody, vars, guestEmail, guestPhone));
+                    guestUserId, eventType, guestTitle, guestBody, vars, resolvedGuestEmail, guestPhone));
+        } else if (resolvedGuestEmail != null) {
+            sender.sendDirectEmail(eventType, resolvedGuestEmail, vars, guestTitle, guestBody);
         }
+
         if (ownerUserId != null && !ownerUserId.equals(guestUserId)) {
             sender.send(new NotificationRequest(
-                    ownerUserId, eventType, ownerTitle, ownerBody, vars, ownerEmail, ownerPhone));
+                    ownerUserId, eventType, ownerTitle, ownerBody, vars, resolvedOwnerEmail, ownerPhone));
+        } else if (ownerUserId == null && resolvedOwnerEmail != null
+                && !resolvedOwnerEmail.equalsIgnoreCase(resolvedGuestEmail)) {
+            sender.sendDirectEmail(eventType, resolvedOwnerEmail, vars, ownerTitle, ownerBody);
         }
+    }
+
+    private String resolveEmail(String providedEmail, UUID userId) {
+        if (providedEmail != null && !providedEmail.isBlank()) {
+            return providedEmail.trim();
+        }
+        if (userId != null && identityAdminApi != null) {
+            return identityAdminApi.findEmailByUserId(userId).orElse(null);
+        }
+        return null;
     }
 
     private void notifyAdmins(

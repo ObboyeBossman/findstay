@@ -121,7 +121,7 @@ export function buildUnifiedPortalConfig(params: {
 
   if (canAccessOwnerPortal) {
     return {
-      portalName: 'Owner Portal',
+      portalName: role === 'STAFF' ? 'Staff Portal' : 'Owner Portal',
       portalBadge: role === 'STAFF' ? 'Staff' : 'Owner',
       contextLabel: orgName ?? 'Owner Workspace',
       primarySectionLabel: 'Property Management',

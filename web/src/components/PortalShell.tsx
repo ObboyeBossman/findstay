@@ -126,7 +126,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
   const { pathname } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const isOwnerPortal = portalName === 'Owner Portal';
+  const isOwnerPortal = portalName === 'Owner Portal' || portalName === 'Staff Portal';
   const ownerWorkspace = useOwnerWorkspaceState(isOwnerPortal && Boolean(session));
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const canReadNotifications = Boolean(session?.access_token) && hasPermission('notification.read');

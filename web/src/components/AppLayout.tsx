@@ -39,6 +39,7 @@ function mobileNavIconClass(active: boolean): string {
 export const AppLayout: React.FC = () => {
   const {
     session,
+    role,
     canAccessOwnerPortal,
     canAccessAdminPortal,
   } = useAuth();
@@ -53,7 +54,7 @@ export const AppLayout: React.FC = () => {
   const navbarSurface: 'light' | 'dark' | 'warm' = isWarmMarketplace ? 'warm' : 'light';
 
   const portalSwitch = canAccessOwnerPortal
-    ? { to: '/owner', mobileLabel: 'Owner' }
+    ? { to: '/owner', mobileLabel: role === 'STAFF' ? 'Staff' : 'Owner' }
     : canAccessAdminPortal
       ? { to: '/admin', mobileLabel: 'Admin' }
       : null;

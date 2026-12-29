@@ -1,5 +1,6 @@
 package com.findstay.notification.api;
 
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -15,4 +16,15 @@ public interface NotificationSender {
      * @return the persisted in-app notification ID, or {@code null} if IN_APP was opted out.
      */
     UUID send(NotificationRequest request);
+
+    /**
+     * Dispatches an outbound transactional email directly without requiring an existing
+     * platform user ID (e.g. staff invitations before account registration).
+     */
+    void sendDirectEmail(
+            String eventType,
+            String toEmail,
+            Map<String, Object> variables,
+            String fallbackSubject,
+            String fallbackBody);
 }

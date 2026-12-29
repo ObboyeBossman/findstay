@@ -94,6 +94,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
 }) => {
   const {
     session,
+    role,
     canAccessOwnerPortal,
     canAccessAdminPortal,
     hasPermission,
@@ -290,7 +291,7 @@ export const MarketplaceNavbar: React.FC<MarketplaceNavbarProps> = ({
   const canViewNotifications = hasPermission('notification.read');
 
   const portalSwitch = canAccessOwnerPortal
-    ? { to: '/owner', label: 'Switch to owner' }
+    ? { to: '/owner', label: role === 'STAFF' ? 'Switch to staff' : 'Switch to owner' }
     : canAccessAdminPortal
       ? { to: '/admin', label: 'Admin Portal' }
       : null;

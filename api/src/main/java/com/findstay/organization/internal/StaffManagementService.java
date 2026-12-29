@@ -1,5 +1,6 @@
 package com.findstay.organization.internal;
 
+import com.findstay.notification.api.NotificationSender;
 import com.findstay.organization.api.StaffInviteAcceptedEvent;
 import com.findstay.organization.internal.StaffDtos.CreateInvitationRequest;
 import com.findstay.organization.internal.StaffDtos.InvitationCreatedResponse;
@@ -12,6 +13,8 @@ import com.findstay.shared.event.DomainEventPublisher;
 import com.findstay.shared.id.IdGenerator;
 import com.findstay.shared.security.OrgMembership;
 import com.findstay.shared.security.OrgRole;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,6 +54,8 @@ class StaffManagementService {
     private final DomainEventPublisher events;
     private final IdGenerator idGenerator;
     private final Clock clock;
+    private final NotificationSender notificationSender;
+    private final String webBaseUrl;
 
     StaffManagementService(
             OrganizationRepository organizations,
@@ -61,6 +66,22 @@ class StaffManagementService {
             DomainEventPublisher events,
             IdGenerator idGenerator,
             Clock clock) {
+        this(organizations, memberships, membershipPermissions, invitations, invitationProperties,
+                events, idGenerator, clock, null, "https://findstay-web.obboyebossman.workers.dev");
+    }
+
+    @Autowired
+    StaffManagementService(
+            OrganizationRepository organizations,
+            MembershipRepository memberships,
+            MembershipPermissionRepository membershipPermissions,
+            InvitationRepository invitations,
+            InvitationPropertyRepository invitationProperties,
+            DomainEventPublisher events,
+            IdGenerator idGenerator,
+            Clock clock,
+            NotificationSender notificationSender,
+            @Value("${findstay.app.web-base-url:https://findstay-web.obboyebossman.workers.dev}") String webBaseUrl) {
         this.organizations = organizations;
         this.memberships = memberships;
         this.membershipPermissions = membershipPermissions;
@@ -69,6 +90,10 @@ class StaffManagementService {
         this.events = events;
         this.idGenerator = idGenerator;
         this.clock = clock;
+        this.notificationSender = notificationSender;
+        this.webBaseUrl = webBaseUrl == null || webBaseUrl.isBlank()
+                ? "https://findstay-web.obboyebossman.workers.dev"
+                : webBaseUrl.trim().replaceAll("/+$", "");
     }
 
     @Transactional
@@ -116,6 +141,21 @@ class StaffManagementService {
             invitationProperties.save(new InvitationProperty(invitationId, propertyId));
         }
         invitationProperties.flush();
+
+        if (notificationSender != null) {
+            String invitationLink = webBaseUrl + "/owner/invitations/" + rawToken;
+            notificationSender.sendDirectEmail(
+                    "ORG_STAFF_INVITED",
+                    normalizedEmail,
+                    Map.of(
+                            "companyName", org.getDisplayName(),
+                            "invitationLink", invitationLink
+                    ),
+                    "You are invited to join " + org.getDisplayName() + " on FindStay",
+                    "Hello, you have been invited to join " + org.getDisplayName()
+                            + " on FindStay. Accept your invitation here: " + invitationLink + "."
+            );
+        }
 
         return new InvitationCreatedResponse(
                 invitation.getId(),

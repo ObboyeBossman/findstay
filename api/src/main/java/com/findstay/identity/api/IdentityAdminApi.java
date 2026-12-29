@@ -23,4 +23,6 @@ public interface IdentityAdminApi {
     List<AdminUserView> listActiveAdmins();
 
     Optional<String> findDisplayName(UUID userId);
+
+    Optional<String> findEmailByUserId(UUID userId);
 }

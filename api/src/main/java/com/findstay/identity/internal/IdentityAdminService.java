@@ -204,6 +204,17 @@ class IdentityAdminService implements IdentityAdminApi {
                 .filter(name -> name != null && !name.isBlank());
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<String> findEmailByUserId(UUID userId) {
+        if (userId == null) {
+            return Optional.empty();
+        }
+        return accountRepository.findById(userId)
+                .map(UserAccount::getEmail)
+                .filter(email -> email != null && !email.isBlank());
+    }
+
     private static AdminUserView toView(UserAccount account, UserProfile profile) {
         String name = (profile != null && profile.getFullName() != null && !profile.getFullName().isBlank())
                 ? profile.getFullName()

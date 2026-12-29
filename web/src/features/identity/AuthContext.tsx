@@ -386,6 +386,12 @@ export function useAuth(): AuthContextValue {
   return ctx;
 }
 
-export function resolveHomeRoute(_context: SessionContext | null): string {
+export function resolveHomeRoute(context: SessionContext | null): string {
+  if (canAccessAdminPortal(context)) {
+    return '/admin';
+  }
+  if (canAccessOwnerPortal(context)) {
+    return '/owner';
+  }
   return '/';
 }

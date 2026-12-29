@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Loader2 } from '../../components/icons';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiClientError } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
+import { PENDING_INVITE_TOKEN_KEY } from '../organization';
 import { resolveHomeRoute, useAuth } from './AuthContext';
 import { mapOAuthCallbackError } from './googleOAuth';
 import { canAccessAdminPortal, canAccessOwnerPortal } from './permissions';
@@ -76,13 +77,23 @@ export const AuthCallbackPage: React.FC = () => {
         let homeRoute = '/';
         try {
           const ctx = await provisionAccount(accessToken);
+          let pendingInviteToken: string | null = null;
+          try {
+            pendingInviteToken = window.sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY);
+          } catch {
+            pendingInviteToken = null;
+          }
           // Existing guests confirm on the onboarding step; nothing is upgraded from here.
           const wantsOwner = roleIntent === 'owner' && !canAccessAdminPortal(ctx);
-          homeRoute = wantsOwner
-            ? canAccessOwnerPortal(ctx)
-              ? '/owner'
-              : '/become-owner'
-            : resolveHomeRoute(ctx);
+          if (pendingInviteToken && !canAccessOwnerPortal(ctx)) {
+            homeRoute = `/owner/invitations/${encodeURIComponent(pendingInviteToken)}`;
+          } else {
+            homeRoute = wantsOwner
+              ? canAccessOwnerPortal(ctx)
+                ? '/owner'
+                : '/become-owner'
+              : resolveHomeRoute(ctx);
+          }
         } catch (apiErr) {
           if (apiErr instanceof ApiClientError && apiErr.status === 403) {
             if (active) {

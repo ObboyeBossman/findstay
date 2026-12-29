@@ -177,6 +177,29 @@ class NotificationService implements NotificationSender {
         return saved.getId();
     }
 
+    @Override
+    public void sendDirectEmail(
+            String eventType,
+            String toEmail,
+            Map<String, Object> variables,
+            String fallbackSubject,
+            String fallbackBody) {
+        if (toEmail == null || toEmail.isBlank()) {
+            return;
+        }
+        Map<String, Object> vars = variables == null ? Map.of() : variables;
+        RenderedContent emailContent = renderChannel(
+                eventType, NotificationDelivery.CHANNEL_EMAIL, vars, fallbackSubject, fallbackBody);
+        try {
+            String messageId = emailAdapter.sendEmail(toEmail.trim(), emailContent.title(), emailContent.body());
+            log.info("Direct email dispatched [eventType={}, provider={}, messageId={}]",
+                    eventType, emailAdapter.providerName(), messageId);
+        } catch (Exception ex) {
+            log.warn("Direct email delivery failed [eventType={}, provider={}, error={}]",
+                    eventType, emailAdapter.providerName(), ex.getMessage());
+        }
+    }
+
     @Transactional
     int processDueRetries() {
         Instant now = clock.instant();
