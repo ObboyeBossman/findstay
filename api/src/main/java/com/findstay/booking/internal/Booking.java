@@ -102,6 +102,21 @@ class Booking {
     @Column(name = "checked_in_at")
     private Instant checkedInAt;
 
+    @Column(name = "checkin_code_hash", length = 128)
+    private String checkinCodeHash;
+
+    @Column(name = "checkin_code_expires_at")
+    private Instant checkinCodeExpiresAt;
+
+    @Column(name = "checkin_code_attempts", nullable = false)
+    private int checkinCodeAttempts;
+
+    @Column(name = "checkin_code_locked", nullable = false)
+    private boolean checkinCodeLocked;
+
+    @Column(name = "checkin_code_used_at")
+    private Instant checkinCodeUsedAt;
+
     @Column(name = "checked_out_at")
     private Instant checkedOutAt;
 
@@ -215,6 +230,31 @@ class Booking {
         this.updatedAt = now;
     }
 
+    void issueCheckinCode(String codeHash, Instant expiresAt, Instant now) {
+        this.checkinCodeHash = codeHash;
+        this.checkinCodeExpiresAt = expiresAt;
+        this.checkinCodeAttempts = 0;
+        this.checkinCodeLocked = false;
+        this.checkinCodeUsedAt = null;
+        this.updatedAt = now;
+    }
+
+    void recordFailedCheckinCodeAttempt(int maxAttempts, Instant now) {
+        this.checkinCodeAttempts += 1;
+        if (this.checkinCodeAttempts >= maxAttempts) {
+            this.checkinCodeLocked = true;
+        }
+        this.updatedAt = now;
+    }
+
+    void markCheckinCodeUsedAndCheckIn(Instant now) {
+        transitionToCheckedIn(now);
+        this.checkinCodeUsedAt = now;
+        this.checkinCodeHash = null;
+        this.checkinCodeExpiresAt = null;
+        this.checkinCodeLocked = false;
+    }
+
     void markRefundedOnInspection(String reason, Instant now) {
         this.status = BookingStatus.CANCELLED;
         this.paymentStatus = "REFUNDED";
@@ -253,6 +293,11 @@ class Booking {
     String getDecisionReason() { return decisionReason; }
     String getCancelledByRole() { return cancelledByRole; }
     Instant getCheckedInAt() { return checkedInAt; }
+    String getCheckinCodeHash() { return checkinCodeHash; }
+    Instant getCheckinCodeExpiresAt() { return checkinCodeExpiresAt; }
+    int getCheckinCodeAttempts() { return checkinCodeAttempts; }
+    boolean isCheckinCodeLocked() { return checkinCodeLocked; }
+    Instant getCheckinCodeUsedAt() { return checkinCodeUsedAt; }
     Instant getCheckedOutAt() { return checkedOutAt; }
     Instant getCompletedAt() { return completedAt; }
     Instant getCreatedAt() { return createdAt; }

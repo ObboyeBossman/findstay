@@ -1,5 +1,5 @@
 import { apiFetch } from '../../lib/api';
-import type { BookingItem, CreateBookingPayload } from './types';
+import type { BookingItem, CheckinCodeResponse, CreateBookingPayload } from './types';
 
 export function createBookingRequest(
   accessToken: string,
@@ -68,15 +68,28 @@ export function cancelOwnerBooking(
   });
 }
 
-export function checkInBookingWithQr(
+export function generateBookingCheckinCode(
   accessToken: string,
   bookingId: string,
-  qrToken: string,
+): Promise<CheckinCodeResponse> {
+  return apiFetch<CheckinCodeResponse>(
+    `/owner/bookings/${encodeURIComponent(bookingId)}/checkin-code`,
+    {
+      method: 'POST',
+      accessToken,
+    },
+  );
+}
+
+export function checkInBookingWithCode(
+  accessToken: string,
+  bookingId: string,
+  code: string,
 ): Promise<BookingItem> {
-  return apiFetch<BookingItem>(`/bookings/${encodeURIComponent(bookingId)}/checkin-qr`, {
+  return apiFetch<BookingItem>(`/bookings/${encodeURIComponent(bookingId)}/checkin-code`, {
     method: 'POST',
     accessToken,
-    body: JSON.stringify({ qrToken }),
+    body: JSON.stringify({ code }),
   });
 }
 

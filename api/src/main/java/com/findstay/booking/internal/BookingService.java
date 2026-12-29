@@ -10,6 +10,7 @@ import com.findstay.booking.api.BookingStatus;
 import com.findstay.booking.api.BookingView;
 import com.findstay.booking.internal.BookingDtos.BookingHistoryItem;
 import com.findstay.booking.internal.BookingDtos.BookingResponse;
+import com.findstay.booking.internal.BookingDtos.CheckinCodeResponse;
 import com.findstay.booking.internal.BookingDtos.CreateBookingRequest;
 import com.findstay.listing.api.CatalogQuery;
 import com.findstay.listing.api.PublicListingProjection;
@@ -36,11 +37,16 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -64,6 +70,9 @@ import java.util.UUID;
 class BookingService implements BookingApi {
 
     private static final long MAX_NIGHTS = 365;
+    private static final int CHECKIN_CODE_TTL_MINUTES = 15;
+    private static final int MAX_CHECKIN_CODE_ATTEMPTS = 5;
+    private static final SecureRandom CHECKIN_CODE_RNG = new SecureRandom();
 
     private final BookingRepository bookingRepository;
     private final BookingStatusHistoryRepository historyRepository;
@@ -399,6 +408,62 @@ class BookingService implements BookingApi {
 
     @Transactional
     BookingResponse checkInWithManagerQr(UUID guestUserId, UUID bookingId, String qrToken) {
+        throw new AppException(
+                ErrorCode.BUSINESS_RULE_VIOLATION,
+                "Permanent QR check-in has been replaced with per-booking 6-digit check-in codes. Ask the host for your 6-digit check-in code."
+        );
+    }
+
+    @Transactional
+    CheckinCodeResponse generateCheckinCode(UUID actorUserId, UUID bookingId) {
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
+                .orElseThrow(() -> AppException.notFound("Booking", bookingId));
+        OrgMembership membership = orgScope.requirePropertyAccess(
+                actorUserId, booking.getOrganizationId(), booking.getPropertyId(), "Booking");
+
+        if (booking.getStatus() != BookingStatus.CONFIRMED
+                || !"PAID".equalsIgnoreCase(booking.getPaymentStatus())) {
+            throw new AppException(
+                    ErrorCode.BUSINESS_RULE_VIOLATION,
+                    "Check-in codes can only be generated for confirmed, escrow-paid bookings"
+            );
+        }
+
+        Instant now = clock.instant();
+        LocalDate todayGhana = GhanaTime.dateOf(now);
+        if (todayGhana.isBefore(booking.getCheckInDate())) {
+            throw new AppException(
+                    ErrorCode.BUSINESS_RULE_VIOLATION,
+                    "Check-in codes can only be generated on or after the booking check-in date ("
+                            + booking.getCheckInDate() + ")"
+            );
+        }
+
+        String code = String.format("%06d", CHECKIN_CODE_RNG.nextInt(1_000_000));
+        String codeHash = hashCheckinCode(booking.getId(), code);
+        Instant expiresAt = now.plus(Duration.ofMinutes(CHECKIN_CODE_TTL_MINUTES));
+
+        booking.issueCheckinCode(codeHash, expiresAt, now);
+        bookingRepository.saveAndFlush(booking);
+
+        auditRecorder.record(new AuditRecord(
+                actorUserId,
+                booking.getOrganizationId(),
+                "booking.checkin_code_issued",
+                "BOOKING",
+                booking.getId().toString(),
+                Map.of(
+                        "propertyId", booking.getPropertyId().toString(),
+                        "actorRole", membership.role().name(),
+                        "expiresAt", expiresAt.toString()
+                )
+        ));
+
+        return new CheckinCodeResponse(booking.getId(), code, expiresAt);
+    }
+
+    @Transactional(noRollbackFor = AppException.class)
+    BookingResponse checkInWithCode(UUID guestUserId, UUID bookingId, String rawCode) {
         Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .filter(b -> b.getGuestUserId().equals(guestUserId))
                 .orElseThrow(() -> AppException.notFound("Booking", bookingId));
@@ -410,16 +475,58 @@ class BookingService implements BookingApi {
                     "Booking payment must be held in escrow before check-in"
             );
         }
-        if (!organizationAccessApi.matchesCheckinQrToken(booking.getOrganizationId(), qrToken)) {
-            throw AppException.validation(
-                    "Invalid manager check-in QR code for this property",
-                    List.of(new ApiError.Detail("qrToken", "Scan the property manager's unique FindStay QR code"))
+        if (booking.isCheckinCodeLocked() || booking.getCheckinCodeAttempts() >= MAX_CHECKIN_CODE_ATTEMPTS) {
+            throw new AppException(
+                    ErrorCode.BUSINESS_RULE_VIOLATION,
+                    "This check-in code is locked after 5 wrong attempts. Ask the host to generate a new code."
+            );
+        }
+        if (booking.getCheckinCodeHash() == null || booking.getCheckinCodeExpiresAt() == null) {
+            throw new AppException(
+                    ErrorCode.BUSINESS_RULE_VIOLATION,
+                    "No active check-in code has been generated for this booking yet. Ask the host to click Get Check-In Code."
             );
         }
 
         Instant now = clock.instant();
+        if (now.isAfter(booking.getCheckinCodeExpiresAt())) {
+            throw new AppException(
+                    ErrorCode.BUSINESS_RULE_VIOLATION,
+                    "This check-in code has expired. Ask the host to generate a new 6-digit code."
+            );
+        }
+
+        String cleanCode = rawCode == null ? "" : rawCode.trim();
+        byte[] expectedHash = booking.getCheckinCodeHash().getBytes(StandardCharsets.UTF_8);
+        byte[] actualHash = hashCheckinCode(booking.getId(), cleanCode).getBytes(StandardCharsets.UTF_8);
+        if (!MessageDigest.isEqual(expectedHash, actualHash)) {
+            booking.recordFailedCheckinCodeAttempt(MAX_CHECKIN_CODE_ATTEMPTS, now);
+            bookingRepository.saveAndFlush(booking);
+
+            if (booking.isCheckinCodeLocked()) {
+                auditRecorder.record(new AuditRecord(
+                        guestUserId,
+                        booking.getOrganizationId(),
+                        "booking.checkin_code_locked",
+                        "BOOKING",
+                        booking.getId().toString(),
+                        Map.of("attempts", booking.getCheckinCodeAttempts())
+                ));
+                throw new AppException(
+                        ErrorCode.BUSINESS_RULE_VIOLATION,
+                        "Too many wrong check-in code attempts. The code is now locked — ask the host to generate a new code."
+                );
+            }
+
+            int remaining = MAX_CHECKIN_CODE_ATTEMPTS - booking.getCheckinCodeAttempts();
+            throw AppException.validation(
+                    "Incorrect check-in code. " + remaining + " attempt" + (remaining == 1 ? "" : "s") + " remaining.",
+                    List.of(new ApiError.Detail("code", "Enter the 6-digit code shown by your host"))
+            );
+        }
+
         BookingStatus previous = booking.getStatus();
-        booking.transitionToCheckedIn(now);
+        booking.markCheckinCodeUsedAndCheckIn(now);
         bookingRepository.saveAndFlush(booking);
 
         recordHistory(
@@ -428,13 +535,13 @@ class BookingService implements BookingApi {
                 BookingStatus.CHECKED_IN,
                 guestUserId,
                 "GUEST",
-                "Room confirmed and checked in via manager QR scan",
+                "Room confirmed and checked in with 6-digit booking code",
                 now
         );
         auditRecorder.record(new AuditRecord(
                 guestUserId,
                 booking.getOrganizationId(),
-                "booking.checked_in_qr",
+                "booking.checked_in_code",
                 "BOOKING",
                 booking.getId().toString(),
                 Map.of("propertyId", booking.getPropertyId().toString())
@@ -455,6 +562,16 @@ class BookingService implements BookingApi {
         ));
 
         return toResponse(booking);
+    }
+
+    private static String hashCheckinCode(UUID bookingId, String code) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hashed = digest.digest((bookingId.toString() + ":" + code).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hashed);
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 unavailable", ex);
+        }
     }
 
     @Transactional
@@ -818,6 +935,8 @@ class BookingService implements BookingApi {
                 b.getDecisionReason(),
                 b.getCancelledByRole(),
                 b.getCheckedInAt(),
+                b.getCheckinCodeExpiresAt(),
+                b.isCheckinCodeLocked(),
                 b.getCheckedOutAt(),
                 b.getCompletedAt(),
                 b.getCreatedAt(),

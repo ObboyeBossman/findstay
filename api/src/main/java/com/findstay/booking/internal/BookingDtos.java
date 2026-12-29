@@ -4,6 +4,7 @@ import com.findstay.shared.validation.SafeText;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
@@ -49,6 +50,20 @@ final class BookingDtos {
     ) {
     }
 
+    record CheckinCodeRequest(
+            @NotBlank(message = "Check-in code is required")
+            @Pattern(regexp = "\\d{6}", message = "Enter the 6-digit check-in code")
+            String code
+    ) {
+    }
+
+    record CheckinCodeResponse(
+            UUID bookingId,
+            String code,
+            Instant expiresAt
+    ) {
+    }
+
     record BookingHistoryItem(
             String fromStatus,
             String toStatus,
@@ -89,6 +104,8 @@ final class BookingDtos {
             String decisionReason,
             String cancelledByRole,
             Instant checkedInAt,
+            Instant checkinCodeExpiresAt,
+            boolean checkinCodeLocked,
             Instant checkedOutAt,
             Instant completedAt,
             Instant createdAt,

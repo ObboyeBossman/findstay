@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import QRCode from 'qrcode';
 import {
   CalendarCheck2,
   CheckCircle2,
   Clock,
   Copy,
-  Download,
+  KeyRound,
   RefreshCw,
   ShieldCheck,
   XCircle,
@@ -17,15 +16,15 @@ import { getSafeErrorMessage } from '../../lib/errorMessages';
 import { invalidateCache, readCache, writeCache } from '../../lib/resourceCache';
 import { useAuth } from '../identity';
 import { formatGhsPesewas } from '../listing';
-import { fetchOwnerCheckinQr, formatAccraDateTime, type OwnerCheckinQr } from '../organization';
-import { buildCheckinQrPosterDataUrl } from './checkinQrPoster';
+import { formatAccraDateTime } from '../organization';
 import {
   acceptOwnerBooking,
   cancelOwnerBooking,
   declineOwnerBooking,
   fetchOwnerBookings,
+  generateBookingCheckinCode,
 } from './api';
-import type { BookingItem } from './types';
+import type { BookingItem, CheckinCodeResponse } from './types';
 
 type OwnerBookingFilter = 'ALL' | 'PENDING' | 'AWAITING_PAYMENT' | 'CONFIRMED' | 'CLOSED';
 
@@ -73,61 +72,39 @@ export const OwnerBookingsPage: React.FC = () => {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [declineTargetId, setDeclineTargetId] = useState<string | null>(null);
   const [declineReason, setDeclineReason] = useState('');
-  const [checkinQr, setCheckinQr] = useState<OwnerCheckinQr | null>(null);
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [generatedCodes, setGeneratedCodes] = useState<Record<string, CheckinCodeResponse>>({});
 
-  useEffect(() => {
-    if (!token) return;
-    let active = true;
-    fetchOwnerCheckinQr(token)
-      .then(async (res) => {
-        if (!active) return;
-        setCheckinQr(res);
-        const qrPayload =
-          typeof window !== 'undefined'
-            ? `${window.location.origin}/bookings?token=${encodeURIComponent(res.checkinQrToken)}`
-            : res.checkinQrToken;
-        const url = await QRCode.toDataURL(qrPayload);
-        if (active) setQrDataUrl(url);
-      })
-      .catch(() => {
-        // Non-blocking if org isn't provisioned yet
-      });
-    return () => {
-      active = false;
-    };
-  }, [token]);
+  const todayGhanaDate = useMemo(
+    () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Accra' }).format(new Date()),
+    [],
+  );
 
-  const handleCopyQrCode = async () => {
-    if (!checkinQr?.checkinQrToken || typeof navigator === 'undefined' || !navigator.clipboard) return;
+  const handleGenerateCheckinCode = async (booking: BookingItem) => {
+    if (!token || !canDecide) return;
+    setBusyId(booking.bookingId);
+    setError(null);
     try {
-      await navigator.clipboard.writeText(checkinQr.checkinQrToken);
-      showToast({ variant: 'success', title: 'Check-in code copied' });
-    } catch {
-      showToast({ variant: 'info', title: checkinQr.checkinQrToken });
+      const res = await generateBookingCheckinCode(token, booking.bookingId);
+      setGeneratedCodes((prev) => ({ ...prev, [booking.bookingId]: res }));
+      showToast({
+        variant: 'success',
+        title: 'Check-in code generated',
+        message: 'Share this 6-digit code with the guest after they inspect the room. It expires in 15 minutes.',
+      });
+    } catch (err) {
+      setError(getSafeErrorMessage(err, 'Unable to generate check-in code right now.'));
+    } finally {
+      setBusyId(null);
     }
   };
 
-  const handleDownloadQrCode = async () => {
-    if (!checkinQr?.checkinQrToken) return;
+  const handleCopyCheckinCode = async (code: string) => {
+    if (typeof navigator === 'undefined' || !navigator.clipboard) return;
     try {
-      const qrPayload =
-        typeof window !== 'undefined'
-          ? `${window.location.origin}/bookings?token=${encodeURIComponent(checkinQr.checkinQrToken)}`
-          : checkinQr.checkinQrToken;
-      const posterUrl = await buildCheckinQrPosterDataUrl({
-        organizationName: checkinQr.organizationName,
-        checkinQrToken: checkinQr.checkinQrToken,
-        qrPayload,
-      });
-      const link = document.createElement('a');
-      link.href = posterUrl;
-      link.download = `findstay-checkin-${checkinQr.checkinQrToken}.png`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      await navigator.clipboard.writeText(code);
+      showToast({ variant: 'success', title: '6-digit check-in code copied' });
     } catch {
-      showToast({ variant: 'error', title: 'Unable to generate QR card' });
+      showToast({ variant: 'info', title: code });
     }
   };
 
@@ -314,55 +291,6 @@ export const OwnerBookingsPage: React.FC = () => {
 
       {error ? <InlineError id="owner-bookings-error" message={error} /> : null}
 
-      {checkinQr && qrDataUrl ? (
-        <section
-          aria-label="Manager check-in QR code"
-          className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-sm sm:flex-row sm:items-center sm:p-5"
-        >
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-olive" aria-hidden="true" />
-              <h2 className="font-display text-body-1 font-bold text-earth">
-                Manager Check-In QR Code
-              </h2>
-            </div>
-            <p className="max-w-xl text-caption text-earth/75">
-              Guest payments are held in escrow until arrival. Once the guest inspects the room,
-              have them scan this unique QR code on their booking to confirm check-in and release
-              escrow funds.
-            </p>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <code className="rounded-lg border border-border-subtle bg-surface-muted px-2.5 py-1 font-mono text-caption font-semibold text-earth">
-                {checkinQr.checkinQrToken}
-              </code>
-              <button
-                type="button"
-                onClick={() => void handleCopyQrCode()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3 py-1 text-micro font-semibold text-earth hover:bg-surface-hover"
-              >
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Copy code</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleDownloadQrCode()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-olive px-3 py-1 text-micro font-semibold text-on-brand hover:bg-olive-hover"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Download</span>
-              </button>
-            </div>
-          </div>
-          <div className="shrink-0 rounded-xl border border-border-subtle bg-surface-card p-2">
-            <img
-              src={qrDataUrl}
-              alt={`Check-in QR code for ${checkinQr.organizationName}`}
-              className="h-28 w-28 object-contain"
-            />
-          </div>
-        </section>
-      ) : null}
-
       {loading ? (
         <div className="rounded-2xl border border-border-subtle bg-surface-card p-6 text-caption text-earth/70">
           Loading bookings…
@@ -517,6 +445,62 @@ export const OwnerBookingsPage: React.FC = () => {
                     >
                       <span>{busy ? 'Cancelling…' : 'Cancel hold'}</span>
                     </button>
+                  </div>
+                ) : null}
+
+                {item.status === 'CONFIRMED' && item.paymentStatus === 'PAID' && canDecide ? (
+                  <div className="space-y-2 border-t border-border-subtle pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-micro font-medium text-earth/75">
+                        <ShieldCheck className="h-3.5 w-3.5 text-olive" aria-hidden="true" />
+                        <span>
+                          {todayGhanaDate < item.checkInDate
+                            ? `Check-in code available on ${item.checkInDate}`
+                            : item.checkinCodeLocked
+                              ? 'Previous code locked after 5 wrong attempts — generate a new code.'
+                              : 'Once the guest inspects the room, generate a 6-digit check-in code (expires in 15 min).'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy || todayGhanaDate < item.checkInDate}
+                        onClick={() => void handleGenerateCheckinCode(item)}
+                        className="inline-flex min-h-touch items-center gap-1.5 rounded-full bg-olive px-4 text-caption font-semibold text-on-brand transition-colors hover:bg-olive-hover disabled:opacity-50"
+                      >
+                        <KeyRound className="h-4 w-4" aria-hidden="true" />
+                        <span>
+                          {busy
+                            ? 'Generating…'
+                            : generatedCodes[item.bookingId] || item.checkinCodeExpiresAt
+                              ? 'Generate New Code'
+                              : 'Get Check-In Code'}
+                        </span>
+                      </button>
+                    </div>
+
+                    {generatedCodes[item.bookingId] ? (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-olive/30 bg-surface-muted/60 px-3.5 py-2.5">
+                        <div className="space-y-0.5">
+                          <p className="text-micro font-semibold text-earth/75">
+                            Booking Check-In Code (single-use)
+                          </p>
+                          <p className="font-mono text-heading-4 font-bold tracking-widest text-earth">
+                            {generatedCodes[item.bookingId].code}
+                          </p>
+                          <p className="text-micro text-earth/70">
+                            Expires at {formatAccraDateTime(generatedCodes[item.bookingId].expiresAt)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyCheckinCode(generatedCodes[item.bookingId].code)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-card px-3 py-1.5 text-micro font-semibold text-earth hover:bg-surface-hover"
+                        >
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Copy code</span>
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
               </li>

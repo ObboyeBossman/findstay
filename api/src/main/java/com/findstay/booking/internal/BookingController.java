@@ -2,6 +2,8 @@ package com.findstay.booking.internal;
 
 import com.findstay.booking.internal.BookingDtos.BookingDecisionRequest;
 import com.findstay.booking.internal.BookingDtos.BookingResponse;
+import com.findstay.booking.internal.BookingDtos.CheckinCodeRequest;
+import com.findstay.booking.internal.BookingDtos.CheckinCodeResponse;
 import com.findstay.booking.internal.BookingDtos.CheckinQrRequest;
 import com.findstay.booking.internal.BookingDtos.CreateBookingRequest;
 import com.findstay.shared.security.OrgScope;
@@ -85,6 +87,17 @@ class BookingController {
         return bookingService.checkInWithManagerQr(userId, bookingId, request.qrToken());
     }
 
+    @PostMapping("/bookings/{bookingId}/checkin-code")
+    @RequiresPermission("booking.read")
+    BookingResponse checkInWithCode(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID bookingId,
+            @Valid @RequestBody CheckinCodeRequest request
+    ) {
+        UUID userId = OrgScope.requireUserId(jwt);
+        return bookingService.checkInWithCode(userId, bookingId, request.code());
+    }
+
     @PostMapping("/bookings/{bookingId}/refund")
     @RequiresPermission("booking.cancel")
     BookingResponse refundOnInspection(
@@ -102,6 +115,16 @@ class BookingController {
     List<BookingResponse> listOwnerBookings(@AuthenticationPrincipal Jwt jwt) {
         UUID userId = OrgScope.requireUserId(jwt);
         return bookingService.listOwnerBookings(userId);
+    }
+
+    @PostMapping("/owner/bookings/{bookingId}/checkin-code")
+    @RequiresPermission("booking.decide")
+    CheckinCodeResponse generateCheckinCode(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID bookingId
+    ) {
+        UUID userId = OrgScope.requireUserId(jwt);
+        return bookingService.generateCheckinCode(userId, bookingId);
     }
 
     @PostMapping("/owner/bookings/{bookingId}/accept")

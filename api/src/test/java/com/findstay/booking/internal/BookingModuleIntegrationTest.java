@@ -227,6 +227,93 @@ class BookingModuleIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
+    @Test
+    @Req("FR-46")
+    void sixDigitCheckinCodeEnforcesDateLockExpiryAndSingleUse() throws Exception {
+        // 1. Booking with future checkInDate cannot generate a check-in code yet
+        LocalDate futureIn = LocalDate.now().plusDays(15);
+        UUID futureBookingId = requestBooking(guestId, futureIn, futureIn.plusDays(2), 1, null);
+        mockMvc.perform(post("/api/v1/owner/bookings/{id}/accept", futureBookingId)
+                        .with(jwt().jwt(j -> j.subject(ownerId.toString()))))
+                .andExpect(status().isOk());
+        bookingService.confirmPaidBooking(futureBookingId, guestId);
+
+        mockMvc.perform(post("/api/v1/owner/bookings/{id}/checkin-code", futureBookingId)
+                        .with(jwt().jwt(j -> j.subject(ownerId.toString()))))
+                .andExpect(status().isUnprocessableEntity());
+
+        // 2. Booking starting today can generate a 6-digit code
+        LocalDate today = com.findstay.shared.time.GhanaTime.dateOf(java.time.Instant.now());
+        UUID todayBookingId = requestBooking(guestId, today, today.plusDays(2), 1, null);
+        mockMvc.perform(post("/api/v1/owner/bookings/{id}/accept", todayBookingId)
+                        .with(jwt().jwt(j -> j.subject(ownerId.toString()))))
+                .andExpect(status().isOk());
+        bookingService.confirmPaidBooking(todayBookingId, guestId);
+
+        MvcResult codeRes1 = mockMvc.perform(post("/api/v1/owner/bookings/{id}/checkin-code", todayBookingId)
+                        .with(jwt().jwt(j -> j.subject(ownerId.toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").isString())
+                .andReturn();
+        String firstCode = objectMapper.readTree(codeRes1.getResponse().getContentAsString()).get("code").asText();
+        assertThat(firstCode).matches("\\d{6}");
+
+        // 3. Five wrong attempts lock the code
+        String wrongCode = firstCode.equals("000000") ? "111111" : "000000";
+        for (int i = 0; i < 4; i++) {
+            mockMvc.perform(post("/api/v1/bookings/{id}/checkin-code", todayBookingId)
+                            .with(jwt().jwt(j -> j.subject(guestId.toString())))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"code\":\"" + wrongCode + "\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+        // 5th wrong attempt locks the code
+        mockMvc.perform(post("/api/v1/bookings/{id}/checkin-code", todayBookingId)
+                        .with(jwt().jwt(j -> j.subject(guestId.toString())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + wrongCode + "\"}"))
+                .andExpect(status().isUnprocessableEntity());
+
+        // Even the right firstCode is now rejected while locked
+        mockMvc.perform(post("/api/v1/bookings/{id}/checkin-code", todayBookingId)
+                        .with(jwt().jwt(j -> j.subject(guestId.toString())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + firstCode + "\"}"))
+                .andExpect(status().isUnprocessableEntity());
+
+        // 4. Owner generates a new code -> unlocks and cancels firstCode
+        MvcResult codeRes2 = mockMvc.perform(post("/api/v1/owner/bookings/{id}/checkin-code", todayBookingId)
+                        .with(jwt().jwt(j -> j.subject(ownerId.toString()))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String secondCode = objectMapper.readTree(codeRes2.getResponse().getContentAsString()).get("code").asText();
+        assertThat(secondCode).matches("\\d{6}");
+
+        // If secondCode happens to differ from firstCode, firstCode must fail
+        if (!secondCode.equals(firstCode)) {
+            mockMvc.perform(post("/api/v1/bookings/{id}/checkin-code", todayBookingId)
+                            .with(jwt().jwt(j -> j.subject(guestId.toString())))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"code\":\"" + firstCode + "\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        // 5. Guest confirms check-in with secondCode -> CHECKED_IN
+        mockMvc.perform(post("/api/v1/bookings/{id}/checkin-code", todayBookingId)
+                        .with(jwt().jwt(j -> j.subject(guestId.toString())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + secondCode + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CHECKED_IN"));
+
+        // 6. Code works only once
+        mockMvc.perform(post("/api/v1/bookings/{id}/checkin-code", todayBookingId)
+                        .with(jwt().jwt(j -> j.subject(guestId.toString())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + secondCode + "\"}"))
+                .andExpect(status().isConflict());
+    }
+
     private UUID requestBooking(UUID actorId, LocalDate in, LocalDate out, int guests, String note) throws Exception {
         MvcResult res = mockMvc.perform(post("/api/v1/bookings")
                         .with(jwt().jwt(j -> j.subject(actorId.toString()).claim("email", "guest@findstay.gh")))

@@ -44,6 +44,8 @@ export interface BookingItem {
   decisionReason?: string | null;
   cancelledByRole?: string | null;
   checkedInAt?: string | null;
+  checkinCodeExpiresAt?: string | null;
+  checkinCodeLocked?: boolean;
   checkedOutAt?: string | null;
   completedAt?: string | null;
   createdAt: string;
@@ -58,4 +60,10 @@ export interface CreateBookingPayload {
   guestsCount: number;
   guestNote?: string;
   instantPay?: boolean;
+}
+
+export interface CheckinCodeResponse {
+  bookingId: string;
+  code: string;
+  expiresAt: string;
 }

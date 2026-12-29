@@ -3,11 +3,18 @@ export {
   acceptOwnerBooking,
   cancelGuestBooking,
   cancelOwnerBooking,
-  checkInBookingWithQr,
+  checkInBookingWithCode,
   createBookingRequest,
   declineOwnerBooking,
   fetchGuestBookings,
   fetchOwnerBookings,
+  generateBookingCheckinCode,
   refundBookingOnInspection,
 } from './api';
-export type { BookingHistoryItem, BookingItem, BookingStatus, CreateBookingPayload } from './types';
+export type {
+  BookingHistoryItem,
+  BookingItem,
+  BookingStatus,
+  CheckinCodeResponse,
+  CreateBookingPayload,
+} from './types';
