@@ -1,5 +1,5 @@
 import { getSafeErrorMessage } from '../../lib/errorMessages';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
@@ -43,6 +43,7 @@ export const InviteAcceptancePage: React.FC = () => {
   const [notFound, setNotFound] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [accepting, setAccepting] = useState(false);
+  const autoAcceptedRef = useRef(false);
 
   const loadPreview = useCallback(async () => {
     if (!rawToken) {
@@ -92,9 +93,9 @@ export const InviteAcceptancePage: React.FC = () => {
   const emailMatches = isSignedIn && invitedEmail !== '' && currentEmail === invitedEmail;
 
   const redirectPath = `/owner/invitations/${encodeURIComponent(rawToken)}`;
-  const authQuery = `?redirect=${encodeURIComponent(redirectPath)}&email=${encodeURIComponent(invitation?.email ?? '')}`;
+  const authQuery = `?redirect=${encodeURIComponent(redirectPath)}&email=${encodeURIComponent(invitation?.email ?? '')}&role=staff`;
 
-  const handleAccept = async () => {
+  const handleAccept = useCallback(async () => {
     if (!session?.access_token || !invitation) return;
     setAccepting(true);
     try {
@@ -119,7 +120,22 @@ export const InviteAcceptancePage: React.FC = () => {
     } finally {
       setAccepting(false);
     }
-  };
+  }, [invitation, loadPreview, navigate, rawToken, refreshSessionContext, session?.access_token, showToast]);
+
+  useEffect(() => {
+    if (
+      searchParams.get('autoAccept') === '1' &&
+      !loading &&
+      invitation?.status === 'PENDING' &&
+      isSignedIn &&
+      emailMatches &&
+      !accepting &&
+      !autoAcceptedRef.current
+    ) {
+      autoAcceptedRef.current = true;
+      void handleAccept();
+    }
+  }, [accepting, emailMatches, handleAccept, invitation?.status, isSignedIn, loading, searchParams]);
 
   const handleSwitchAccount = async () => {
     await signOut();

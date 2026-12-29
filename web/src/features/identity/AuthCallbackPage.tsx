@@ -86,7 +86,7 @@ export const AuthCallbackPage: React.FC = () => {
           // Existing guests confirm on the onboarding step; nothing is upgraded from here.
           const wantsOwner = roleIntent === 'owner' && !canAccessAdminPortal(ctx);
           if (pendingInviteToken && !canAccessOwnerPortal(ctx)) {
-            homeRoute = `/owner/invitations/${encodeURIComponent(pendingInviteToken)}`;
+            homeRoute = `/owner/invitations/${encodeURIComponent(pendingInviteToken)}?autoAccept=1`;
           } else {
             homeRoute = wantsOwner
               ? canAccessOwnerPortal(ctx)

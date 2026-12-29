@@ -139,17 +139,28 @@ export const AuthFlowPage: React.FC<Props> = () => {
   );
   const accountType: 'GUEST' | 'OWNER' = selectedRole;
 
+  const redirectParam = searchParams.get('redirect');
+  const safeRedirect =
+    redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')
+      ? redirectParam
+      : null;
+  const emailParam = (searchParams.get('email') ?? '').trim().toLowerCase();
+  const isStaffInvite =
+    roleParam === 'staff' || Boolean(safeRedirect?.startsWith('/owner/invitations/'));
+
   const [knownAccounts, setKnownAccounts] = useState<KnownAccount[]>(() =>
     loadKnownAccounts(),
   );
   const [matchedAccount, setMatchedAccount] = useState<KnownAccount | null>(null);
-  const [step, setStep] = useState<AuthStep>(() =>
-    sessionExpired ? 'sign-in' : 'email',
-  );
+  const [step, setStep] = useState<AuthStep>(() => {
+    if (sessionExpired) return 'sign-in';
+    if (isStaffInvite && location.pathname.includes('/sign-up')) return 'sign-up';
+    return 'email';
+  });
   const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [signUpStage, setSignUpStage] = useState<1 | 2 | 3 | 4>(1);
   const [entryMethod, setEntryMethod] = useState<'email' | 'phone'>('email');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => emailParam);
   const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const otp = otpDigits.join('');
@@ -188,12 +199,6 @@ export const AuthFlowPage: React.FC<Props> = () => {
       navigate(location.pathname + location.search, { replace: true, state: null });
     }
   }, [location.pathname, location.search, location.state, navigate]);
-
-  const redirectParam = searchParams.get('redirect');
-  const safeRedirect =
-    redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')
-      ? redirectParam
-      : null;
 
   const passwordChecks = useMemo(
     () => ({
@@ -318,6 +323,15 @@ export const AuthFlowPage: React.FC<Props> = () => {
           result.displayName?.trim() || trimmedEmail.split('@')[0] || trimmedEmail;
         setMatchedAccount({ email: trimmedEmail, displayName });
         transitionTo('forward', () => setStep('sign-in'));
+      } else if (isStaffInvite) {
+        setMatchedAccount(null);
+        const sent = await sendSignUpOtp(trimmedEmail, 'GUEST');
+        if (sent) {
+          transitionTo('forward', () => {
+            setSignUpStage(2);
+            setStep('sign-up');
+          });
+        }
       } else {
         setMatchedAccount(null);
         transitionTo('forward', () => setStep('no-account'));
@@ -797,7 +811,11 @@ export const AuthFlowPage: React.FC<Props> = () => {
 
       saveKnownAccount({ email: normalizedEmail, displayName: resolvedDisplayName });
       showToast({ variant: 'success', title: 'Welcome to FindStay!' });
-      navigate(safeRedirect ?? homeRoute, { replace: true });
+      const postSignUpDestination =
+        safeRedirect && safeRedirect.startsWith('/owner/invitations/')
+          ? `${safeRedirect}${safeRedirect.includes('?') ? '&' : '?'}autoAccept=1`
+          : safeRedirect ?? homeRoute;
+      navigate(postSignUpDestination, { replace: true });
     } catch (err) {
       setBanner({
         kind: 'error',
@@ -825,9 +843,11 @@ export const AuthFlowPage: React.FC<Props> = () => {
                 ? 'Add your details'
                 : signUpStage === 4
                   ? 'Set your password'
-                  : accountType === 'OWNER'
-                    ? 'List your property'
-                    : 'Create your account'
+                  : isStaffInvite
+                    ? 'Create your staff account'
+                    : accountType === 'OWNER'
+                      ? 'List your property'
+                      : 'Create your account'
             : accountType === 'OWNER'
               ? 'Owner Sign In'
               : 'Welcome to FindStay';
@@ -843,9 +863,11 @@ export const AuthFlowPage: React.FC<Props> = () => {
             : 'Enter your email and password to sign in.'
           : step === 'sign-up'
             ? signUpStage === 1
-              ? accountType === 'OWNER'
-                ? 'Create your Property Owner account to manage your stays.'
-                : 'Enter your email address to get started.'
+              ? isStaffInvite
+                ? 'Confirm your invited email address to create your Staff account.'
+                : accountType === 'OWNER'
+                  ? 'Create your Property Owner account to manage your stays.'
+                  : 'Enter your email address to get started.'
               : signUpStage === 2
                 ? `Enter the 6-digit verification code sent to ${email}.`
                 : signUpStage === 3
@@ -1688,7 +1710,11 @@ export const AuthFlowPage: React.FC<Props> = () => {
                     aria-label={signUpStage === 1 ? 'Sending verification code' : 'Saving account'}
                   />
                 ) : signUpStage === 4 ? (
-                  accountType === 'OWNER' ? 'Continue to dashboard' : 'Continue to marketplace'
+                  isStaffInvite
+                    ? 'Create account & accept invite'
+                    : accountType === 'OWNER'
+                      ? 'Continue to dashboard'
+                      : 'Continue to marketplace'
                 ) : (
                   'Continue'
                 )}
