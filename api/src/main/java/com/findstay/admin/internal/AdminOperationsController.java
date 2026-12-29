@@ -11,6 +11,7 @@ import com.findstay.admin.internal.AdminOperationsDtos.UpdatePaystackConfigReque
 import com.findstay.admin.internal.AdminOperationsDtos.UpdateSettingValueRequest;
 import com.findstay.identity.api.AdminUserPage;
 import com.findstay.identity.api.AdminUserView;
+import com.findstay.payment.api.EscrowOverviewView;
 import com.findstay.payment.api.PaystackAdminApi;
 import com.findstay.payment.api.PaystackAdminConfigView;
 import com.findstay.shared.security.OrgScope;
@@ -125,6 +126,12 @@ class AdminOperationsController {
                 paystackAdminApi.getConfig(),
                 paystackAdminApi.getAnalytics()
         );
+    }
+
+    @GetMapping("/escrow")
+    @RequiresPermission("admin.dashboard.read")
+    EscrowOverviewView getEscrowOverview() {
+        return paystackAdminApi.getEscrowOverview();
     }
 
     @PutMapping("/paystack/config")

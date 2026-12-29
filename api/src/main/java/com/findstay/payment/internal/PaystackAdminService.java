@@ -2,6 +2,8 @@ package com.findstay.payment.internal;
 
 import com.findstay.audit.api.AuditRecord;
 import com.findstay.audit.api.AuditRecorder;
+import com.findstay.payment.api.EscrowOverviewView;
+import com.findstay.payment.api.EscrowOverviewView.EscrowEntryRow;
 import com.findstay.payment.api.PaystackAdminApi;
 import com.findstay.payment.api.PaystackAdminConfigView;
 import com.findstay.payment.api.PaystackAnalyticsView;
@@ -278,6 +280,116 @@ class PaystackAdminService implements PaystackAdminApi, PaystackCredentialsProvi
                 asLong(txCounts.get("failed_count")),
                 new ArrayList<>(byChannel),
                 new ArrayList<>(recent)
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public EscrowOverviewView getEscrowOverview() {
+        List<EscrowEntryRow> entries = jdbc.query("""
+                SELECT
+                    c.id AS charge_id,
+                    c.source_id AS booking_id,
+                    COALESCE(b.property_name, p.name, 'Stay Booking') AS property_name,
+                    COALESCE(b.status, c.status) AS booking_status,
+                    c.status AS charge_status,
+                    c.total_pesewas,
+                    (c.commission_pesewas + c.convenience_fee_pesewas) AS platform_fee_pesewas,
+                    GREATEST(0, c.subtotal_pesewas - c.commission_pesewas) AS net_host_pesewas,
+                    COALESCE(SUM(CASE WHEN l.entry_type = 'GUEST_PAYMENT_HELD' THEN l.amount_pesewas ELSE 0 END), 0) AS held_sum,
+                    COALESCE(SUM(CASE WHEN l.entry_type = 'ESCROW_RELEASE_PAYOUT' THEN l.amount_pesewas ELSE 0 END), 0) AS released_sum,
+                    COALESCE(SUM(CASE WHEN l.entry_type = 'REFUND_REVERSAL' THEN l.amount_pesewas ELSE 0 END), 0) AS refunded_sum,
+                    c.settled_at,
+                    c.created_at
+                FROM payment.charge c
+                LEFT JOIN booking.booking b ON b.id = c.source_id AND c.source_type = 'BOOKING'
+                LEFT JOIN listing.property p ON p.id = c.property_id
+                LEFT JOIN payment.ledger_entry l ON l.charge_id = c.id
+                GROUP BY c.id, c.source_id, b.property_name, p.name, b.status, c.status,
+                         c.total_pesewas, c.commission_pesewas, c.convenience_fee_pesewas,
+                         c.subtotal_pesewas, c.settled_at, c.created_at
+                ORDER BY c.created_at DESC
+                LIMIT 100
+                """,
+                (rs, rowNum) -> {
+                    long heldSum = rs.getLong("held_sum");
+                    long releasedSum = rs.getLong("released_sum");
+                    long refundedSum = rs.getLong("refunded_sum");
+                    long escrowRemaining = Math.max(0L, heldSum - releasedSum - refundedSum);
+                    String chargeStatus = rs.getString("charge_status");
+
+                    String escrowState;
+                    if ("REFUNDED".equalsIgnoreCase(chargeStatus) || refundedSum > 0L) {
+                        escrowState = "REFUNDED";
+                    } else if ("PAID".equalsIgnoreCase(chargeStatus) && releasedSum > 0L && escrowRemaining == 0L) {
+                        escrowState = "RELEASED";
+                    } else if ("PAID".equalsIgnoreCase(chargeStatus)) {
+                        escrowState = "HELD";
+                    } else if ("CANCELLED".equalsIgnoreCase(chargeStatus)) {
+                        escrowState = "CANCELLED";
+                    } else {
+                        escrowState = "OPEN";
+                    }
+
+                    Timestamp settledTs = rs.getTimestamp("settled_at");
+                    Timestamp createdTs = rs.getTimestamp("created_at");
+                    String bookingIdStr = rs.getString("booking_id");
+
+                    return new EscrowEntryRow(
+                            UUID.fromString(rs.getString("charge_id")),
+                            bookingIdStr != null ? UUID.fromString(bookingIdStr) : null,
+                            rs.getString("property_name"),
+                            rs.getString("booking_status"),
+                            chargeStatus,
+                            escrowState,
+                            rs.getLong("total_pesewas"),
+                            rs.getLong("platform_fee_pesewas"),
+                            rs.getLong("net_host_pesewas"),
+                            escrowRemaining,
+                            settledTs != null ? settledTs.toInstant() : null,
+                            createdTs != null ? createdTs.toInstant() : Instant.now()
+                    );
+                }
+        );
+
+        long totalMoneyIn = 0L;
+        long totalEscrowHeld = 0L;
+        long totalReleased = 0L;
+        long totalRefunded = 0L;
+        long totalFees = 0L;
+        long heldCount = 0L;
+        long releasedCount = 0L;
+        long refundedCount = 0L;
+
+        for (EscrowEntryRow row : entries) {
+            if ("PAID".equalsIgnoreCase(row.chargeStatus()) || "REFUNDED".equalsIgnoreCase(row.chargeStatus())) {
+                totalMoneyIn += row.grossPesewas();
+            }
+            if ("PAID".equalsIgnoreCase(row.chargeStatus())) {
+                totalFees += row.platformFeePesewas();
+            }
+            if ("HELD".equals(row.escrowState())) {
+                totalEscrowHeld += row.escrowHeldPesewas() > 0 ? row.escrowHeldPesewas() : row.grossPesewas();
+                heldCount++;
+            } else if ("RELEASED".equals(row.escrowState())) {
+                totalReleased += row.netHostPesewas();
+                releasedCount++;
+            } else if ("REFUNDED".equals(row.escrowState())) {
+                totalRefunded += row.grossPesewas();
+                refundedCount++;
+            }
+        }
+
+        return new EscrowOverviewView(
+                totalMoneyIn,
+                totalEscrowHeld,
+                totalReleased,
+                totalRefunded,
+                totalFees,
+                heldCount,
+                releasedCount,
+                refundedCount,
+                entries
         );
     }
 

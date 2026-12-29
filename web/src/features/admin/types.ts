@@ -180,3 +180,30 @@ export interface UpdatePaystackConfigPayload {
   secretKey?: string;
   webhookSecret?: string;
 }
+
+export interface EscrowEntryRow {
+  chargeId: string;
+  bookingId: string | null;
+  propertyName: string;
+  bookingStatus: string;
+  chargeStatus: string;
+  escrowState: 'HELD' | 'RELEASED' | 'REFUNDED' | 'OPEN' | 'CANCELLED' | string;
+  grossPesewas: number;
+  platformFeePesewas: number;
+  netHostPesewas: number;
+  escrowHeldPesewas: number;
+  settledAt: string | null;
+  createdAt: string;
+}
+
+export interface EscrowOverviewView {
+  totalMoneyInPesewas: number;
+  totalEscrowHeldPesewas: number;
+  totalReleasedToHostsPesewas: number;
+  totalRefundedPesewas: number;
+  totalPlatformFeesPesewas: number;
+  heldBookingsCount: number;
+  releasedBookingsCount: number;
+  refundedBookingsCount: number;
+  entries: EscrowEntryRow[];
+}

@@ -18,4 +18,6 @@ public interface PaystackAdminApi {
     );
 
     PaystackAnalyticsView getAnalytics();
+
+    EscrowOverviewView getEscrowOverview();
 }
